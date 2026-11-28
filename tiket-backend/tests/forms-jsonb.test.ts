@@ -1,9 +1,27 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
+import type { FastifyReply, FastifyRequest } from "fastify";
 import {
   validateFormResponses,
   type FormResponse,
 } from "../src/utils/registration-validation";
-import { forms, type FormFieldDefinition } from "../src/db/schema";
+import db from "../src/db";
+import {
+  forms,
+  formResponses,
+  formTypeEnum,
+  tickets,
+  type FormFieldDefinition,
+} from "../src/db/schema";
+import type { Database } from "../src/db/types";
+import { seedDefaultFormForEvent } from "../src/controllers/form.controller";
+import { getAttendeeFormResponses } from "../src/controllers/attendee.controller";
+import { getTicketPass } from "../src/controllers/ticket.controller";
+import { createCheckout } from "../src/services/checkout.service";
+import * as permissions from "../src/utils/permissions";
+import * as inventoryService from "../src/services/inventory.service";
+import * as notificationsService from "../src/services/notifications.service";
+import * as redisLockService from "../src/services/redis-lock.service";
+import * as realtimeService from "../src/services/realtime.service";
 
 describe("Forms JSONB Schema & Validation", () => {
   const sampleFields: FormFieldDefinition[] = [
@@ -248,14 +266,18 @@ describe("Forms JSONB Schema & Validation", () => {
     const customSingle: FormResponse[] = [
       { fieldId: "cf-1", responseValue: "Chief Happiness Officer" },
     ];
-    expect(() => validateFormResponses(customFields, customSingle)).not.toThrow();
+    expect(() =>
+      validateFormResponses(customFields, customSingle),
+    ).not.toThrow();
 
     // Multi select with custom unlisted choice
     const customMulti: FormResponse[] = [
       { fieldId: "cf-1", responseValue: "Engineer" },
       { fieldId: "cf-2", responseValue: JSON.stringify(["React", "Rust"]) },
     ];
-    expect(() => validateFormResponses(customFields, customMulti)).not.toThrow();
+    expect(() =>
+      validateFormResponses(customFields, customMulti),
+    ).not.toThrow();
   });
 
   test("enforces conditional visibility and requirement", () => {
@@ -345,13 +367,490 @@ describe("Forms JSONB Schema & Validation", () => {
     expect(fields.find((f) => f.id === "field-8")).toBeUndefined();
   });
 
-  test("forms table has correct columns and JSONB structure", () => {
+  test("forms and form_responses tables have multi-type columns and tickets.formResponses is removed", () => {
+    expect(formTypeEnum.enumValues).toEqual([
+      "registration",
+      "feedback",
+      "custom",
+    ]);
+
     expect(forms).toBeDefined();
     expect(forms.id).toBeDefined();
     expect(forms.eventId).toBeDefined();
+    expect(forms.type).toBeDefined();
+    expect(forms.title).toBeDefined();
     expect(forms.fields).toBeDefined();
     expect(forms.createdAt).toBeDefined();
     expect(forms.updatedAt).toBeDefined();
+
+    expect(formResponses).toBeDefined();
+    expect(formResponses.id).toBeDefined();
+    expect(formResponses.formId).toBeDefined();
+    expect(formResponses.eventId).toBeDefined();
+    expect(formResponses.type).toBeDefined();
+    expect(formResponses.userId).toBeDefined();
+    expect(formResponses.ticketId).toBeDefined();
+    expect(formResponses.responses).toBeDefined();
+    expect(formResponses.createdAt).toBeDefined();
+    expect(formResponses.updatedAt).toBeDefined();
+
+    expect("formResponses" in tickets).toBe(false);
+  });
+
+  test("seedDefaultFormForEvent seeds registration form once and is idempotent", async () => {
+    const insertedValues: unknown[] = [];
+    let updatedCount = 0;
+
+    const emptyMockDb = {
+      select: () => ({
+        from: () => ({
+          where: () => Promise.resolve([]),
+        }),
+      }),
+      insert: () => ({
+        values: (val: unknown) => {
+          insertedValues.push(val);
+          return Promise.resolve();
+        },
+      }),
+    } as unknown as Database;
+
+    await seedDefaultFormForEvent("event-seed-1", emptyMockDb);
+    expect(insertedValues).toHaveLength(1);
+    const inserted = insertedValues[0] as {
+      eventId: string;
+      type: string;
+      title: string;
+      fields: FormFieldDefinition[];
+    };
+    expect(inserted.eventId).toBe("event-seed-1");
+    expect(inserted.type).toBe("registration");
+    expect(inserted.title).toBe("Registration Form");
+    expect(inserted.fields.map((f) => f.name)).toEqual(["name", "email"]);
+
+    const existingMockDb = {
+      select: () => ({
+        from: () => ({
+          where: () =>
+            Promise.resolve([
+              {
+                id: "form-existing",
+                eventId: "event-seed-1",
+                type: "registration",
+                title: "Registration Form",
+                fields: inserted.fields,
+              },
+            ]),
+        }),
+      }),
+      insert: () => ({
+        values: () => {
+          insertedValues.push("unexpected");
+          return Promise.resolve();
+        },
+      }),
+      update: () => ({
+        set: () => ({
+          where: () => {
+            updatedCount += 1;
+            return Promise.resolve();
+          },
+        }),
+      }),
+    } as unknown as Database;
+
+    await seedDefaultFormForEvent("event-seed-1", existingMockDb);
+    expect(insertedValues).toHaveLength(1);
+    expect(updatedCount).toBe(0);
+  });
+
+  test("createCheckout inserts form_responses with type 'registration' and omits tickets.formResponses", async () => {
+    const insertedTables: Array<{ table: unknown; values: unknown }> = [];
+    const spyLock = spyOn(redisLockService, "withRedisLock").mockImplementation(
+      async (_key, _ttl, fn) => fn(),
+    );
+    const spyLockEvent = spyOn(inventoryService, "lockEvent").mockResolvedValue(
+      {
+        id: "evt-1",
+        title: "Test Event",
+        slug: "test-event",
+        organizationId: "org-1",
+        status: "published",
+        capacity: 100,
+        overbookingLimit: 0,
+        maxTicketsPerUser: null,
+        requireApproval: false,
+        platformFeeBps: 0,
+        registrationStart: null,
+        registrationEnd: null,
+        startDate: new Date(Date.now() + 86400000),
+        endDate: new Date(Date.now() + 172800000),
+      } as unknown as Awaited<ReturnType<typeof inventoryService.lockEvent>>,
+    );
+    const spyNotBlacklisted = spyOn(
+      inventoryService,
+      "assertNotBlacklisted",
+    ).mockResolvedValue();
+    const spyExpireHolds = spyOn(
+      inventoryService,
+      "expireHolds",
+    ).mockResolvedValue();
+    const spyValidateCoupon = spyOn(
+      inventoryService,
+      "validateCoupon",
+    ).mockResolvedValue(undefined);
+    const spyAllocated = spyOn(
+      inventoryService,
+      "allocatedByTier",
+    ).mockResolvedValue(new Map());
+    const spyCapacity = spyOn(
+      inventoryService,
+      "assertCapacity",
+    ).mockImplementation(() => {});
+    const spyEmit = spyOn(inventoryService, "emitEvent").mockResolvedValue(1);
+    const spyEmail = spyOn(
+      notificationsService,
+      "enqueueOrderEmail",
+    ).mockResolvedValue();
+    const spyRealtime = spyOn(
+      realtimeService,
+      "publishEventChange",
+    ).mockResolvedValue();
+
+    const registrationField: FormFieldDefinition = {
+      id: "field-company",
+      eventId: "evt-1",
+      name: "company",
+      label: "Company",
+      fieldType: "text",
+      isRequired: true,
+      options: null,
+      sortOrder: 0,
+      page: 1,
+      createdAt: new Date().toISOString(),
+    };
+
+    const tierRow = {
+      id: "tier-1",
+      eventId: "evt-1",
+      name: "General",
+      price: "0.00",
+      passFeeToCustomer: true,
+      isHidden: false,
+      isClosed: false,
+      saleStart: null,
+      saleEnd: null,
+      maxPerUser: null,
+      codePrefix: "TKT",
+      codeLength: 6,
+      isRefundable: false,
+      refundableUntil: null,
+      isTransferable: false,
+      maxTransfers: 0,
+      quantityLimit: 100,
+    };
+
+    let selectCount = 0;
+    const mockTx = {
+      execute: () => Promise.resolve(),
+      select: () => ({
+        from: () => {
+          selectCount += 1;
+          const current = selectCount;
+          const builder = {
+            innerJoin: () => builder,
+            where: () => {
+              if (current === 1) return Promise.resolve([]); // orders idempotency
+              if (current === 2) {
+                return { limit: () => Promise.resolve([]) }; // eventTeamMembers
+              }
+              if (current === 3) {
+                return {
+                  limit: () =>
+                    Promise.resolve([{ id: "buyer-1", email: "b@test.com" }]),
+                }; // users
+              }
+              if (current === 4) {
+                return { orderBy: () => Promise.resolve([tierRow]) }; // tiers
+              }
+              if (current === 5) return Promise.resolve([tierRow]); // allEventTiers
+              if (current === 6) {
+                return Promise.resolve([
+                  { id: "form-reg-1", fields: [registrationField] },
+                ]); // registration form
+              }
+              return { limit: () => Promise.resolve([]) }; // generateUniqueTicketCode
+            },
+          };
+          return builder;
+        },
+      }),
+      insert: (table: unknown) => ({
+        values: (values: unknown) => {
+          insertedTables.push({ table, values });
+          return {
+            returning: () => {
+              if (table === tickets) {
+                return Promise.resolve([{ id: "ticket-created-1" }]);
+              }
+              return Promise.resolve([
+                {
+                  id: "order-created-1",
+                  eventId: "evt-1",
+                  userId: "buyer-1",
+                  totalPaise: 0,
+                },
+              ]);
+            },
+          };
+        },
+      }),
+    };
+
+    const origTransaction = db.transaction;
+    (db as unknown as { transaction: typeof db.transaction }).transaction =
+      (async (cb: (tx: unknown) => Promise<unknown>) =>
+        cb(mockTx)) as typeof db.transaction;
+
+    try {
+      await createCheckout(
+        {
+          eventId: "evt-1",
+          purchases: [
+            {
+              ticketTypeId: "tier-1",
+              formResponses: [
+                { fieldId: "field-company", responseValue: "Acme Labs" },
+              ],
+            },
+          ],
+        },
+        "buyer-1",
+        "idem-key-12345678",
+      );
+
+      const ticketInsert = insertedTables.find(
+        (entry) => entry.table === tickets,
+      );
+      expect(ticketInsert).toBeDefined();
+      expect(
+        "formResponses" in (ticketInsert!.values as Record<string, unknown>),
+      ).toBe(false);
+
+      const formResponseInsert = insertedTables.find(
+        (entry) => entry.table === formResponses,
+      );
+      expect(formResponseInsert).toBeDefined();
+      expect(formResponseInsert!.values).toEqual({
+        formId: "form-reg-1",
+        eventId: "evt-1",
+        type: "registration",
+        userId: "buyer-1",
+        ticketId: "ticket-created-1",
+        responses: [{ fieldId: "field-company", responseValue: "Acme Labs" }],
+      });
+    } finally {
+      db.transaction = origTransaction;
+      spyLock.mockRestore();
+      spyLockEvent.mockRestore();
+      spyNotBlacklisted.mockRestore();
+      spyExpireHolds.mockRestore();
+      spyValidateCoupon.mockRestore();
+      spyAllocated.mockRestore();
+      spyCapacity.mockRestore();
+      spyEmit.mockRestore();
+      spyEmail.mockRestore();
+      spyRealtime.mockRestore();
+    }
+  });
+
+  test("getAttendeeFormResponses and getTicketPass return saved answers from form_responses", async () => {
+    const spyVerify = spyOn(
+      permissions,
+      "verifyEventPermission",
+    ).mockResolvedValue(true);
+
+    let mode: "attendee" | "pass" = "attendee";
+    let selectIdx = 0;
+
+    const origSelect = db.select;
+    (db as unknown as { select: typeof db.select }).select = (() => ({
+      from: () => {
+        selectIdx += 1;
+        const call = selectIdx;
+        const builder = {
+          innerJoin: () => builder,
+          where: () => {
+            if (mode === "attendee") {
+              if (call === 1) return Promise.resolve([{ id: "ticket-1" }]);
+              if (call === 2) {
+                return Promise.resolve([
+                  {
+                    fields: [
+                      {
+                        id: "f-org",
+                        label: "Organization",
+                        fieldType: "text",
+                        sortOrder: 0,
+                      },
+                    ],
+                  },
+                ]);
+              }
+              return Promise.resolve([
+                {
+                  responses: [
+                    { fieldId: "f-org", responseValue: "Tiket Corp" },
+                  ],
+                },
+              ]);
+            }
+
+            if (call === 1) {
+              return Promise.resolve([
+                {
+                  ticket: {
+                    id: "ticket-1",
+                    userId: "buyer-1",
+                    qrCode: "TKT-001",
+                    status: "active",
+                    createdAt: new Date("2026-11-20T00:00:00Z"),
+                  },
+                  event: {
+                    id: "evt-1",
+                    title: "Summit",
+                    slug: "summit",
+                    organizationId: "org-1",
+                    startDate: new Date("2026-12-01T10:00:00Z"),
+                    endDate: null,
+                    locationType: "online",
+                    locationDetails: null,
+                    timezone: "UTC",
+                    coverImage: null,
+                  },
+                  ticketType: {
+                    id: "tier-1",
+                    name: "General",
+                    price: "0.00",
+                    description: null,
+                    isTransferable: false,
+                    isRefundable: false,
+                    templateImageUrl: null,
+                    templateConfig: null,
+                  },
+                  attendee: {
+                    id: "buyer-1",
+                    name: "Ada",
+                    email: "ada@test.com",
+                  },
+                  order: {
+                    id: "order-1",
+                    totalAmount: "0.00",
+                    paymentStatus: "success",
+                    createdAt: new Date("2026-11-20T00:00:00Z"),
+                  },
+                },
+              ]);
+            }
+            if (call === 2) return Promise.resolve([]); // orderItems
+            if (call === 3) {
+              return Promise.resolve([
+                {
+                  fields: [{ id: "f-org", label: "Organization" }],
+                },
+              ]);
+            }
+            if (call === 4) {
+              return {
+                limit: () =>
+                  Promise.resolve([
+                    {
+                      responses: [
+                        { fieldId: "f-org", responseValue: "Tiket Corp" },
+                      ],
+                    },
+                  ]),
+              };
+            }
+            return {
+              orderBy: () => ({
+                limit: () => Promise.resolve([]),
+              }),
+            };
+          },
+        };
+        return builder;
+      },
+    })) as unknown as typeof db.select;
+
+    interface MockReply {
+      statusCode: number;
+      body: unknown;
+      status: (code: number) => MockReply;
+      send: (payload: unknown) => MockReply;
+    }
+
+    const makeReply = (): MockReply => {
+      const reply: MockReply = {
+        statusCode: 200,
+        body: null,
+        status(code: number) {
+          this.statusCode = code;
+          return this;
+        },
+        send(payload: unknown) {
+          this.body = payload;
+          return this;
+        },
+      };
+      return reply;
+    };
+
+    try {
+      const attendeeReply = makeReply();
+      await getAttendeeFormResponses(
+        {
+          jwtVerify: async () => ({}),
+          user: { id: "org-1" },
+          params: { eventId: "evt-1", ticketId: "ticket-1" },
+        } as unknown as FastifyRequest<{
+          Params: { eventId: string; ticketId: string };
+        }>,
+        attendeeReply as unknown as FastifyReply,
+      );
+
+      expect(attendeeReply.statusCode).toBe(200);
+      expect(attendeeReply.body).toEqual({
+        responses: [
+          {
+            fieldId: "f-org",
+            label: "Organization",
+            fieldType: "text",
+            value: "Tiket Corp",
+          },
+        ],
+      });
+
+      mode = "pass";
+      selectIdx = 0;
+      const passReply = makeReply();
+      await getTicketPass(
+        {
+          jwtVerify: async () => ({}),
+          user: { id: "buyer-1", email: "ada@test.com" },
+          params: { ticketId: "ticket-1" },
+        } as unknown as FastifyRequest<{ Params: { ticketId: string } }>,
+        passReply as unknown as FastifyReply,
+      );
+
+      expect(passReply.statusCode).toBe(200);
+      expect((passReply.body as { responses: unknown[] }).responses).toEqual([
+        { label: "Organization", value: "Tiket Corp" },
+      ]);
+    } finally {
+      db.select = origSelect;
+      spyVerify.mockRestore();
+    }
   });
 
   test("locked standard form fields are marked as isLocked and cannot be removed", () => {
@@ -415,16 +914,18 @@ describe("Forms JSONB Schema & Validation", () => {
 
     // Valid single choice passes
     expect(() =>
-      validateFormResponses([singleSelectField], [
-        { fieldId: "select-field", responseValue: "Banana" },
-      ]),
+      validateFormResponses(
+        [singleSelectField],
+        [{ fieldId: "select-field", responseValue: "Banana" }],
+      ),
     ).not.toThrow();
 
     // Custom choice passes because allowCustom is true
     expect(() =>
-      validateFormResponses([singleSelectField], [
-        { fieldId: "select-field", responseValue: "Mango" },
-      ]),
+      validateFormResponses(
+        [singleSelectField],
+        [{ fieldId: "select-field", responseValue: "Mango" }],
+      ),
     ).not.toThrow();
 
     // Multiple values fail when isMulti is false and allowCustom is false
@@ -437,10 +938,10 @@ describe("Forms JSONB Schema & Validation", () => {
       },
     };
     expect(() =>
-      validateFormResponses([strictField], [
-        { fieldId: "select-field", responseValue: "Mango" },
-      ]),
+      validateFormResponses(
+        [strictField],
+        [{ fieldId: "select-field", responseValue: "Mango" }],
+      ),
     ).toThrow();
   });
 });
-

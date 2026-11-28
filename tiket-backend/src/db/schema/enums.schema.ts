@@ -92,3 +92,9 @@ export const emailDeliveryStatusEnum = pgEnum("email_delivery_status", [
   "queued",
 ]);
 
+export const formTypeEnum = pgEnum("form_type", [
+  "registration",
+  "feedback",
+  "custom",
+]);
+

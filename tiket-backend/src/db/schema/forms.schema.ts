@@ -6,10 +6,13 @@ import {
   timestamp,
   integer,
   jsonb,
+  index,
 } from "drizzle-orm/pg-core";
 import { v7 as uuidv7 } from "uuid";
+import { formTypeEnum } from "./enums.schema";
 import { users } from "./users.schema";
 import { events } from "./events.schema";
+import { tickets } from "./tickets.schema";
 import type {
   FieldConditionConfig,
   VisibilityConditions,
@@ -65,33 +68,59 @@ export interface TicketFormResponseItem {
   responseValue: string;
 }
 
-export const forms = pgTable("forms", {
-  id: uuid("id").primaryKey().$defaultFn(uuidv7),
-  eventId: uuid("event_id")
-    .references(() => events.id, { onDelete: "cascade" })
-    .unique()
-    .notNull(),
-  fields: jsonb("fields").$type<FormFieldDefinition[]>().notNull().default([]),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+export const forms = pgTable(
+  "forms",
+  {
+    id: uuid("id").primaryKey().$defaultFn(uuidv7),
+    eventId: uuid("event_id")
+      .references(() => events.id, { onDelete: "cascade" })
+      .notNull(),
+    type: formTypeEnum("type").notNull().default("registration"),
+    title: varchar("title", { length: 255 })
+      .notNull()
+      .default("Registration Form"),
+    fields: jsonb("fields").$type<FormFieldDefinition[]>().notNull().default([]),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [index("forms_event_type_idx").on(table.eventId, table.type)],
+);
 
-// Backward-compatibility type & value placeholders for existing test suites
+export const formResponses = pgTable(
+  "form_responses",
+  {
+    id: uuid("id").primaryKey().$defaultFn(uuidv7),
+    formId: uuid("form_id")
+      .references(() => forms.id, { onDelete: "cascade" })
+      .notNull(),
+    eventId: uuid("event_id")
+      .references(() => events.id, { onDelete: "cascade" })
+      .notNull(),
+    type: formTypeEnum("type").notNull().default("registration"),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    ticketId: uuid("ticket_id").references(() => tickets.id, {
+      onDelete: "cascade",
+    }),
+    responses: jsonb("responses")
+      .$type<TicketFormResponseItem[]>()
+      .notNull()
+      .default([]),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("form_responses_form_idx").on(table.formId),
+    index("form_responses_event_idx").on(table.eventId),
+    index("form_responses_ticket_idx").on(table.ticketId),
+  ],
+);
+
+// Backward-compatibility type & value placeholder for existing test suites
 export const formFields = {} as unknown as {
   $inferSelect: FormFieldDefinition;
   $inferInsert: FormFieldDefinition;
 };
 export type formFields = typeof formFields;
-
-export const ticketFormResponses = {} as unknown as {
-  $inferSelect: TicketFormResponseItem & {
-    id: string;
-    ticketId: string;
-    createdAt: string | Date;
-  };
-  $inferInsert: TicketFormResponseItem;
-};
-export type ticketFormResponses = typeof ticketFormResponses;
 
 export const uploads = pgTable("uploads", {
   id: uuid("id").primaryKey().$defaultFn(uuidv7),

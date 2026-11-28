@@ -19,7 +19,6 @@ import { ticketStatusEnum, transferStatusEnum } from "./enums.schema";
 import { users } from "./users.schema";
 import { events } from "./events.schema";
 import { orders } from "./commerce.schema";
-import type { TicketFormResponseItem } from "./forms.schema";
 
 export type {
   ConditionRule,
@@ -115,10 +114,6 @@ export const tickets = pgTable("tickets", {
   qrCode: varchar("qr_code", { length: 255 }).unique().notNull(), // Uniquely identifies validation
   status: ticketStatusEnum("status").notNull().default("active"),
   transferCount: integer("transfer_count").notNull().default(0),
-  formResponses: jsonb("form_responses")
-    .$type<TicketFormResponseItem[]>()
-    .notNull()
-    .default([]),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

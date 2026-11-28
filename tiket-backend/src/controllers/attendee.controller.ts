@@ -9,7 +9,10 @@ import { verifyEventPermission } from "../utils/permissions";
 import { changeAdmission } from "../utils/admission";
 import type { FastifyRequest, FastifyReply } from "fastify";
 import db from "@db";
-import type { CustomInsightWidget } from "@db/schema";
+import type {
+  CustomInsightWidget,
+  TicketFormResponseItem,
+} from "@db/schema";
 import {
   orderItems,
   refunds,
@@ -20,6 +23,7 @@ import {
   orders,
   checkIns,
   forms,
+  formResponses,
 } from "@db/schema";
 import {
   eq,
@@ -465,7 +469,7 @@ export const getAttendeeFormResponses = async (
     }
 
     const [boundTicket] = await db
-      .select({ id: tickets.id, formResponses: tickets.formResponses })
+      .select({ id: tickets.id })
       .from(tickets)
       .where(and(eq(tickets.id, ticketId), eq(tickets.eventId, eventId)));
     if (!boundTicket)
@@ -474,14 +478,25 @@ export const getAttendeeFormResponses = async (
     const [formRow] = await db
       .select({ fields: forms.fields })
       .from(forms)
-      .where(eq(forms.eventId, eventId));
+      .where(and(eq(forms.eventId, eventId), eq(forms.type, "registration")));
+
+    const [responseRow] = await db
+      .select({ responses: formResponses.responses })
+      .from(formResponses)
+      .where(
+        and(
+          eq(formResponses.ticketId, ticketId),
+          eq(formResponses.eventId, eventId),
+          eq(formResponses.type, "registration"),
+        ),
+      );
 
     const formFieldsList = [...(formRow?.fields || [])].sort(
       (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0),
     );
 
     const responsesMap = new Map<string, string>();
-    for (const r of boundTicket.formResponses || []) {
+    for (const r of responseRow?.responses || []) {
       responsesMap.set(r.fieldId, r.responseValue);
     }
 
@@ -1042,7 +1057,7 @@ export const getEventInsights = async (
     const [formRow] = await db
       .select({ fields: forms.fields })
       .from(forms)
-      .where(eq(forms.eventId, eventId));
+      .where(and(eq(forms.eventId, eventId), eq(forms.type, "registration")));
 
     const eventFormFields = [...(formRow?.fields || [])]
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
@@ -1059,7 +1074,6 @@ export const getEventInsights = async (
         ticketId: tickets.id,
         ticketTypeId: tickets.ticketTypeId,
         ticketStatus: tickets.status,
-        formResponses: tickets.formResponses,
       })
       .from(tickets)
       .where(
@@ -1068,6 +1082,27 @@ export const getEventInsights = async (
           inArray(tickets.status, ["active", "used", "pending_approval"]),
         ),
       );
+
+    const formResponseRows = await db
+      .select({
+        ticketId: formResponses.ticketId,
+        responses: formResponses.responses,
+      })
+      .from(formResponses)
+      .where(
+        and(
+          eq(formResponses.eventId, eventId),
+          eq(formResponses.type, "registration"),
+        ),
+      );
+
+    const responsesByTicket = new Map<string, TicketFormResponseItem[]>();
+    for (const row of formResponseRows) {
+      if (!row.ticketId) continue;
+      const existing = responsesByTicket.get(row.ticketId) || [];
+      existing.push(...(row.responses || []));
+      responsesByTicket.set(row.ticketId, existing);
+    }
 
     const formResponsesRaw: Array<{
       fieldId: string;
@@ -1078,7 +1113,7 @@ export const getEventInsights = async (
     }> = [];
 
     for (const t of ticketRows) {
-      for (const resp of t.formResponses || []) {
+      for (const resp of responsesByTicket.get(t.ticketId) || []) {
         formResponsesRaw.push({
           fieldId: resp.fieldId,
           ticketId: t.ticketId,

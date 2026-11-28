@@ -289,7 +289,7 @@ describe("MVP Lifecycle & Backend Feature Gaps", () => {
                       type: "checkin",
                       isActive: true,
                       subject: "Welcome to {{event.title}}, {{attendee.name}}!",
-                      body: "<p>Enjoy the event {{attendee.name}}! Pass: {{ticket.type}}</p>",
+                      body: "<p>Enjoy the event {{attendee.name}}! Pass: {{ticket.type}} ({{form.Company}})</p>",
                     },
                   ]);
                 }
@@ -320,10 +320,26 @@ describe("MVP Lifecycle & Backend Feature Gaps", () => {
                     },
                   ]);
                 }
-                // 3. form responses select
-                return Promise.resolve([
-                  { label: "Company", value: "Acme Corp" },
-                ]);
+                if (queryCount === 3) {
+                  // 3. registration form fields select
+                  return Promise.resolve([
+                    {
+                      fields: [{ id: "field-company", label: "Company" }],
+                    },
+                  ]);
+                }
+                if (queryCount === 4) {
+                  // 4. form_responses select
+                  return Promise.resolve([
+                    {
+                      responses: [
+                        { fieldId: "field-company", responseValue: "Acme Corp" },
+                      ],
+                    },
+                  ]);
+                }
+                // 5. organizer select
+                return Promise.resolve([{ name: "AI Org" }]);
               },
             };
             return queryBuilder;
@@ -358,7 +374,9 @@ describe("MVP Lifecycle & Backend Feature Gaps", () => {
       expect(job.eventId).toBe("evt-100");
       expect(job.payload.recipientEmail).toBe("kichu@example.test");
       expect(job.payload.subject).toBe("Welcome to Future of AI, Kichu Reji!");
-      expect(job.payload.body).toContain("Enjoy the event Kichu Reji! Pass: General Admission");
+      expect(job.payload.body).toContain(
+        "Enjoy the event Kichu Reji! Pass: General Admission (Acme Corp)",
+      );
       expect(job.payload.templateId).toBe("tmpl-checkin-1");
     });
 

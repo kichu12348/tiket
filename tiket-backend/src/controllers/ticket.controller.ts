@@ -13,6 +13,7 @@ import {
   documentTemplates,
   ticketTransfers,
   forms,
+  formResponses,
 } from "@db/schema";
 import { eq, and, desc, ne } from "drizzle-orm";
 import { emitEvent, lockEvent } from "../services/inventory.service";
@@ -84,12 +85,25 @@ export const getTicketPass = async (
     const [formRow] = await db
       .select({ fields: forms.fields })
       .from(forms)
-      .where(eq(forms.eventId, row.event.id));
+      .where(
+        and(eq(forms.eventId, row.event.id), eq(forms.type, "registration")),
+      );
+
+    const [responseRow] = await db
+      .select({ responses: formResponses.responses })
+      .from(formResponses)
+      .where(
+        and(
+          eq(formResponses.ticketId, ticketId),
+          eq(formResponses.type, "registration"),
+        ),
+      )
+      .limit(1);
 
     const formFieldsMap = new Map(
       (formRow?.fields || []).map((f) => [f.id, f.label]),
     );
-    const responses = (row.ticket.formResponses || [])
+    const responses = (responseRow?.responses || [])
       .filter((r) => formFieldsMap.has(r.fieldId))
       .map((r) => ({
         label: formFieldsMap.get(r.fieldId) || "",

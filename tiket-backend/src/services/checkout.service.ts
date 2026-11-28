@@ -7,6 +7,7 @@ import {
   tickets,
   ticketTypes,
   forms,
+  formResponses,
   users,
 } from "@db/schema";
 import { and, eq, gt, inArray, or, sql } from "drizzle-orm";
@@ -205,9 +206,9 @@ async function cart(
   const requested = new Map<string, number>();
   const coupon = await validateCoupon(tx, event.id, body.code);
   const [formRow] = await tx
-    .select({ fields: forms.fields })
+    .select({ id: forms.id, fields: forms.fields })
     .from(forms)
-    .where(eq(forms.eventId, event.id));
+    .where(and(eq(forms.eventId, event.id), eq(forms.type, "registration")));
   const fields = formRow?.fields ?? [];
   const now = new Date();
   for (const purchase of body.purchases) {
@@ -347,7 +348,14 @@ async function cart(
     policy,
     coupon,
   );
-  return { event, tiers, coupon, policy, ...pricing };
+  return {
+    event,
+    tiers,
+    coupon,
+    policy,
+    registrationFormId: formRow?.id ?? null,
+    ...pricing,
+  };
 }
 export async function quoteCheckout(body: CheckoutBody, userId: string) {
   return db.transaction(async (tx) => {
@@ -475,9 +483,18 @@ export async function createCheckout(
               ? "pending_approval"
               : "active"
             : "pending",
-          formResponses: purchase.formResponses ?? [],
         })
         .returning();
+      if (result.registrationFormId) {
+        await tx.insert(formResponses).values({
+          formId: result.registrationFormId,
+          eventId: order.eventId,
+          type: "registration",
+          userId,
+          ticketId: ticket!.id,
+          responses: purchase.formResponses ?? [],
+        });
+      }
       await tx.insert(orderItems).values({
         ...line,
         orderId: order.id,

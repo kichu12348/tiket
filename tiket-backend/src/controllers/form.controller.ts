@@ -10,8 +10,9 @@ import type {
   VisibilityConditions,
   FieldConditionConfig,
 } from "@db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
+import type { Database } from "../db/types";
 
 interface CreateFieldBody {
   name: string;
@@ -52,14 +53,13 @@ export const DEFAULT_STANDARD_LOCKED_FIELDS = [
 
 export async function seedDefaultFormForEvent(
   eventId: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  tx?: any,
+  tx?: Database,
 ): Promise<void> {
   const runner = tx || db;
   const [existingForm] = await runner
     .select()
     .from(forms)
-    .where(eq(forms.eventId, eventId));
+    .where(and(eq(forms.eventId, eventId), eq(forms.type, "registration")));
 
   const now = new Date().toISOString();
 
@@ -82,6 +82,8 @@ export async function seedDefaultFormForEvent(
 
     await runner.insert(forms).values({
       eventId,
+      type: "registration",
+      title: "Registration Form",
       fields: defaultFields,
     });
     return;
@@ -162,7 +164,7 @@ export const createField = async (
       const [existingForm] = await tx
         .select()
         .from(forms)
-        .where(eq(forms.eventId, eventId))
+        .where(and(eq(forms.eventId, eventId), eq(forms.type, "registration")))
         .for("update");
 
       const existingFields = existingForm?.fields || [];
@@ -199,6 +201,8 @@ export const createField = async (
       } else {
         await tx.insert(forms).values({
           eventId,
+          type: "registration",
+          title: "Registration Form",
           fields: [createdField],
         });
       }
@@ -220,7 +224,7 @@ export const getFields = async (
     let [formRow] = await db
       .select({ fields: forms.fields })
       .from(forms)
-      .where(eq(forms.eventId, eventId));
+      .where(and(eq(forms.eventId, eventId), eq(forms.type, "registration")));
 
     const hasName = formRow?.fields?.some((f) => f.name === "name");
     const hasEmail = formRow?.fields?.some((f) => f.name === "email");
@@ -230,7 +234,7 @@ export const getFields = async (
       [formRow] = await db
         .select({ fields: forms.fields })
         .from(forms)
-        .where(eq(forms.eventId, eventId));
+        .where(and(eq(forms.eventId, eventId), eq(forms.type, "registration")));
     }
 
     const fieldsList = [...(formRow?.fields || [])].sort((a, b) => {
@@ -276,7 +280,7 @@ export const updateField = async (
       const [existingForm] = await tx
         .select()
         .from(forms)
-        .where(eq(forms.eventId, eventId))
+        .where(and(eq(forms.eventId, eventId), eq(forms.type, "registration")))
         .for("update");
 
       if (!existingForm) {
@@ -365,7 +369,7 @@ export const deleteField = async (
       const [existingForm] = await tx
         .select()
         .from(forms)
-        .where(eq(forms.eventId, eventId))
+        .where(and(eq(forms.eventId, eventId), eq(forms.type, "registration")))
         .for("update");
 
       if (!existingForm) {
@@ -439,7 +443,7 @@ export const deletePage = async (
       const [existingForm] = await tx
         .select()
         .from(forms)
-        .where(eq(forms.eventId, eventId))
+        .where(and(eq(forms.eventId, eventId), eq(forms.type, "registration")))
         .for("update");
 
       if (!existingForm) {
@@ -525,39 +529,47 @@ export const replaceFormFields = async (
       createdAt: f.createdAt || new Date().toISOString(),
     }));
 
-    const [existingForm] = await db
-      .select({ fields: forms.fields })
-      .from(forms)
-      .where(eq(forms.eventId, eventId));
+    let finalFields: FormFieldDefinition[] = [];
 
-    const currentFields = existingForm?.fields || [];
-    const lockedFields = currentFields.filter(
-      (f) => f.isLocked || f.name === "name" || f.name === "email",
-    );
+    await db.transaction(async (tx) => {
+      const [existingForm] = await tx
+        .select({ id: forms.id, fields: forms.fields })
+        .from(forms)
+        .where(and(eq(forms.eventId, eventId), eq(forms.type, "registration")))
+        .for("update");
 
-    const finalFields = [...normalizedFields];
-    for (const lf of lockedFields) {
-      const alreadyExists = finalFields.some(
-        (f) => f.id === lf.id || f.name === lf.name,
+      const currentFields = existingForm?.fields || [];
+      const lockedFields = currentFields.filter(
+        (f) => f.isLocked || f.name === "name" || f.name === "email",
       );
-      if (!alreadyExists) {
-        finalFields.unshift({ ...lf, isLocked: true, isRequired: true });
-      }
-    }
 
-    await db
-      .insert(forms)
-      .values({
-        eventId,
-        fields: finalFields,
-      })
-      .onConflictDoUpdate({
-        target: forms.eventId,
-        set: {
+      finalFields = [...normalizedFields];
+      for (const lf of lockedFields) {
+        const alreadyExists = finalFields.some(
+          (f) => f.id === lf.id || f.name === lf.name,
+        );
+        if (!alreadyExists) {
+          finalFields.unshift({ ...lf, isLocked: true, isRequired: true });
+        }
+      }
+
+      if (existingForm) {
+        await tx
+          .update(forms)
+          .set({
+            fields: finalFields,
+            updatedAt: new Date(),
+          })
+          .where(eq(forms.id, existingForm.id));
+      } else {
+        await tx.insert(forms).values({
+          eventId,
+          type: "registration",
+          title: "Registration Form",
           fields: finalFields,
-          updatedAt: new Date(),
-        },
-      });
+        });
+      }
+    });
 
     return reply.send(finalFields);
   } catch (error) {

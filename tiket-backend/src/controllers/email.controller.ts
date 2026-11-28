@@ -10,6 +10,7 @@ import {
   users,
   checkIns,
   forms,
+  formResponses,
   ticketTypes,
   deliveryJobs,
 } from "@db/schema";
@@ -24,7 +25,7 @@ import {
   seedDefaultTemplatesForEvent,
   type InterpolationData,
 } from "../utils/emailService";
-import type { EmailDocumentJSON } from "@db/schema";
+import type { EmailDocumentJSON, TicketFormResponseItem } from "@db/schema";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -356,7 +357,7 @@ export const getAvailableVariables = async (
     const [formRow] = await db
       .select({ fields: forms.fields })
       .from(forms)
-      .where(eq(forms.eventId, eventId));
+      .where(and(eq(forms.eventId, eventId), eq(forms.type, "registration")));
     const [organizerUser] = eventObj?.organizationId
       ? await db
           .select({ name: users.name })
@@ -501,7 +502,7 @@ export const sendTestEmail = async (
     const [formRow] = await db
       .select({ fields: forms.fields })
       .from(forms)
-      .where(eq(forms.eventId, eventId));
+      .where(and(eq(forms.eventId, eventId), eq(forms.type, "registration")));
 
     const [organizerUser] = eventObj?.organizationId
       ? await db
@@ -609,7 +610,7 @@ export const sendBatchEmail = async (
     const [formRow] = await db
       .select({ fields: forms.fields })
       .from(forms)
-      .where(eq(forms.eventId, eventId));
+      .where(and(eq(forms.eventId, eventId), eq(forms.type, "registration")));
     const formFieldsMap = new Map(
       (formRow?.fields || []).map((f) => [f.id, f.label]),
     );
@@ -645,16 +646,36 @@ export const sendBatchEmail = async (
           userEmail: users.email,
           userName: users.name,
           ticketTypeName: ticketTypes.name,
-          formResponses: tickets.formResponses,
         })
         .from(tickets)
         .innerJoin(users, eq(tickets.userId, users.id))
         .innerJoin(ticketTypes, eq(tickets.ticketTypeId, ticketTypes.id))
         .where(eq(tickets.eventId, eventId));
 
+      const formResponseRows = await db
+        .select({
+          ticketId: formResponses.ticketId,
+          responses: formResponses.responses,
+        })
+        .from(formResponses)
+        .where(
+          and(
+            eq(formResponses.eventId, eventId),
+            eq(formResponses.type, "registration"),
+          ),
+        );
+
+      const responsesByTicket = new Map<string, TicketFormResponseItem[]>();
+      for (const row of formResponseRows) {
+        if (!row.ticketId) continue;
+        const existing = responsesByTicket.get(row.ticketId) || [];
+        existing.push(...(row.responses || []));
+        responsesByTicket.set(row.ticketId, existing);
+      }
+
       const mapTicket = (t: (typeof ticketRecords)[0]) => {
         const formMap: Record<string, string> = {};
-        for (const resp of t.formResponses || []) {
+        for (const resp of responsesByTicket.get(t.ticketId) || []) {
           if (resp.responseValue !== null && resp.responseValue !== undefined) {
             formMap[resp.fieldId] = resp.responseValue;
             const label = formFieldsMap.get(resp.fieldId);

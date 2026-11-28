@@ -8,9 +8,10 @@ import {
   tickets,
   ticketTypes,
   forms,
+  formResponses,
   users,
 } from "@db/schema";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { Transaction } from "../db/types";
 import { deliverMail } from "./mail.service";
 import { sanitizeEmailHtml } from "../utils/html";
@@ -41,7 +42,6 @@ export async function enqueueOrderEmail(
       id: tickets.id,
       qrCode: tickets.qrCode,
       ticketTypeName: ticketTypes.name,
-      formResponses: tickets.formResponses,
     })
     .from(tickets)
     .innerJoin(ticketTypes, eq(tickets.ticketTypeId, ticketTypes.id))
@@ -50,7 +50,26 @@ export async function enqueueOrderEmail(
   const [formRow] = await tx
     .select({ fields: forms.fields })
     .from(forms)
-    .where(eq(forms.eventId, data.event.id));
+    .where(
+      and(eq(forms.eventId, data.event.id), eq(forms.type, "registration")),
+    );
+
+  const ticketIds = orderTickets.map((t) => t.id);
+  const responseRows =
+    ticketIds.length > 0
+      ? await tx
+          .select({
+            ticketId: formResponses.ticketId,
+            responses: formResponses.responses,
+          })
+          .from(formResponses)
+          .where(
+            and(
+              inArray(formResponses.ticketId, ticketIds),
+              eq(formResponses.type, "registration"),
+            ),
+          )
+      : [];
 
   const [organizer] = await tx
     .select({ name: users.name })
@@ -61,8 +80,8 @@ export async function enqueueOrderEmail(
     (formRow?.fields || []).map((f) => [f.id, f.label]),
   );
   const formMap: Record<string, string> = {};
-  for (const t of orderTickets) {
-    for (const resp of t.formResponses || []) {
+  for (const row of responseRows) {
+    for (const resp of row.responses || []) {
       if (resp.responseValue !== null && resp.responseValue !== undefined) {
         formMap[resp.fieldId] = resp.responseValue;
         const label = formFieldsMap.get(resp.fieldId);
@@ -230,7 +249,19 @@ export async function enqueueCheckInEmail(
   const [formRow] = await tx
     .select({ fields: forms.fields })
     .from(forms)
-    .where(eq(forms.eventId, data.event.id));
+    .where(
+      and(eq(forms.eventId, data.event.id), eq(forms.type, "registration")),
+    );
+
+  const [responseRow] = await tx
+    .select({ responses: formResponses.responses })
+    .from(formResponses)
+    .where(
+      and(
+        eq(formResponses.ticketId, ticketId),
+        eq(formResponses.type, "registration"),
+      ),
+    );
 
   const [organizer] = await tx
     .select({ name: users.name })
@@ -241,7 +272,7 @@ export async function enqueueCheckInEmail(
     (formRow?.fields || []).map((f) => [f.id, f.label]),
   );
   const formMap: Record<string, string> = {};
-  for (const resp of data.ticket.formResponses || []) {
+  for (const resp of responseRow?.responses || []) {
     if (resp.responseValue !== null && resp.responseValue !== undefined) {
       formMap[resp.fieldId] = resp.responseValue;
       const label = formFieldsMap.get(resp.fieldId);

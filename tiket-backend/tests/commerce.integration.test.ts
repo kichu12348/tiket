@@ -5,6 +5,8 @@ import db from "../src/db";
 import {
   coupons,
   events,
+  forms,
+  formResponses,
   orders,
   tickets,
   ticketTypes,
@@ -867,5 +869,77 @@ integration("commerce against PostgreSQL", () => {
         })
       ).statusCode,
     ).toBe(200);
+  });
+  test("checkout writes registration responses to form_responses and attendee/pass APIs return them", async () => {
+    const f = await fixture("0.00");
+    const fieldId = randomUUID();
+    await db.insert(forms).values({
+      eventId: f.event.id,
+      type: "registration",
+      title: "Registration Form",
+      fields: [
+        {
+          id: fieldId,
+          eventId: f.event.id,
+          name: "company",
+          label: "Company",
+          fieldType: "text",
+          isRequired: true,
+          options: null,
+          sortOrder: 0,
+          page: 1,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    });
+
+    const order = await createCheckout(
+      {
+        eventId: f.event.id,
+        purchases: [
+          {
+            ticketTypeId: f.tier.id,
+            formResponses: [{ fieldId, responseValue: "Tiket Labs" }],
+          },
+        ],
+      },
+      buyer,
+      randomUUID(),
+    );
+    const state = await checkoutStatus(order.id, buyer);
+    const ticketId = state.tickets[0]!.id;
+
+    const savedRows = await db
+      .select()
+      .from(formResponses)
+      .where(eq(formResponses.ticketId, ticketId));
+    expect(savedRows).toHaveLength(1);
+    expect(savedRows[0]!.type).toBe("registration");
+    expect(savedRows[0]!.responses).toEqual([
+      { fieldId, responseValue: "Tiket Labs" },
+    ]);
+
+    const attendeeResp = await app.inject({
+      url: `/api/attendees/${f.event.id}/${ticketId}/form-responses`,
+      headers: token(owner),
+    });
+    expect(attendeeResp.statusCode).toBe(200);
+    expect(attendeeResp.json().responses).toEqual([
+      {
+        fieldId,
+        label: "Company",
+        fieldType: "text",
+        value: "Tiket Labs",
+      },
+    ]);
+
+    const passResp = await app.inject({
+      url: `/api/tickets/${ticketId}`,
+      headers: token(buyer),
+    });
+    expect(passResp.statusCode).toBe(200);
+    expect(passResp.json().responses).toEqual([
+      { label: "Company", value: "Tiket Labs" },
+    ]);
   });
 });

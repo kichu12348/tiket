@@ -5,7 +5,7 @@ import { ticketTypes, tickets, ticketTransfers, checkIns } from "./tickets.schem
 import { orders, refundRequests, payoutRequests } from "./commerce.schema";
 import { emailTemplates, emailLogs } from "./emails.schema";
 import { documentTemplates, certificates, workflows } from "./documents.schema";
-import { forms } from "./forms.schema";
+import { forms, formResponses } from "./forms.schema";
 
 export const usersRelations = relations(users, ({ many }) => ({
   events: many(events),
@@ -27,7 +27,8 @@ export const eventsRelations = relations(events, ({ one, many }) => ({
   documentTemplates: many(documentTemplates),
   checkIns: many(checkIns),
   workflows: many(workflows),
-  form: one(forms),
+  forms: many(forms),
+  formResponses: many(formResponses),
   emailTemplates: many(emailTemplates),
   emailLogs: many(emailLogs),
 }));
@@ -65,6 +66,7 @@ export const ticketsRelations = relations(tickets, ({ one, many }) => ({
   event: one(events, { fields: [tickets.eventId], references: [events.id] }),
   transfers: many(ticketTransfers),
   checkIns: many(checkIns),
+  formResponses: many(formResponses),
 }));
 
 export const ordersRelations = relations(orders, ({ one, many }) => ({
@@ -202,10 +204,30 @@ export const payoutRequestsRelations = relations(payoutRequests, ({ one }) => ({
   }),
 }));
 
-export const formsRelations = relations(forms, ({ one }) => ({
+export const formsRelations = relations(forms, ({ one, many }) => ({
   event: one(events, {
     fields: [forms.eventId],
     references: [events.id],
+  }),
+  formResponses: many(formResponses),
+}));
+
+export const formResponsesRelations = relations(formResponses, ({ one }) => ({
+  form: one(forms, {
+    fields: [formResponses.formId],
+    references: [forms.id],
+  }),
+  event: one(events, {
+    fields: [formResponses.eventId],
+    references: [events.id],
+  }),
+  user: one(users, {
+    fields: [formResponses.userId],
+    references: [users.id],
+  }),
+  ticket: one(tickets, {
+    fields: [formResponses.ticketId],
+    references: [tickets.id],
   }),
 }));
 
