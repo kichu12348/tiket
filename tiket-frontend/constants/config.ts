@@ -24,6 +24,8 @@ export const API_ENDPOINTS = {
       `/api/commerce/${id}/coupons/${couponId}`,
     REFUND: (id: string, order: string) =>
       `/api/commerce/${id}/orders/${order}/refunds`,
+    DECIDE_REFUND_REQUEST: (id: string, refundRequestId: string) =>
+      `/api/commerce/${id}/refund-requests/${refundRequestId}/decision`,
     DECISION: (id: string, order: string) =>
       `/api/commerce/${id}/orders/${order}/decision`,
     BLACKLIST: (id: string) => `/api/commerce/${id}/blacklist`,
@@ -101,6 +103,8 @@ export const API_ENDPOINTS = {
     CANCEL_TRANSFER: (transferId: string) =>
       `/api/tickets/transfers/${transferId}/cancel`,
     CANCEL: (ticketId: string) => `/api/tickets/${ticketId}/cancel`,
+    REQUEST_REFUND: (ticketId: string) =>
+      `/api/tickets/${ticketId}/refund-request`,
   },
   TEMPLATES: {
     CREATE: (eventId: string) => `/api/templates/events/${eventId}`,

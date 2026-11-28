@@ -30,6 +30,25 @@ export const refundSchema = {
     },
   },
 };
+const refundRequestParams = {
+  ...eventParams,
+  required: ["eventId", "refundRequestId"],
+  properties: { ...eventParams.properties, refundRequestId: uuid },
+};
+export const refundRequestDecisionSchema = {
+  schema: {
+    params: refundRequestParams,
+    body: {
+      type: "object",
+      additionalProperties: false,
+      required: ["decision"],
+      properties: {
+        decision: { type: "string", enum: ["approve", "reject"] },
+        reason: { type: "string", maxLength: 500 },
+      },
+    },
+  },
+};
 export const decisionSchema = {
   schema: {
     params: orderParams,

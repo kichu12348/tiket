@@ -1,10 +1,40 @@
 import React, { useState } from "react";
-import { Download, Send, X, Loader2, ArrowRight, Calendar, CalendarPlus, XCircle } from "lucide-react";
+import {
+  Download,
+  Send,
+  X,
+  Loader2,
+  ArrowRight,
+  Calendar,
+  CalendarPlus,
+  XCircle,
+  RotateCcw,
+  Clock,
+} from "lucide-react";
 import { toast } from "sonner";
-import { initiateTicketTransfer, cancelTicket } from "@/api/tickets";
+import {
+  initiateTicketTransfer,
+  cancelTicket,
+  requestTicketRefund,
+} from "@/api/tickets";
 import { buildGoogleCalendarUrl, downloadIcsFile } from "@/lib/calendar";
-import type { TicketStatus, TicketPassEvent, LocationDetails } from "@/types/ticket";
+import type {
+  TicketStatus,
+  TicketPassEvent,
+  LocationDetails,
+  TicketRefundRequest,
+} from "@/types/ticket";
 import styles from "./PassActions.module.css";
+
+function getErrorMessage(err: unknown, fallback: string): string {
+  if (err && typeof err === "object" && "response" in err) {
+    const response = (err as { response?: { data?: { error?: string } } })
+      .response;
+    if (response?.data?.error) return response.data.error;
+  }
+  if (err instanceof Error && err.message) return err.message;
+  return fallback;
+}
 
 export interface PassActionsProps {
   handleDownload: () => void;
@@ -23,6 +53,7 @@ export interface PassActionsProps {
   };
   isRefundable?: boolean;
   price?: string | number | null;
+  refundRequest?: TicketRefundRequest | null;
   onCancelSuccess?: () => void;
 }
 
@@ -35,6 +66,7 @@ export function PassActions({
   event,
   isRefundable = false,
   price,
+  refundRequest = null,
   onCancelSuccess,
 }: PassActionsProps) {
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
@@ -48,6 +80,12 @@ export function PassActions({
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [cancelCompleted, setCancelCompleted] = useState(false);
 
+  const [isRefundModalOpen, setIsRefundModalOpen] = useState(false);
+  const [refundReason, setRefundReason] = useState("");
+  const [isRequestingRefund, setIsRequestingRefund] = useState(false);
+  const [refundError, setRefundError] = useState<string | null>(null);
+  const [refundCompleted, setRefundCompleted] = useState(false);
+
   const canTransfer = isTransferable && status === "active";
 
   const isFree =
@@ -59,10 +97,34 @@ export function PassActions({
     price === "0.00" ||
     Number(price) === 0;
 
-  const canCancel =
+  const hasActiveRefundRequest = Boolean(
+    refundRequest &&
+      (refundRequest.status === "pending" ||
+        refundRequest.status === "approved" ||
+        refundRequest.status === "processed"),
+  );
+
+  const showRefundStatus =
+    status === "active" && !isFree && hasActiveRefundRequest;
+
+  const canRequestRefund =
+    Boolean(ticketId) &&
+    status === "active" &&
+    !isFree &&
+    Boolean(isRefundable) &&
+    !hasActiveRefundRequest;
+
+  const canCancelFree =
     Boolean(ticketId) &&
     (status === "active" || status === "pending_approval") &&
-    (isFree || Boolean(isRefundable));
+    isFree;
+
+  const refundStatusLabel =
+    refundRequest?.status === "approved"
+      ? "Refund Approved"
+      : refundRequest?.status === "processed"
+        ? "Refund Processed"
+        : "Refund Requested (Pending Organizer Approval)";
 
   const handleCancelSubmit = async () => {
     if (!ticketId) return;
@@ -78,12 +140,35 @@ export function PassActions({
         setCancelCompleted(false);
       }, 1500);
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : "Failed to cancel registration.";
+      const msg = getErrorMessage(err, "Failed to cancel registration.");
       setCancelError(msg);
       toast.error(msg);
     } finally {
       setIsCancelling(false);
+    }
+  };
+
+  const handleRefundRequestSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ticketId) return;
+    setIsRequestingRefund(true);
+    setRefundError(null);
+    try {
+      await requestTicketRefund(ticketId, refundReason);
+      toast.success("Refund request submitted for organizer approval");
+      setRefundCompleted(true);
+      onCancelSuccess?.();
+      setTimeout(() => {
+        setIsRefundModalOpen(false);
+        setRefundCompleted(false);
+        setRefundReason("");
+      }, 1500);
+    } catch (err: unknown) {
+      const msg = getErrorMessage(err, "Failed to submit refund request.");
+      setRefundError(msg);
+      toast.error(msg);
+    } finally {
+      setIsRequestingRefund(false);
     }
   };
 
@@ -223,7 +308,32 @@ export function PassActions({
         </div>
       )}
 
-      {canCancel && (
+      {showRefundStatus && (
+        <div
+          className={styles.refundStatusBanner}
+          data-testid="refund-request-status"
+        >
+          <Clock size={15} />
+          <span>{refundStatusLabel}</span>
+        </div>
+      )}
+
+      {canRequestRefund && (
+        <button
+          type="button"
+          onClick={() => {
+            setIsRefundModalOpen(true);
+            setRefundError(null);
+          }}
+          data-testid="request-refund-btn"
+          className={styles.btnRefund}
+        >
+          <RotateCcw size={15} />
+          <span>Request Refund</span>
+        </button>
+      )}
+
+      {canCancelFree && (
         <button
           type="button"
           onClick={() => {
@@ -231,25 +341,10 @@ export function PassActions({
             setCancelError(null);
           }}
           data-testid="cancel-ticket-btn"
-          style={{
-            width: "100%",
-            background: "var(--status-danger-bg, rgba(255, 80, 80, 0.15))",
-            color: "var(--status-danger, rgba(255, 80, 80, 1))",
-            border: "1px solid rgba(255, 80, 80, 0.25)",
-            borderRadius: "var(--radius-md, 10px)",
-            padding: "0.65rem 1rem",
-            fontSize: "0.85rem",
-            fontWeight: 500,
-            cursor: "pointer",
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: "0.45rem",
-            transition: "all 0.2s ease",
-          }}
+          className={styles.btnRefund}
         >
           <XCircle size={15} />
-          <span>Cancel Registration / Request Refund</span>
+          <span>Cancel Registration</span>
         </button>
       )}
 
@@ -583,9 +678,8 @@ export function PassActions({
                     lineHeight: 1.45,
                   }}
                 >
-                  {isFree
-                    ? "Are you sure you want to cancel your registration? Your ticket pass will be permanently deactivated and released."
-                    : "Are you sure you want to request a refund? If eligible under the event policy, your pass will be cancelled and refund processed."}
+                  Are you sure you want to cancel your registration? Your ticket
+                  pass will be permanently deactivated and released.
                 </p>
 
                 {cancelError && (
@@ -657,6 +751,105 @@ export function PassActions({
                   </button>
                 </div>
               </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {isRefundModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="refund-modal-title"
+          data-testid="refund-request-modal"
+          className={styles.modalOverlay}
+        >
+          <div className={styles.modalCard}>
+            <div className={styles.modalHeader}>
+              <h3 id="refund-modal-title" className={styles.modalTitle}>
+                Request Refund
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsRefundModalOpen(false)}
+                aria-label="Close refund request dialog"
+                className={styles.modalCloseBtn}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {refundCompleted ? (
+              <div
+                data-testid="refund-request-success-message"
+                className={styles.successBox}
+              >
+                <span>Refund request submitted!</span>
+                <span className={styles.modalDescription}>
+                  Your request is awaiting organizer approval.
+                </span>
+              </div>
+            ) : (
+              <form
+                data-testid="refund-request-form"
+                onSubmit={handleRefundRequestSubmit}
+                className={styles.fieldGroup}
+              >
+                <p className={styles.modalDescription}>
+                  Submit a refund request for organizer review. Your ticket
+                  remains active until the organizer approves the refund.
+                </p>
+
+                <div className={styles.fieldGroup}>
+                  <label
+                    htmlFor="refund-reason-input"
+                    className={styles.fieldLabel}
+                  >
+                    Reason (Optional)
+                  </label>
+                  <textarea
+                    id="refund-reason-input"
+                    value={refundReason}
+                    onChange={(e) => setRefundReason(e.target.value)}
+                    placeholder="Let the organizer know why you are requesting a refund..."
+                    maxLength={500}
+                    rows={3}
+                    data-testid="refund-reason-input"
+                    className={styles.textareaInput}
+                  />
+                  {refundError && (
+                    <span
+                      data-testid="refund-request-error"
+                      className={styles.errorText}
+                    >
+                      {refundError}
+                    </span>
+                  )}
+                </div>
+
+                <div className={styles.modalActions}>
+                  <button
+                    type="button"
+                    onClick={() => setIsRefundModalOpen(false)}
+                    disabled={isRequestingRefund}
+                    className={styles.btnSecondary}
+                  >
+                    Keep Pass
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isRequestingRefund}
+                    data-testid="confirm-refund-request-btn"
+                    className={styles.btnPrimarySubmit}
+                  >
+                    {isRequestingRefund ? (
+                      <Loader2 size={15} className="animate-spin" />
+                    ) : (
+                      <span>Submit Request</span>
+                    )}
+                  </button>
+                </div>
+              </form>
             )}
           </div>
         </div>

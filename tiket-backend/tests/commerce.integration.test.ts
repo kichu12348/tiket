@@ -1028,4 +1028,65 @@ integration("commerce against PostgreSQL", () => {
     });
     expect(unauthCreate.statusCode).toBe(401);
   });
+
+  test("attendee refund request requires organizer approval before refund is queued", async () => {
+    const f = await fixture("250.00", 5);
+    const order = await createCheckout(f.body, buyer, randomUUID());
+    await capture(order.id);
+    const state = await checkoutStatus(order.id, buyer);
+    const tId = state.tickets[0]!.id;
+
+    // Direct cancel must be rejected for paid tickets
+    const cancelRes = await app.inject({
+      method: "POST",
+      url: `/api/tickets/${tId}/cancel`,
+      headers: token(buyer),
+    });
+    expect(cancelRes.statusCode).toBe(400);
+
+    // Attendee submits refund request
+    const reqRes = await app.inject({
+      method: "POST",
+      url: `/api/tickets/${tId}/refund-request`,
+      headers: token(buyer),
+      payload: { reason: "Plans changed" },
+    });
+    expect(reqRes.statusCode).toBe(201);
+    const reqBody = reqRes.json();
+    expect(reqBody.status).toBe("pending");
+    expect(reqBody.amount).toBe("250.00");
+
+    // Duplicate refund request returns 409
+    const dupRes = await app.inject({
+      method: "POST",
+      url: `/api/tickets/${tId}/refund-request`,
+      headers: token(buyer),
+      payload: {},
+    });
+    expect(dupRes.statusCode).toBe(409);
+
+    // Unauthorized decision returns 403
+    const unauthDecision = await app.inject({
+      method: "POST",
+      url: `/api/commerce/${f.event.id}/refund-requests/${reqBody.id}/decision`,
+      headers: token(stranger),
+      payload: { decision: "approve" },
+    });
+    expect(unauthDecision.statusCode).toBe(403);
+
+    // Organizer approves refund request
+    const approveRes = await app.inject({
+      method: "POST",
+      url: `/api/commerce/${f.event.id}/refund-requests/${reqBody.id}/decision`,
+      headers: token(owner),
+      payload: { decision: "approve" },
+    });
+    expect(approveRes.statusCode).toBe(200);
+    expect(approveRes.json().refundRequest.status).toBe("approved");
+
+    await processRefunds();
+    const afterRefund = await checkoutStatus(order.id, buyer);
+    expect(afterRefund.order?.paymentStatus).toBe("refunded");
+    expect(afterRefund.tickets[0]?.status).toBe("refunded");
+  });
 });

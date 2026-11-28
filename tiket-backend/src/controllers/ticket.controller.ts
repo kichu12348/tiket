@@ -14,10 +14,10 @@ import {
   ticketTransfers,
   forms,
   formResponses,
+  refundRequests,
 } from "@db/schema";
-import { eq, and, desc, ne } from "drizzle-orm";
+import { eq, and, desc, ne, inArray } from "drizzle-orm";
 import { emitEvent, lockEvent } from "../services/inventory.service";
-import { queueRefund } from "../services/refund.service";
 
 export const getTicketPass = async (
   request: FastifyRequest<{ Params: { ticketId: string } }>,
@@ -128,6 +128,26 @@ export const getTicketPass = async (
       .orderBy(desc(documentTemplates.updatedAt))
       .limit(1);
 
+    // 6. Fetch latest refund request for this ticket
+    const [latestRefundRequest] = await db
+      .select({
+        id: refundRequests.id,
+        status: refundRequests.status,
+        amount: refundRequests.amount,
+        reason: refundRequests.reason,
+        createdAt: refundRequests.createdAt,
+      })
+      .from(refundRequests)
+      .where(eq(refundRequests.ticketId, ticketId))
+      .orderBy(desc(refundRequests.createdAt))
+      .limit(1);
+
+    const policyRefundable =
+      item?.policy?.isRefundable ?? row.ticketType.isRefundable;
+    const isWithinRefundWindow =
+      !item?.policy?.refundableUntil ||
+      new Date() < new Date(item.policy.refundableUntil);
+
     const responsePayload = {
       id: row.ticket.id,
       qrCode: row.ticket.qrCode,
@@ -151,7 +171,7 @@ export const getTicketPass = async (
         description: row.ticketType.description,
         isTransferable:
           item?.policy.isTransferable ?? row.ticketType.isTransferable,
-        isRefundable: item?.policy.isRefundable ?? row.ticketType.isRefundable,
+        isRefundable: Boolean(policyRefundable && isWithinRefundWindow),
         templateImageUrl: row.ticketType.templateImageUrl ?? null,
         templateConfig: row.ticketType.templateConfig ?? null,
       },
@@ -176,6 +196,15 @@ export const getTicketPass = async (
             name: template.name,
             backgroundImageUrl: template.backgroundImageUrl,
             elementsJson: template.elementsJson,
+          }
+        : null,
+      refundRequest: latestRefundRequest
+        ? {
+            id: latestRefundRequest.id,
+            status: latestRefundRequest.status,
+            amount: latestRefundRequest.amount,
+            reason: latestRefundRequest.reason ?? null,
+            createdAt: latestRefundRequest.createdAt.toISOString(),
           }
         : null,
     };
@@ -380,79 +409,16 @@ export const cancelTicket = async (
       .from(orderItems)
       .where(eq(orderItems.ticketId, ticket.id));
 
-    if (order.totalPaise === 0) {
-      // Free ticket cancellation
-      await db.transaction(async (tx) => {
-        await lockEvent(tx, ticket.eventId);
-
-        await tx
-          .update(tickets)
-          .set({ status: "cancelled", updatedAt: new Date() })
-          .where(eq(tickets.id, ticket.id));
-
-        const remainingActive = await tx
-          .select({ id: tickets.id })
-          .from(tickets)
-          .where(
-            and(
-              eq(tickets.orderId, order.id),
-              ne(tickets.status, "cancelled"),
-              ne(tickets.status, "refunded"),
-            ),
-          );
-
-        if (remainingActive.length === 0) {
-          await tx
-            .update(orders)
-            .set({
-              reservationState: "released",
-              registrationStatus: "cancelled",
-              updatedAt: new Date(),
-            })
-            .where(eq(orders.id, order.id));
-        }
-
-        await emitEvent(tx, ticket.eventId, "tickets.changed");
-      });
-
-      return reply.send({
-        message: "Ticket cancelled successfully.",
-        ticketId: ticket.id,
+    const effectiveTotalPaise = item ? item.totalPaise : order.totalPaise;
+    if (effectiveTotalPaise > 0) {
+      return reply.status(400).send({
+        error: "Paid tickets require a refund request approved by the organizer.",
       });
     }
 
-    // Paid ticket
-    if (!item) {
-      return reply
-        .status(404)
-        .send({ error: "Order item details not found." });
-    }
-
-    const isRefundable = item.policy?.isRefundable === true;
-    const isWithinWindow =
-      !item.policy?.refundableUntil ||
-      new Date(item.policy.refundableUntil) > new Date();
-
-    if (!isRefundable || !isWithinWindow) {
-      return reply.status(409).send({
-        error: "This ticket is non-refundable or past the refund window.",
-      });
-    }
-
+    // Free ticket cancellation
     await db.transaction(async (tx) => {
       await lockEvent(tx, ticket.eventId);
-
-      await queueRefund(
-        tx,
-        order,
-        `cancel:${ticket.id}`,
-        {
-          amountPaise: item.totalPaise,
-          reason: "Attendee self-service ticket cancellation",
-          voidTicketIds: [ticket.id],
-        },
-        user.id,
-      );
 
       await tx
         .update(tickets)
@@ -485,8 +451,139 @@ export const cancelTicket = async (
     });
 
     return reply.send({
-      message: "Ticket cancelled and refund queued successfully.",
+      message: "Ticket cancelled successfully.",
       ticketId: ticket.id,
+    });
+  } catch (error) {
+    return handleControllerError(request, reply, error);
+  }
+};
+
+export const requestTicketRefund = async (
+  request: FastifyRequest<{
+    Params: { ticketId: string };
+    Body?: { reason?: string };
+  }>,
+  reply: FastifyReply,
+) => {
+  try {
+    await request.jwtVerify();
+    const user = request.user as { id: string };
+    const { ticketId } = request.params;
+
+    const [ticket] = await db
+      .select()
+      .from(tickets)
+      .where(eq(tickets.id, ticketId));
+
+    if (!ticket) {
+      return reply.status(404).send({ error: "Ticket not found." });
+    }
+
+    if (ticket.userId !== user.id) {
+      return reply.status(403).send({
+        error: "You do not have permission to request a refund for this ticket.",
+      });
+    }
+
+    if (ticket.status !== "active") {
+      return reply.status(400).send({
+        error: "Only active tickets are eligible for a refund request.",
+      });
+    }
+
+    const [order] = await db
+      .select()
+      .from(orders)
+      .where(eq(orders.id, ticket.orderId));
+
+    if (!order) {
+      return reply.status(404).send({ error: "Order not found." });
+    }
+
+    const [item] = await db
+      .select()
+      .from(orderItems)
+      .where(eq(orderItems.ticketId, ticket.id));
+
+    if (!item) {
+      return reply.status(404).send({ error: "Order item details not found." });
+    }
+
+    if (
+      order.paymentStatus !== "success" &&
+      order.paymentStatus !== "partially_refunded"
+    ) {
+      return reply.status(400).send({
+        error: "Order payment has not been captured.",
+      });
+    }
+
+    if (item.totalPaise <= 0) {
+      return reply.status(400).send({
+        error: "Free tickets cannot be refunded; cancel your registration instead.",
+      });
+    }
+
+    const isRefundable = item.policy?.isRefundable === true;
+    const isWithinWindow =
+      !item.policy?.refundableUntil ||
+      new Date() < new Date(item.policy.refundableUntil);
+
+    if (!isRefundable || !isWithinWindow) {
+      return reply.status(400).send({
+        error: "This ticket is non-refundable or past the refund window.",
+      });
+    }
+
+    const [existing] = await db
+      .select({ id: refundRequests.id })
+      .from(refundRequests)
+      .where(
+        and(
+          eq(refundRequests.ticketId, ticket.id),
+          inArray(refundRequests.status, ["pending", "approved", "processed"]),
+        ),
+      )
+      .limit(1);
+
+    if (existing) {
+      return reply.status(409).send({
+        error: "A refund request for this ticket is already pending or processed.",
+      });
+    }
+
+    const reason = request.body?.reason?.trim() || null;
+    const amount = fromPaise(item.totalPaise);
+
+    const [created] = await db
+      .insert(refundRequests)
+      .values({
+        ticketId: ticket.id,
+        orderId: order.id,
+        userId: user.id,
+        amount,
+        status: "pending",
+        reason,
+      })
+      .returning();
+
+    if (!created) {
+      return reply
+        .status(500)
+        .send({ error: "Failed to create refund request." });
+    }
+
+    return reply.status(201).send({
+      id: created.id,
+      ticketId: created.ticketId,
+      orderId: created.orderId,
+      userId: created.userId,
+      amount: created.amount,
+      status: created.status,
+      reason: created.reason,
+      createdAt: created.createdAt.toISOString(),
+      updatedAt: created.updatedAt.toISOString(),
     });
   } catch (error) {
     return handleControllerError(request, reply, error);

@@ -5,6 +5,7 @@ import {
   updateBankAccount,
   requestPayout,
   refundOrder,
+  decideRefundRequest,
   decideRegistration,
   getCoupons,
   saveCoupon,
@@ -27,6 +28,7 @@ import {
   decisionSchema,
   eventSchema,
   payoutSchema,
+  refundRequestDecisionSchema,
   refundSchema,
 } from "../_schemas/commerce.schema";
 export default async function commerceRoutes(app: FastifyInstance) {
@@ -37,6 +39,11 @@ export default async function commerceRoutes(app: FastifyInstance) {
   app.put("/:eventId/bank-account", bankAccountSchema, updateBankAccount);
   app.post("/:eventId/payouts", payoutSchema, requestPayout);
   app.post("/:eventId/orders/:orderId/refunds", refundSchema, refundOrder);
+  app.post(
+    "/:eventId/refund-requests/:refundRequestId/decision",
+    refundRequestDecisionSchema,
+    decideRefundRequest,
+  );
   app.post(
     "/:eventId/orders/:orderId/decision",
     decisionSchema,

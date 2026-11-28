@@ -10,6 +10,7 @@ import {
   orderItems,
   paymentAttempts,
   payoutRequests,
+  refundRequests,
   refunds,
   tickets,
   ticketTypes,
@@ -301,6 +302,28 @@ export async function getFinance(request: EventRequest) {
         .where(inArray(refunds.orderId, ids))
     : [];
 
+  const eventRefundRequests = await db
+    .select({
+      id: refundRequests.id,
+      ticketId: refundRequests.ticketId,
+      orderId: refundRequests.orderId,
+      userId: refundRequests.userId,
+      amount: refundRequests.amount,
+      status: refundRequests.status,
+      reason: refundRequests.reason,
+      createdAt: refundRequests.createdAt,
+      updatedAt: refundRequests.updatedAt,
+      attendeeName: users.name,
+      attendeeEmail: users.email,
+      ticketTypeName: ticketTypes.name,
+    })
+    .from(refundRequests)
+    .innerJoin(tickets, eq(refundRequests.ticketId, tickets.id))
+    .innerJoin(users, eq(refundRequests.userId, users.id))
+    .innerJoin(ticketTypes, eq(tickets.ticketTypeId, ticketTypes.id))
+    .where(eq(tickets.eventId, request.params.eventId))
+    .orderBy(desc(refundRequests.createdAt));
+
   // Tiers for breakdown
   const tiers = await db
     .select({
@@ -482,6 +505,23 @@ export async function getFinance(request: EventRequest) {
     revenueByTier,
     bankAccount,
     payouts,
+    refundRequests: eventRefundRequests.map((rr) => ({
+      id: rr.id,
+      ticketId: rr.ticketId,
+      orderId: rr.orderId,
+      userId: rr.userId,
+      amount: rr.amount,
+      amountPaise: toPaise(rr.amount),
+      status: rr.status,
+      reason: rr.reason,
+      createdAt: rr.createdAt.toISOString(),
+      updatedAt: rr.updatedAt.toISOString(),
+      attendee: {
+        name: rr.attendeeName,
+        email: rr.attendeeEmail,
+      },
+      ticketTypeName: rr.ticketTypeName,
+    })),
   };
 }
 
@@ -682,6 +722,104 @@ export async function refundOrder(
     commandKey(request.headers["idempotency-key"]),
     request.body,
   );
+}
+export async function decideRefundRequest(
+  request: FastifyRequest<{
+    Params: { eventId: string; refundRequestId: string };
+    Body: { decision: "approve" | "reject"; reason?: string };
+  }>,
+) {
+  const actorUserId = await authorize(
+    request,
+    request.params.eventId,
+    "manage_refunds",
+  );
+
+  const [row] = await db
+    .select({
+      refundReq: refundRequests,
+      eventId: tickets.eventId,
+    })
+    .from(refundRequests)
+    .innerJoin(tickets, eq(refundRequests.ticketId, tickets.id))
+    .where(
+      and(
+        eq(refundRequests.id, request.params.refundRequestId),
+        eq(tickets.eventId, request.params.eventId),
+      ),
+    )
+    .limit(1);
+
+  if (!row) {
+    throw new HttpError(404, "Refund request not found.");
+  }
+
+  const refundReq = row.refundReq;
+  if (refundReq.status !== "pending") {
+    throw new HttpError(409, "Refund request has already been decided.");
+  }
+
+  if (request.body.decision === "reject") {
+    const [updated] = await db
+      .update(refundRequests)
+      .set({
+        status: "rejected",
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(refundRequests.id, refundReq.id),
+          eq(refundRequests.status, "pending"),
+        ),
+      )
+      .returning();
+
+    if (!updated) {
+      throw new HttpError(409, "Refund request has already been decided.");
+    }
+
+    return {
+      ...updated,
+      createdAt: updated.createdAt.toISOString(),
+      updatedAt: updated.updatedAt.toISOString(),
+    };
+  }
+
+  const refund = await requestRefund(
+    refundReq.orderId,
+    actorUserId,
+    `refund-request:${refundReq.id}`,
+    {
+      amountPaise: toPaise(refundReq.amount),
+      reason:
+        request.body.reason?.trim() ||
+        refundReq.reason ||
+        "Organizer approved attendee refund request",
+      voidTicketIds: [refundReq.ticketId],
+    },
+  );
+
+  const nextStatus = refund.status === "processed" ? "processed" : "approved";
+
+  const [updated] = await db
+    .update(refundRequests)
+    .set({
+      status: nextStatus,
+      updatedAt: new Date(),
+    })
+    .where(eq(refundRequests.id, refundReq.id))
+    .returning();
+
+  return {
+    refundRequest: updated
+      ? {
+          ...updated,
+          createdAt: updated.createdAt.toISOString(),
+          updatedAt: updated.updatedAt.toISOString(),
+        }
+      : null,
+    refund,
+  };
 }
 export async function decideRegistration(
   request: FastifyRequest<{

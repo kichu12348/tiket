@@ -87,6 +87,16 @@ const ticketPassResponseSchema = {
         elementsJson: { type: ["array", "object", "null"] },
       },
     },
+    refundRequest: {
+      type: ["object", "null"],
+      properties: {
+        id: { type: "string" },
+        status: { type: "string" },
+        amount: { type: "string" },
+        reason: { type: ["string", "null"] },
+        createdAt: { type: "string" },
+      },
+    },
   },
 };
 
@@ -296,6 +306,45 @@ export const cancelTicketSchema = {
         properties: {
           message: { type: "string" },
           ticketId: { type: "string" },
+        },
+      },
+      400: errorResponseSchema,
+      401: errorResponseSchema,
+      403: errorResponseSchema,
+      404: errorResponseSchema,
+      409: errorResponseSchema,
+      500: errorResponseSchema,
+    },
+  },
+};
+
+export const requestRefundSchema = {
+  schema: {
+    params: {
+      type: "object",
+      required: ["ticketId"],
+      properties: { ticketId: { type: "string" } },
+    },
+    body: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        reason: { type: "string", maxLength: 500 },
+      },
+    },
+    response: {
+      201: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          ticketId: { type: "string" },
+          orderId: { type: "string" },
+          userId: { type: "string" },
+          amount: { type: "string" },
+          status: { type: "string" },
+          reason: { type: ["string", "null"] },
+          createdAt: { type: "string" },
+          updatedAt: { type: "string" },
         },
       },
       400: errorResponseSchema,

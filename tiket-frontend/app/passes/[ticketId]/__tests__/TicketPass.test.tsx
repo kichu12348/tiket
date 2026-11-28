@@ -85,6 +85,8 @@ mock.module("framer-motion", () => ({
 // Mock api/tickets
 const mockGetTicketPass = mock();
 const mockInitiateTicketTransfer = mock();
+const mockCancelTicket = mock();
+const mockRequestTicketRefund = mock();
 
 mock.module("@/api/tickets", () => ({
   getTicketPass: mockGetTicketPass,
@@ -92,6 +94,8 @@ mock.module("@/api/tickets", () => ({
   transferTicket: mockInitiateTicketTransfer,
   acceptTicketTransfer: mock(),
   acceptTransfer: mock(),
+  cancelTicket: mockCancelTicket,
+  requestTicketRefund: mockRequestTicketRefund,
 }));
 
 const mockActiveTicket: TicketPassData = {
@@ -1012,5 +1016,133 @@ describe("resolveTicketLayer condition evaluator & form field bindings", () => {
       screen.queryByTestId("custom-element-vip-exclusive-badge"),
     ).toBeNull();
     expect(screen.queryByText("VIP ACCESS ONLY")).toBeNull();
+  });
+});
+
+describe("PassActions Refund Request & Cancellation Flows", () => {
+  beforeEach(() => {
+    mockCancelTicket.mockReset();
+    mockRequestTicketRefund.mockReset();
+  });
+
+  test("paid refundable active ticket shows Request Refund modal and submits reason", async () => {
+    mockRequestTicketRefund.mockResolvedValueOnce({
+      id: "rr-1",
+      status: "pending",
+      amount: "1500.00",
+      reason: "Schedule conflict",
+      createdAt: "2026-11-28T10:00:00Z",
+    });
+
+    const onCancelSuccess = mock();
+
+    render(
+      <PassActions
+        handleDownload={mock()}
+        ticketId="ticket-paid-1"
+        status="active"
+        isRefundable={true}
+        price="1500.00"
+        onCancelSuccess={onCancelSuccess}
+      />,
+    );
+
+    const requestBtn = screen.getByTestId("request-refund-btn");
+    expect(requestBtn).toBeInTheDocument();
+    expect(requestBtn).toHaveTextContent("Request Refund");
+    expect(screen.queryByTestId("cancel-ticket-btn")).toBeNull();
+
+    fireEvent.click(requestBtn);
+    expect(screen.getByTestId("refund-request-modal")).toBeInTheDocument();
+
+    const reasonInput = screen.getByTestId("refund-reason-input");
+    fireEvent.change(reasonInput, { target: { value: "Schedule conflict" } });
+    fireEvent.submit(screen.getByTestId("refund-request-form"));
+
+    await waitFor(() => {
+      expect(mockRequestTicketRefund).toHaveBeenCalledWith(
+        "ticket-paid-1",
+        "Schedule conflict",
+      );
+      expect(onCancelSuccess).toHaveBeenCalledTimes(1);
+      expect(
+        screen.getByTestId("refund-request-success-message"),
+      ).toBeInTheDocument();
+    });
+  });
+
+  test("paid active ticket with pending refundRequest hides Request Refund button and shows status badge", () => {
+    render(
+      <PassActions
+        handleDownload={mock()}
+        ticketId="ticket-paid-2"
+        status="active"
+        isRefundable={true}
+        price="1500.00"
+        refundRequest={{
+          id: "rr-pending-1",
+          status: "pending",
+          amount: "1500.00",
+          reason: "Cannot attend",
+          createdAt: "2026-11-28T10:00:00Z",
+        }}
+      />,
+    );
+
+    expect(screen.queryByTestId("request-refund-btn")).toBeNull();
+    expect(screen.queryByTestId("cancel-ticket-btn")).toBeNull();
+    const statusBanner = screen.getByTestId("refund-request-status");
+    expect(statusBanner).toBeInTheDocument();
+    expect(statusBanner).toHaveTextContent(
+      "Refund Requested (Pending Organizer Approval)",
+    );
+  });
+
+  test("paid non-refundable active ticket hides cancel and refund buttons", () => {
+    render(
+      <PassActions
+        handleDownload={mock()}
+        ticketId="ticket-paid-3"
+        status="active"
+        isRefundable={false}
+        price="1500.00"
+      />,
+    );
+
+    expect(screen.queryByTestId("request-refund-btn")).toBeNull();
+    expect(screen.queryByTestId("cancel-ticket-btn")).toBeNull();
+  });
+
+  test("free active ticket shows Cancel Registration flow and calls cancelTicket", async () => {
+    mockCancelTicket.mockResolvedValueOnce({
+      message: "Ticket cancelled successfully.",
+    });
+
+    const onCancelSuccess = mock();
+
+    render(
+      <PassActions
+        handleDownload={mock()}
+        ticketId="ticket-free-1"
+        status="active"
+        isRefundable={false}
+        price="0.00"
+        onCancelSuccess={onCancelSuccess}
+      />,
+    );
+
+    const cancelBtn = screen.getByTestId("cancel-ticket-btn");
+    expect(cancelBtn).toBeInTheDocument();
+    expect(cancelBtn).toHaveTextContent("Cancel Registration");
+    expect(screen.queryByTestId("request-refund-btn")).toBeNull();
+
+    fireEvent.click(cancelBtn);
+    expect(screen.getByTestId("cancel-modal")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("confirm-cancel-btn"));
+
+    await waitFor(() => {
+      expect(mockCancelTicket).toHaveBeenCalledWith("ticket-free-1");
+      expect(onCancelSuccess).toHaveBeenCalledTimes(1);
+    });
   });
 });

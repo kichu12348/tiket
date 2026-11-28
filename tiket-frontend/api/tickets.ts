@@ -8,6 +8,7 @@ import type {
 
 import type {
   TicketPassData,
+  TicketRefundRequest,
   TransferTicketPayload,
   TicketTransfer,
   AcceptTransferResponse,
@@ -131,11 +132,24 @@ export const cancelTicketTransfer = async (
 
 export const declineTicketTransfer = cancelTicketTransfer;
 
-// Cancel or request refund for a ticket pass
+// Cancel a free ticket pass
 export const cancelTicket = async (
   ticketId: string,
 ): Promise<{ message: string }> => {
   const response = await api.post(API_ENDPOINTS.TICKETS.CANCEL(ticketId));
+  return response.data;
+};
+
+// Submit an attendee-initiated refund request for a paid ticket pass
+export const requestTicketRefund = async (
+  ticketId: string,
+  reason?: string,
+): Promise<TicketRefundRequest> => {
+  const trimmed = reason?.trim();
+  const response = await api.post(
+    API_ENDPOINTS.TICKETS.REQUEST_REFUND(ticketId),
+    trimmed ? { reason: trimmed } : {},
+  );
   return response.data;
 };
 

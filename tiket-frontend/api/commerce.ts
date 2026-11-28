@@ -9,6 +9,8 @@ import type {
   MailConfig,
   OrganizerBankAccount,
   PayoutRequest,
+  Refund,
+  RefundRequestItem,
   RequestPayoutPayload,
   SaveBankAccountPayload,
   SmtpMailPayload,
@@ -79,6 +81,24 @@ export async function decideRegistration(
     await api.post(API_ENDPOINTS.COMMERCE.DECISION(eventId, orderId), {
       decision,
     })
+  ).data;
+}
+
+export async function decideRefundRequest(
+  eventId: string,
+  refundRequestId: string,
+  decision: "approve" | "reject",
+  reason?: string,
+): Promise<
+  | { refundRequest: RefundRequestItem | null; refund: Refund }
+  | RefundRequestItem
+> {
+  const trimmed = reason?.trim();
+  return (
+    await api.post(
+      API_ENDPOINTS.COMMERCE.DECIDE_REFUND_REQUEST(eventId, refundRequestId),
+      trimmed ? { decision, reason: trimmed } : { decision },
+    )
   ).data;
 }
 

@@ -157,10 +157,29 @@ export interface FinanceSummary {
   refundedOrdersCount?: number;
 }
 
+export interface RefundRequestItem {
+  id: string;
+  ticketId: string;
+  orderId: string;
+  userId: string;
+  amount: string;
+  amountPaise: number;
+  status: "pending" | "approved" | "rejected" | "processed";
+  reason: string | null;
+  createdAt: string;
+  updatedAt: string;
+  attendee: {
+    name: string;
+    email: string;
+  };
+  ticketTypeName: string;
+}
+
 export interface Finance {
   capturedPaise: number;
   orders: { order: Order; attendee: { name: string; email: string } }[];
   refunds: Refund[];
+  refundRequests?: RefundRequestItem[];
   items: (PriceLine & {
     id: string;
     orderId: string;

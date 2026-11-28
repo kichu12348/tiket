@@ -3,6 +3,7 @@ import {
   getTicketPass,
   getMyTickets,
   cancelTicket,
+  requestTicketRefund,
 } from "@controllers/ticket";
 import {
   initiateTransfer,
@@ -13,6 +14,7 @@ import {
   getTicketPassSchema,
   getMyTicketsSchema,
   cancelTicketSchema,
+  requestRefundSchema,
   initiateTransferSchema,
   acceptTransferSchema,
   cancelTransferSchema,
@@ -22,6 +24,7 @@ export default async function ticketRoutes(fastify: FastifyInstance) {
   fastify.get("/me", getMyTicketsSchema, getMyTickets);
   fastify.get("/:ticketId", getTicketPassSchema, getTicketPass);
   fastify.post("/:ticketId/cancel", cancelTicketSchema, cancelTicket);
+  fastify.post("/:ticketId/refund-request", requestRefundSchema, requestTicketRefund);
   fastify.post("/:ticketId/transfer", initiateTransferSchema, initiateTransfer);
   fastify.post(
     "/transfers/:transferId/accept",

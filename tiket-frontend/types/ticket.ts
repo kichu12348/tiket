@@ -104,6 +104,20 @@ export interface TicketPassTemplate {
   elementsJson?: TicketCanvasConfig | null | unknown;
 }
 
+export type RefundRequestStatus =
+  | "pending"
+  | "approved"
+  | "rejected"
+  | "processed";
+
+export interface TicketRefundRequest {
+  id: string;
+  status: RefundRequestStatus;
+  amount: string;
+  reason: string | null;
+  createdAt: string;
+}
+
 export interface TicketPassData {
   id: string;
   qrCode: string;
@@ -115,6 +129,7 @@ export interface TicketPassData {
   order: TicketPassOrder;
   responses?: TicketFormResponseItem[];
   template?: TicketPassTemplate | null;
+  refundRequest?: TicketRefundRequest | null;
 }
 
 export type TicketPass = TicketPassData;

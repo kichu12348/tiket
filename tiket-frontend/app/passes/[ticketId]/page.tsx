@@ -163,8 +163,14 @@ export default function TicketPassPage() {
             }}
             ticketId={ticket.id}
             isTransferable={ticket.ticketType?.isTransferable}
+            isRefundable={ticket.ticketType?.isRefundable}
+            price={ticket.ticketType?.price}
+            refundRequest={ticket.refundRequest}
             status={ticket.status}
             onTransferSuccess={() => {
+              refetch();
+            }}
+            onCancelSuccess={() => {
               refetch();
             }}
           />
