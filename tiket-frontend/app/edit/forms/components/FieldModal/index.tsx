@@ -22,7 +22,11 @@ import { confirm } from "@/components/ConfirmModal";
 import Switch from "@/components/Switch";
 import type { LocalField, FieldType } from "../../types";
 import { FIELD_TYPES } from "../../types";
-import { isChoiceField } from "../../functions/formHelpers";
+import {
+  isChoiceField,
+  generateCustomFieldName,
+  RESERVED_STANDARD_FIELD_NAMES,
+} from "../../functions/formHelpers";
 import styles from "./FieldModal.module.css";
 import { toast } from "sonner";
 import type {
@@ -355,8 +359,17 @@ function FieldModalContent({
 
     setIsSaving(true);
     try {
-      const finalName =
-        initialField?.name || label.toLowerCase().replace(/\s+/g, "_");
+      const existingNames = new Set(
+        normalizedAvailableFields.map((f) => f.name.trim().toLowerCase()),
+      );
+      const canKeepInitialName =
+        Boolean(initialField?.name) &&
+        !RESERVED_STANDARD_FIELD_NAMES.has(
+          initialField!.name.trim().toLowerCase(),
+        );
+      const finalName = canKeepInitialName
+        ? initialField!.name
+        : generateCustomFieldName(label, existingNames);
 
       let conditionsConfig: VisibilityConditionsConfig | null = null;
       if (hasConditions) {

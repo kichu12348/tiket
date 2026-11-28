@@ -6,7 +6,11 @@ import Switch from "@/components/Switch";
 import Dropdown from "@/components/Dropdown";
 import type { LocalField, FieldType } from "../../types";
 import { FIELD_TYPES } from "../../types";
-import { isChoiceField } from "../../functions/formHelpers";
+import {
+  isChoiceField,
+  generateCustomFieldName,
+  RESERVED_STANDARD_FIELD_NAMES,
+} from "../../functions/formHelpers";
 import styles from "./InlineEditForm.module.css";
 import type {
   FormField,
@@ -138,7 +142,17 @@ export default function InlineEditForm({
       return;
     }
 
-    const finalName = field.name || label.toLowerCase().replace(/\s+/g, "_");
+    const existingNames = new Set(
+      normalizedAvailableFields
+        .filter((f) => f.id !== (field.serverId || field.localId))
+        .map((f) => f.name.trim().toLowerCase()),
+    );
+    const canKeepFieldName =
+      Boolean(field.name) &&
+      !RESERVED_STANDARD_FIELD_NAMES.has(field.name.trim().toLowerCase());
+    const finalName = canKeepFieldName
+      ? field.name
+      : generateCustomFieldName(label, existingNames);
 
     let parsedOptions: string[] | null = null;
     let finalMin: number | null = null;

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import RegistrationForm from "../index";
+import { normalizeAndSortFormFields } from "../utils";
 import api from "@/lib/api";
 import * as authServer from "@/api/authServer";
 import { API_ENDPOINTS } from "@/constants/config";
@@ -291,5 +292,70 @@ describe("RegistrationForm guest-first & single-ticket flow", () => {
         }),
       }),
     );
+  });
+
+  test("normalizeAndSortFormFields renders name, locked email, and phone before custom or duplicate unlocked fields", () => {
+    const unsorted: FormField[] = [
+      {
+        id: "f-name",
+        eventId: "evt-1",
+        name: "name",
+        label: "Full Name",
+        fieldType: "text",
+        isRequired: true,
+        isLocked: true,
+        options: null,
+        sortOrder: 0,
+        page: 1,
+        createdAt: "2026-11-28T20:01:37.865Z",
+      },
+      {
+        id: "f-dup-email",
+        eventId: "evt-1",
+        name: "email",
+        label: "email",
+        fieldType: "email",
+        isRequired: true,
+        isLocked: false,
+        options: [""],
+        sortOrder: 0,
+        page: 1,
+        createdAt: "2026-11-28T20:05:22.051Z",
+      },
+      {
+        id: "f-locked-email",
+        eventId: "evt-1",
+        name: "email",
+        label: "Email",
+        fieldType: "email",
+        isRequired: true,
+        isLocked: true,
+        options: null,
+        sortOrder: 1,
+        page: 1,
+        createdAt: "2026-11-28T20:01:37.865Z",
+      },
+      {
+        id: "f-phone",
+        eventId: "evt-1",
+        name: "phone",
+        label: "Phone",
+        fieldType: "phone",
+        isRequired: false,
+        isLocked: false,
+        options: null,
+        sortOrder: 2,
+        page: 1,
+        createdAt: "2026-11-28T20:02:00.000Z",
+      },
+    ];
+
+    const sorted = normalizeAndSortFormFields(unsorted);
+    expect(sorted.map((f) => f.id)).toEqual([
+      "f-name",
+      "f-locked-email",
+      "f-phone",
+      "f-dup-email",
+    ]);
   });
 });

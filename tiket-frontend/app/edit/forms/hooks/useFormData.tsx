@@ -17,6 +17,8 @@ import {
   getPagesFromFields,
   buildOptionsPayload,
   isChoiceField,
+  getNextCustomSortOrder,
+  STANDARD_PAGE1_CUSTOM_SORT_OFFSET,
 } from "../functions/formHelpers";
 import { User, Mail, Phone } from "lucide-react";
 
@@ -55,7 +57,19 @@ export function useFormData(eventId?: string) {
         const stdMap = new Map<string, FormField>();
 
         data.forEach((f) => {
-          if (["name", "email", "phone"].includes(f.name) && (f.page === 0 || f.page === 1)) {
+          const isPage1 = f.page === 0 || f.page === 1;
+          const isCanonicalLockedStandard =
+            (f.name === "name" || f.name === "email") &&
+            isPage1 &&
+            (f.isLocked === true ||
+              (f.isLocked !== false && !stdMap.has(f.name)));
+          const isCanonicalPhone =
+            f.name === "phone" &&
+            f.fieldType === "phone" &&
+            isPage1 &&
+            !stdMap.has("phone");
+
+          if (isCanonicalLockedStandard || isCanonicalPhone) {
             stdMap.set(f.name, f);
           } else {
             custom.push(serverToLocal(f));
@@ -79,6 +93,7 @@ export function useFormData(eventId?: string) {
             if (std.name === "name" || std.name === "email") {
               return {
                 ...std,
+                label: dbField?.label || std.label,
                 serverId: dbField?.id,
                 status: "Required",
                 page: 1,
@@ -87,6 +102,7 @@ export function useFormData(eventId?: string) {
             if (!dbField) return { ...std, serverId: undefined, status: "Off", page: 1 };
             return {
               ...std,
+              label: dbField.label || std.label,
               serverId: dbField.id,
               status: dbField.isRequired ? "Required" : "Optional",
               page: 1,
@@ -139,10 +155,14 @@ export function useFormData(eventId?: string) {
             fieldType: "phone",
             isRequired: isReq,
             page: 1,
-            sortOrder: 0,
+            sortOrder: 2,
           });
         } else {
-          await updateFormField(eventId, std.serverId, { isRequired: isReq, page: 1 });
+          await updateFormField(eventId, std.serverId, {
+            isRequired: isReq,
+            page: 1,
+            sortOrder: 2,
+          });
         }
       }
       await refreshFields();
@@ -184,16 +204,11 @@ export function useFormData(eventId?: string) {
     if (!isEdit) {
       const tempId = crypto.randomUUID();
       const targetPage = activePage || 1;
-      const pageFields = customFields.filter((f) => f.page === targetPage);
-      const maxSort = pageFields.reduce(
-        (max, f) => Math.max(max, f.sortOrder),
-        -1,
-      );
 
       const newField: LocalField = {
         ...fieldData,
         localId: tempId,
-        sortOrder: maxSort + 1,
+        sortOrder: getNextCustomSortOrder(customFields, targetPage),
         page: targetPage,
         options: isChoice ? (fieldData.options || []) : null,
         allowCustom: isChoice ? fieldData.allowCustom : false,
@@ -218,7 +233,9 @@ export function useFormData(eventId?: string) {
         });
         setCustomFields((prev) =>
           prev.map((f) =>
-            f.localId === tempId ? { ...f, serverId: created.id } : f,
+            f.localId === tempId
+              ? { ...f, serverId: created.id, sortOrder: created.sortOrder }
+              : f,
           ),
         );
       } catch (err) {
@@ -230,9 +247,14 @@ export function useFormData(eventId?: string) {
       const originalField = customFields.find((f) => f.localId === localId);
       if (!originalField) return;
 
+      const targetPage = fieldData.page || originalField.page || 1;
+      const minSort = targetPage === 1 ? STANDARD_PAGE1_CUSTOM_SORT_OFFSET : 0;
+
       const updatedField: LocalField = {
         ...originalField,
         ...fieldData,
+        sortOrder: Math.max(minSort, fieldData.sortOrder ?? originalField.sortOrder),
+        page: targetPage,
         options: isChoice ? (fieldData.options || []) : null,
         allowCustom: isChoice ? fieldData.allowCustom : false,
         isMulti: fieldData.fieldType === "multi_select" ? fieldData.isMulti : undefined,

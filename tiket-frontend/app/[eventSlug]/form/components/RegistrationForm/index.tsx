@@ -19,6 +19,7 @@ import {
   buildFormResponses,
   getFieldAction,
   formatPrice,
+  normalizeAndSortFormFields,
 } from "./utils";
 
 import ApprovalBanner from "./ApprovalBanner";
@@ -82,25 +83,10 @@ export default function RegistrationForm({
   const [isOtpModalOpen, setIsOtpModalOpen] = useState(false);
 
   // ── Normalize 0-indexed page numbers & sort fields ─────────────────────────
-  const normalizedFormFields = useMemo(() => {
-    if (!formFields || formFields.length === 0) return [];
-    const minPage = Math.min(...formFields.map((f) => f.page));
-    const pageOffset = minPage === 0 ? 1 : 0;
-
-    return [...formFields]
-      .map((f) => ({
-        ...f,
-        page: f.page + pageOffset,
-      }))
-      .sort((a, b) => {
-        if (a.page !== b.page) return a.page - b.page;
-        if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
-        return (
-          new Date(a.createdAt || 0).getTime() -
-          new Date(b.createdAt || 0).getTime()
-        );
-      });
-  }, [formFields]);
+  const normalizedFormFields = useMemo(
+    () => normalizeAndSortFormFields(formFields),
+    [formFields],
+  );
 
   const defaultValues = useMemo(() => {
     const defaults: Record<string, string> = {};

@@ -1,5 +1,115 @@
-import type { FormFieldDefinition } from "@db/schema";
+import type { FormFieldDefinition, FormFieldType } from "@db/schema";
 import { HttpError } from "./errors";
+
+export const RESERVED_STANDARD_FIELD_NAMES = new Set([
+  "name",
+  "email",
+  "phone",
+]);
+
+export const STANDARD_PAGE1_CUSTOM_SORT_OFFSET = 3;
+
+const CHOICE_FIELD_TYPES = new Set<FormFieldType>([
+  "single_select",
+  "multi_select",
+]);
+
+/**
+ * Returns the canonical Page 1 rank for standard fields (`name`: 0, `email`: 1, `phone`: 2)
+ * or `STANDARD_PAGE1_CUSTOM_SORT_OFFSET` (3) for custom fields.
+ */
+export function getStandardFieldRank(field: FormFieldDefinition): number {
+  if ((field.page ?? 1) > 1) {
+    return STANDARD_PAGE1_CUSTOM_SORT_OFFSET;
+  }
+  const key = field.name.trim().toLowerCase();
+  if (key === "name" && (field.isLocked === true || field.isLocked !== false)) {
+    return 0;
+  }
+  if (key === "email" && (field.isLocked === true || field.isLocked !== false)) {
+    return 1;
+  }
+  if (key === "phone" && field.fieldType === "phone") {
+    return 2;
+  }
+  return STANDARD_PAGE1_CUSTOM_SORT_OFFSET;
+}
+
+/**
+ * Returns true for fields that cannot be deleted or unlocked (locked fields, or
+ * the sole canonical `name`/`email` field when no separate locked counterpart exists).
+ */
+export function isProtectedStandardField(
+  field: FormFieldDefinition,
+  allFields: FormFieldDefinition[],
+): boolean {
+  if (field.isLocked) {
+    return true;
+  }
+  const key = field.name.trim().toLowerCase();
+  if (key !== "name" && key !== "email") {
+    return false;
+  }
+  const hasLockedCounterpart = allFields.some(
+    (other) =>
+      other.id !== field.id &&
+      other.name.trim().toLowerCase() === key &&
+      other.isLocked === true,
+  );
+  return !hasLockedCounterpart;
+}
+
+/**
+ * Strips `options` for non-choice field types and trims empty strings from choice arrays.
+ */
+export function sanitizeFieldOptions(
+  fieldType: FormFieldType,
+  options: FormFieldDefinition["options"] | undefined,
+): FormFieldDefinition["options"] {
+  if (!CHOICE_FIELD_TYPES.has(fieldType) || !options) {
+    return null;
+  }
+  if (Array.isArray(options)) {
+    const cleaned = options.map((opt) => opt.trim()).filter(Boolean);
+    return cleaned.length > 0 ? cleaned : null;
+  }
+  if (typeof options === "object") {
+    const cleanedChoices = Array.isArray(options.choices)
+      ? options.choices.map((opt) => opt.trim()).filter(Boolean)
+      : [];
+    return {
+      ...options,
+      choices: cleanedChoices,
+    };
+  }
+  return null;
+}
+
+/**
+ * Sorts form fields deterministically: by page, with Page 1 standard fields
+ * (`name` -> `email` -> `phone`) always preceding custom fields sorted by `sortOrder`.
+ */
+export function sortFormFields(
+  fields: FormFieldDefinition[],
+): FormFieldDefinition[] {
+  return [...fields].sort((a, b) => {
+    const pageDiff = (a.page ?? 1) - (b.page ?? 1);
+    if (pageDiff !== 0) return pageDiff;
+
+    const rankDiff = getStandardFieldRank(a) - getStandardFieldRank(b);
+    if (rankDiff !== 0) return rankDiff;
+
+    const sortDiff = (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+    if (sortDiff !== 0) return sortDiff;
+
+    const timeDiff =
+      new Date(a.createdAt || 0).getTime() -
+      new Date(b.createdAt || 0).getTime();
+    if (timeDiff !== 0) return timeDiff;
+
+    return a.id.localeCompare(b.id);
+  });
+}
 
 export type VisibilityConditionOperator = "equals" | "not_equals" | "in";
 

@@ -277,6 +277,48 @@ export function extractChoices(options: FormField["options"]): string[] {
   return [];
 }
 
+function getRegistrationStandardRank(field: FormField): number {
+  if (field.page > 1) return 3;
+  const key = field.name.trim().toLowerCase();
+  if (key === "name" && (field.isLocked === true || field.isLocked !== false)) {
+    return 0;
+  }
+  if (key === "email" && (field.isLocked === true || field.isLocked !== false)) {
+    return 1;
+  }
+  if (key === "phone" && field.fieldType === "phone") {
+    return 2;
+  }
+  return 3;
+}
+
+/**
+ * Normalizes 0-indexed page numbers to 1-indexed and sorts fields so Page 1
+ * standard fields (`name` -> `email` -> `phone`) always precede custom fields.
+ */
+export function normalizeAndSortFormFields(fields: FormField[]): FormField[] {
+  if (!fields || fields.length === 0) return [];
+  const minPage = Math.min(...fields.map((f) => f.page));
+  const pageOffset = minPage === 0 ? 1 : 0;
+
+  return [...fields]
+    .map((f) => ({
+      ...f,
+      page: f.page + pageOffset,
+    }))
+    .sort((a, b) => {
+      if (a.page !== b.page) return a.page - b.page;
+      const rankDiff =
+        getRegistrationStandardRank(a) - getRegistrationStandardRank(b);
+      if (rankDiff !== 0) return rankDiff;
+      if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
+      return (
+        new Date(a.createdAt || 0).getTime() -
+        new Date(b.createdAt || 0).getTime()
+      );
+    });
+}
+
 /**
  * Groups and sorts form fields by page (1-indexed) and sortOrder.
  */
@@ -289,22 +331,7 @@ export function groupFieldsByPage(fields: FormField[]): {
     return { pages: {}, maxPage: 0, sortedFields: [] };
   }
 
-  const minPage = Math.min(...fields.map((f) => f.page));
-  const pageOffset = minPage === 0 ? 1 : 0;
-
-  const sortedFields = [...fields]
-    .map((f) => ({
-      ...f,
-      page: f.page + pageOffset,
-    }))
-    .sort((a, b) => {
-      if (a.page !== b.page) return a.page - b.page;
-      if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
-      return (
-        new Date(a.createdAt || 0).getTime() -
-        new Date(b.createdAt || 0).getTime()
-      );
-    });
+  const sortedFields = normalizeAndSortFormFields(fields);
 
   const maxPage = Math.max(...sortedFields.map((f) => f.page));
   const pages: Record<number, FormField[]> = {};

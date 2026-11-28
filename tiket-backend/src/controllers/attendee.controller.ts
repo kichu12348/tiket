@@ -7,6 +7,7 @@ import {
 import { handleControllerError } from "../utils/errors";
 import { verifyEventPermission } from "../utils/permissions";
 import { changeAdmission } from "../utils/admission";
+import { sortFormFields } from "../utils/registration-validation";
 import type { FastifyRequest, FastifyReply } from "fastify";
 import db from "@db";
 import type {
@@ -491,9 +492,7 @@ export const getAttendeeFormResponses = async (
         ),
       );
 
-    const formFieldsList = [...(formRow?.fields || [])].sort(
-      (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0),
-    );
+    const formFieldsList = sortFormFields(formRow?.fields || []);
 
     const responsesMap = new Map<string, string>();
     for (const r of responseRow?.responses || []) {
@@ -1059,15 +1058,13 @@ export const getEventInsights = async (
       .from(forms)
       .where(and(eq(forms.eventId, eventId), eq(forms.type, "registration")));
 
-    const eventFormFields = [...(formRow?.fields || [])]
-      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
-      .map((f) => ({
-        id: f.id,
-        name: f.name,
-        label: f.label,
-        fieldType: f.fieldType,
-        sortOrder: f.sortOrder ?? 0,
-      }));
+    const eventFormFields = sortFormFields(formRow?.fields || []).map((f) => ({
+      id: f.id,
+      name: f.name,
+      label: f.label,
+      fieldType: f.fieldType,
+      sortOrder: f.sortOrder ?? 0,
+    }));
 
     const ticketRows = await db
       .select({

@@ -31,7 +31,10 @@ import SkeletonLoader from "@/app/edit/forms/components/SkeletonLoader";
 
 import { useFormData } from "@/app/edit/forms/hooks/useFormData";
 import { useFormUI } from "@/app/edit/forms/hooks/useFormUI";
-import { getActivePageFields } from "@/app/edit/forms/functions/formHelpers";
+import {
+  getActivePageFields,
+  STANDARD_PAGE1_CUSTOM_SORT_OFFSET,
+} from "@/app/edit/forms/functions/formHelpers";
 
 export default function EditFormsPage() {
   const { event } = useEventStore();
@@ -115,7 +118,12 @@ export default function EditFormsPage() {
     if (activeIdx === -1 || overIdx === -1) return;
 
     const reordered = arrayMove(activePageFields, activeIdx, overIdx);
-    const updated = reordered.map((f, i) => ({ ...f, sortOrder: i }));
+    const baseSortOrder =
+      activePage === 1 ? STANDARD_PAGE1_CUSTOM_SORT_OFFSET : 0;
+    const updated = reordered.map((f, i) => ({
+      ...f,
+      sortOrder: baseSortOrder + i,
+    }));
 
     await reorderCustomFields(updated, activePageFields, activePage);
   };

@@ -47,6 +47,8 @@ import {
   isChoiceField,
   isMultiChoiceField,
   buildOptionsPayload,
+  generateCustomFieldName,
+  getNextCustomSortOrder,
   CHOICE_BASED_FIELD_TYPES,
   MULTI_CHOICE_FIELD_TYPES,
 } from "../functions/formHelpers";
@@ -290,6 +292,63 @@ describe("formHelpers unit tests", () => {
       allowCustom: false,
       isMulti: false,
     });
+  });
+
+  test("generateCustomFieldName avoids reserved standard keys and duplicates", () => {
+    expect(generateCustomFieldName("email")).toBe("custom_email");
+    expect(generateCustomFieldName("Name")).toBe("custom_name");
+    expect(generateCustomFieldName("Phone")).toBe("custom_phone");
+    expect(
+      generateCustomFieldName("Email", new Set(["custom_email"])),
+    ).toBe("custom_email_2");
+    expect(generateCustomFieldName("T-Shirt Size")).toBe("t-shirt_size");
+  });
+
+  test("getNextCustomSortOrder reserves slots 0..2 on Page 1 and starts at 0 on Page 2", () => {
+    expect(getNextCustomSortOrder([], 1)).toBe(3);
+    expect(getNextCustomSortOrder([], 2)).toBe(0);
+
+    const existing = [
+      {
+        localId: "c1",
+        name: "company",
+        label: "Company",
+        fieldType: "text" as const,
+        isRequired: false,
+        options: null,
+        sortOrder: 3,
+        page: 1,
+      },
+    ];
+    expect(getNextCustomSortOrder(existing, 1)).toBe(4);
+  });
+
+  test("localToFormFields bumps legacy Page 1 custom sortOrder < 3 to >= 3", () => {
+    const custom = [
+      {
+        localId: "c1",
+        serverId: "c1",
+        name: "custom_q",
+        label: "Custom Q",
+        fieldType: "text" as const,
+        isRequired: true,
+        options: null,
+        sortOrder: 0,
+        page: 1,
+      },
+    ];
+    const standard = [
+      { name: "name", label: "Full Name", icon: null, status: "Required" as const, serverId: "s1" },
+      { name: "email", label: "Email", icon: null, status: "Required" as const, serverId: "s2" },
+      { name: "phone", label: "Phone", icon: null, status: "Optional" as const, serverId: "s3" },
+    ];
+    const result = localToFormFields(custom, standard, "evt-1");
+    expect(result.map((f) => [f.name, f.sortOrder])).toEqual([
+      ["name", 0],
+      ["email", 1],
+      ["phone", 2],
+      ["custom_q", 3],
+    ]);
   });
 });
 
@@ -618,5 +677,131 @@ describe("EditFormsPage Component Integration", () => {
     expect(updateCalls[0][2]).toMatchObject({
       label: "Dietary Restrictions",
     });
+  });
+
+  test("5. Adding an email custom question on Page 1 starts at sortOrder 3 with non-reserved name", async () => {
+    mockDbFields = [
+      {
+        id: "std-name",
+        eventId: "evt-test-123",
+        name: "name",
+        label: "Full Name",
+        fieldType: "text",
+        isRequired: true,
+        isLocked: true,
+        options: null,
+        sortOrder: 0,
+        page: 1,
+        createdAt: "2026-01-01T00:00:00Z",
+      },
+      {
+        id: "std-email",
+        eventId: "evt-test-123",
+        name: "email",
+        label: "Email",
+        fieldType: "email",
+        isRequired: true,
+        isLocked: true,
+        options: null,
+        sortOrder: 1,
+        page: 1,
+        createdAt: "2026-01-01T00:00:00Z",
+      },
+    ];
+
+    render(<EditFormsPage />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("No custom questions added to this page yet."),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Add Question/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Ask guests custom questions when they register."),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Email/i }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Question")).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText("Question"), {
+      target: { value: "email" },
+    });
+
+    const submitBtns = screen.getAllByRole("button", { name: "Add Question" });
+    fireEvent.click(submitBtns[submitBtns.length - 1]);
+
+    await waitFor(() => {
+      expect(fnCreateFormField).toHaveBeenCalledTimes(1);
+    });
+
+    expect(fnCreateFormField.mock.calls[0][1]).toMatchObject({
+      name: "custom_email",
+      label: "email",
+      fieldType: "email",
+      options: null,
+      sortOrder: 3,
+      page: 1,
+    });
+  });
+
+  test("6. Legacy unlocked duplicate email field is surfaced in Custom Questions instead of hidden", async () => {
+    mockDbFields = [
+      {
+        id: "std-name",
+        eventId: "evt-test-123",
+        name: "name",
+        label: "Full Name",
+        fieldType: "text",
+        isRequired: true,
+        isLocked: true,
+        options: null,
+        sortOrder: 0,
+        page: 1,
+        createdAt: "2026-11-28T20:01:37.865Z",
+      },
+      {
+        id: "dup-email",
+        eventId: "evt-test-123",
+        name: "email",
+        label: "Secondary Email",
+        fieldType: "email",
+        isRequired: true,
+        isLocked: false,
+        options: [""],
+        sortOrder: 0,
+        page: 1,
+        createdAt: "2026-11-28T20:05:22.051Z",
+      },
+      {
+        id: "std-email",
+        eventId: "evt-test-123",
+        name: "email",
+        label: "Email",
+        fieldType: "email",
+        isRequired: true,
+        isLocked: true,
+        options: null,
+        sortOrder: 1,
+        page: 1,
+        createdAt: "2026-11-28T20:01:37.865Z",
+      },
+    ];
+
+    render(<EditFormsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Secondary Email")).toBeInTheDocument();
+    });
+    expect(screen.getAllByText("Page 1 Standard Field (Locked)").length).toBe(
+      2,
+    );
   });
 });

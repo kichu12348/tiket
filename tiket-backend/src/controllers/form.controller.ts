@@ -1,5 +1,13 @@
 import { verifyEventPermission } from "../utils/permissions";
-import { handleControllerError } from "../utils/errors";
+import { handleControllerError, HttpError } from "../utils/errors";
+import {
+  RESERVED_STANDARD_FIELD_NAMES,
+  STANDARD_PAGE1_CUSTOM_SORT_OFFSET,
+  getStandardFieldRank,
+  isProtectedStandardField,
+  sanitizeFieldOptions,
+  sortFormFields,
+} from "../utils/registration-validation";
 import type { FastifyRequest, FastifyReply } from "fastify";
 import db from "@db";
 import { forms } from "@db/schema";
@@ -94,7 +102,12 @@ export async function seedDefaultFormForEvent(
   const updatedFields = [...currentFields];
 
   for (const def of DEFAULT_STANDARD_LOCKED_FIELDS) {
-    const foundIdx = updatedFields.findIndex((f) => f.name === def.name);
+    let foundIdx = updatedFields.findIndex(
+      (f) => f.name === def.name && f.isLocked === true,
+    );
+    if (foundIdx === -1) {
+      foundIdx = updatedFields.findIndex((f) => f.name === def.name);
+    }
     if (foundIdx === -1) {
       updatedFields.push({
         id: uuidv7(),
@@ -112,11 +125,19 @@ export async function seedDefaultFormForEvent(
       });
       modified = true;
     } else {
-      if (!updatedFields[foundIdx]!.isLocked) {
+      const existing = updatedFields[foundIdx]!;
+      if (
+        existing.isLocked !== true ||
+        existing.isRequired !== true ||
+        existing.sortOrder !== def.sortOrder ||
+        (existing.page ?? 1) !== 1
+      ) {
         updatedFields[foundIdx] = {
-          ...updatedFields[foundIdx]!,
+          ...existing,
           isLocked: true,
           isRequired: true,
+          sortOrder: def.sortOrder,
+          page: 1,
         };
         modified = true;
       }
@@ -127,11 +148,118 @@ export async function seedDefaultFormForEvent(
     await runner
       .update(forms)
       .set({
-        fields: updatedFields,
+        fields: sortFormFields(updatedFields),
         updatedAt: new Date(),
       })
       .where(eq(forms.id, existingForm.id));
   }
+}
+
+function isCanonicalPhoneField(field: FormFieldDefinition): boolean {
+  return (
+    field.name.trim().toLowerCase() === "phone" &&
+    field.fieldType === "phone" &&
+    (field.page ?? 1) <= 1
+  );
+}
+
+function normalizeReplacedFormFields(
+  rawList: FormFieldDefinition[],
+  currentFields: FormFieldDefinition[],
+  eventId: string,
+): FormFieldDefinition[] {
+  const now = new Date().toISOString();
+  const baseFields: FormFieldDefinition[] = rawList.map((f, idx) => ({
+    id: f.id || uuidv7(),
+    eventId,
+    name: f.name,
+    label: f.label,
+    fieldType: f.fieldType,
+    isRequired: f.isRequired ?? true,
+    isLocked: f.isLocked ?? false,
+    options: sanitizeFieldOptions(f.fieldType, f.options),
+    conditions: f.conditions ?? null,
+    sortOrder: f.sortOrder ?? idx,
+    page: Math.max(1, f.page ?? 1),
+    createdAt: f.createdAt || now,
+  }));
+
+  const protectedLocked = currentFields.filter((f) =>
+    isProtectedStandardField(f, currentFields),
+  );
+  for (const lf of protectedLocked) {
+    const alreadyExists = baseFields.some(
+      (f) => f.id === lf.id || f.name.trim().toLowerCase() === lf.name.trim().toLowerCase(),
+    );
+    if (!alreadyExists) {
+      baseFields.unshift({ ...lf, isLocked: true, isRequired: true });
+    }
+  }
+
+  let seenName = false;
+  let seenEmail = false;
+  let seenPhone = false;
+  const pageCustomOffsets = new Map<number, number>();
+
+  const normalized = baseFields.map((f) => {
+    const key = f.name.trim().toLowerCase();
+    if (key === "name" && !seenName && (f.isLocked === true || f.isLocked !== false)) {
+      seenName = true;
+      return {
+        ...f,
+        name: "name",
+        fieldType: "text" as FormFieldType,
+        isLocked: true,
+        isRequired: true,
+        options: null,
+        sortOrder: 0,
+        page: 1,
+      };
+    }
+    if (key === "email" && !seenEmail && (f.isLocked === true || f.isLocked !== false)) {
+      seenEmail = true;
+      return {
+        ...f,
+        name: "email",
+        fieldType: "email" as FormFieldType,
+        isLocked: true,
+        isRequired: true,
+        options: null,
+        sortOrder: 1,
+        page: 1,
+      };
+    }
+    if (isCanonicalPhoneField(f) && !seenPhone) {
+      seenPhone = true;
+      return {
+        ...f,
+        name: "phone",
+        fieldType: "phone" as FormFieldType,
+        isLocked: false,
+        options: null,
+        sortOrder: 2,
+        page: 1,
+      };
+    }
+
+    const page = Math.max(1, f.page ?? 1);
+    const minOrder = page === 1 ? STANDARD_PAGE1_CUSTOM_SORT_OFFSET : 0;
+    const prevMax = pageCustomOffsets.get(page) ?? minOrder - 1;
+    const nextOrder =
+      f.sortOrder >= minOrder && f.sortOrder > prevMax
+        ? f.sortOrder
+        : prevMax + 1;
+    pageCustomOffsets.set(page, nextOrder);
+
+    return {
+      ...f,
+      isLocked: false,
+      page,
+      sortOrder: nextOrder,
+    };
+  });
+
+  return sortFormFields(normalized);
 }
 
 export const createField = async (
@@ -158,39 +286,117 @@ export const createField = async (
     }
 
     const body = request.body;
+    const trimmedName = body.name.trim();
+    const trimmedLabel = body.label.trim();
+    if (!trimmedName || !trimmedLabel) {
+      throw new HttpError(400, "Field name and label are required.");
+    }
+
+    const nameKey = trimmedName.toLowerCase();
+    if (nameKey === "name" || nameKey === "email") {
+      throw new HttpError(
+        400,
+        "Standard fields 'name' and 'email' already exist and cannot be duplicated.",
+      );
+    }
+
     let createdField!: FormFieldDefinition;
 
     await db.transaction(async (tx) => {
-      const [existingForm] = await tx
+      let [existingForm] = await tx
         .select()
         .from(forms)
         .where(and(eq(forms.eventId, eventId), eq(forms.type, "registration")))
         .for("update");
 
+      const preFields = existingForm?.fields || [];
+      const hasName = preFields.some((f) => f.name === "name" && f.isLocked !== false);
+      const hasEmail = preFields.some((f) => f.name === "email" && f.isLocked !== false);
+
+      if (!existingForm || !hasName || !hasEmail) {
+        await seedDefaultFormForEvent(eventId, tx);
+        [existingForm] = await tx
+          .select()
+          .from(forms)
+          .where(and(eq(forms.eventId, eventId), eq(forms.type, "registration")))
+          .for("update");
+      }
+
       const existingFields = existingForm?.fields || [];
-      const nextSortOrder =
-        body.sortOrder ??
-        (existingFields.length > 0
-          ? Math.max(...existingFields.map((f) => f.sortOrder ?? 0)) + 1
-          : 0);
 
-      createdField = {
-        id: uuidv7(),
-        eventId,
-        name: body.name,
-        label: body.label,
-        fieldType: body.fieldType,
-        isRequired: body.isRequired ?? true,
-        isLocked: body.isLocked ?? false,
-        options: body.options ?? null,
-        conditions: body.conditions ?? null,
-        sortOrder: nextSortOrder,
-        page: body.page ?? 1,
-        createdAt: new Date().toISOString(),
-      };
+      if (nameKey === "phone") {
+        if (existingFields.some((f) => f.name.trim().toLowerCase() === "phone")) {
+          throw new HttpError(
+            400,
+            "Standard field 'phone' already exists on this form.",
+          );
+        }
+        if (body.fieldType !== "phone") {
+          throw new HttpError(
+            400,
+            "Standard field 'phone' must use fieldType 'phone'.",
+          );
+        }
 
+        createdField = {
+          id: uuidv7(),
+          eventId,
+          name: "phone",
+          label: trimmedLabel || "Phone",
+          fieldType: "phone",
+          isRequired: body.isRequired ?? false,
+          isLocked: false,
+          options: null,
+          conditions: null,
+          sortOrder: 2,
+          page: 1,
+          createdAt: new Date().toISOString(),
+        };
+      } else {
+        const targetPage = Math.max(1, body.page ?? 1);
+        const minCustomSortOrder =
+          targetPage === 1 ? STANDARD_PAGE1_CUSTOM_SORT_OFFSET : 0;
+        const pageCustomFields = existingFields.filter(
+          (f) =>
+            (f.page ?? 1) === targetPage &&
+            getStandardFieldRank(f) >= STANDARD_PAGE1_CUSTOM_SORT_OFFSET,
+        );
+        const maxCustomSort = pageCustomFields.reduce(
+          (max, f) => Math.max(max, f.sortOrder ?? minCustomSortOrder - 1),
+          minCustomSortOrder - 1,
+        );
+
+        const requestedSort = body.sortOrder;
+        const hasValidExplicitSort =
+          typeof requestedSort === "number" &&
+          requestedSort >= minCustomSortOrder &&
+          !existingFields.some(
+            (f) =>
+              (f.page ?? 1) === targetPage &&
+              (f.sortOrder ?? 0) === requestedSort,
+          );
+        const nextSortOrder = hasValidExplicitSort
+          ? requestedSort
+          : maxCustomSort + 1;
+
+        createdField = {
+          id: uuidv7(),
+          eventId,
+          name: trimmedName,
+          label: trimmedLabel,
+          fieldType: body.fieldType,
+          isRequired: body.isRequired ?? true,
+          isLocked: false,
+          options: sanitizeFieldOptions(body.fieldType, body.options),
+          conditions: body.conditions ?? null,
+          sortOrder: nextSortOrder,
+          page: targetPage,
+          createdAt: new Date().toISOString(),
+        };
+      }
+
+      const updatedFields = sortFormFields([...existingFields, createdField]);
       if (existingForm) {
-        const updatedFields = [...existingFields, createdField];
         await tx
           .update(forms)
           .set({
@@ -203,7 +409,7 @@ export const createField = async (
           eventId,
           type: "registration",
           title: "Registration Form",
-          fields: [createdField],
+          fields: updatedFields,
         });
       }
     });
@@ -226,8 +432,8 @@ export const getFields = async (
       .from(forms)
       .where(and(eq(forms.eventId, eventId), eq(forms.type, "registration")));
 
-    const hasName = formRow?.fields?.some((f) => f.name === "name");
-    const hasEmail = formRow?.fields?.some((f) => f.name === "email");
+    const hasName = formRow?.fields?.some((f) => f.name === "name" && f.isLocked);
+    const hasEmail = formRow?.fields?.some((f) => f.name === "email" && f.isLocked);
 
     if (!formRow || !hasName || !hasEmail) {
       await seedDefaultFormForEvent(eventId);
@@ -237,13 +443,7 @@ export const getFields = async (
         .where(and(eq(forms.eventId, eventId), eq(forms.type, "registration")));
     }
 
-    const fieldsList = [...(formRow?.fields || [])].sort((a, b) => {
-      const pageDiff = (a.page ?? 1) - (b.page ?? 1);
-      if (pageDiff !== 0) return pageDiff;
-      return (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
-    });
-
-    return reply.send(fieldsList);
+    return reply.send(sortFormFields(formRow?.fields || []));
   } catch (error) {
     request.log.error(error);
     return reply.status(500).send({ error: "Internal Server Error" });
@@ -294,32 +494,64 @@ export const updateField = async (
       }
 
       const existing = currentFields[fieldIndex]!;
-      const isLockedField =
-        existing.isLocked ||
-        existing.name === "name" ||
-        existing.name === "email";
+      const isProtected = isProtectedStandardField(existing, currentFields);
 
-      if (isLockedField) {
+      if (isProtected) {
+        const pinnedSortOrder =
+          existing.name === "name" ? 0 : existing.name === "email" ? 1 : existing.sortOrder;
         updatedField = {
           ...existing,
-          ...(body.label !== undefined ? { label: body.label } : {}),
-          ...(body.sortOrder !== undefined ? { sortOrder: body.sortOrder } : {}),
-          ...(body.page !== undefined ? { page: body.page } : {}),
+          ...(body.label !== undefined ? { label: body.label.trim() || existing.label } : {}),
+          sortOrder: pinnedSortOrder,
+          page: 1,
+          options: null,
           isLocked: true,
           isRequired: true,
         };
-      } else {
+      } else if (isCanonicalPhoneField(existing)) {
         updatedField = {
           ...existing,
-          ...(body.name !== undefined ? { name: body.name } : {}),
-          ...(body.label !== undefined ? { label: body.label } : {}),
-          ...(body.fieldType !== undefined ? { fieldType: body.fieldType } : {}),
+          ...(body.label !== undefined ? { label: body.label.trim() || existing.label } : {}),
           ...(body.isRequired !== undefined ? { isRequired: body.isRequired } : {}),
-          ...(body.isLocked !== undefined ? { isLocked: body.isLocked } : {}),
-          ...(body.options !== undefined ? { options: body.options } : {}),
+          name: "phone",
+          fieldType: "phone",
+          options: null,
+          isLocked: false,
+          sortOrder: 2,
+          page: 1,
+        };
+      } else {
+        if (
+          body.name !== undefined &&
+          RESERVED_STANDARD_FIELD_NAMES.has(body.name.trim().toLowerCase())
+        ) {
+          throw new HttpError(
+            400,
+            "Cannot rename a custom field to a reserved standard field name.",
+          );
+        }
+
+        const nextPage = Math.max(1, body.page ?? existing.page ?? 1);
+        const minSort = nextPage === 1 ? STANDARD_PAGE1_CUSTOM_SORT_OFFSET : 0;
+        const rawSort = body.sortOrder ?? existing.sortOrder ?? minSort;
+        const nextSortOrder = Math.max(minSort, rawSort);
+        const nextFieldType = body.fieldType ?? existing.fieldType;
+        const nextOptions = sanitizeFieldOptions(
+          nextFieldType,
+          body.options !== undefined ? body.options : existing.options,
+        );
+
+        updatedField = {
+          ...existing,
+          ...(body.name !== undefined ? { name: body.name.trim() } : {}),
+          ...(body.label !== undefined ? { label: body.label.trim() } : {}),
+          fieldType: nextFieldType,
+          ...(body.isRequired !== undefined ? { isRequired: body.isRequired } : {}),
+          isLocked: false,
+          options: nextOptions,
           ...(body.conditions !== undefined ? { conditions: body.conditions } : {}),
-          ...(body.sortOrder !== undefined ? { sortOrder: body.sortOrder } : {}),
-          ...(body.page !== undefined ? { page: body.page } : {}),
+          sortOrder: nextSortOrder,
+          page: nextPage,
         };
       }
 
@@ -329,7 +561,7 @@ export const updateField = async (
       await tx
         .update(forms)
         .set({
-          fields: updatedFields,
+          fields: sortFormFields(updatedFields),
           updatedAt: new Date(),
         })
         .where(eq(forms.id, existingForm.id));
@@ -383,11 +615,7 @@ export const deleteField = async (
       }
       found = true;
       const targetField = currentFields[fieldIndex]!;
-      if (
-        targetField.isLocked ||
-        targetField.name === "name" ||
-        targetField.name === "email"
-      ) {
+      if (isProtectedStandardField(targetField, currentFields)) {
         isLocked = true;
         return;
       }
@@ -396,7 +624,7 @@ export const deleteField = async (
       await tx
         .update(forms)
         .set({
-          fields: updatedFields,
+          fields: sortFormFields(updatedFields),
           updatedAt: new Date(),
         })
         .where(eq(forms.id, existingForm.id));
@@ -453,8 +681,8 @@ export const deletePage = async (
       const currentFields = existingForm.fields || [];
       const hasLockedOnPage = currentFields.some(
         (f) =>
-          f.page === pageInt &&
-          (f.isLocked || f.name === "name" || f.name === "email"),
+          (f.page ?? 1) === pageInt &&
+          isProtectedStandardField(f, currentFields),
       );
 
       if (hasLockedOnPage) {
@@ -469,7 +697,7 @@ export const deletePage = async (
       await tx
         .update(forms)
         .set({
-          fields: updatedFields,
+          fields: sortFormFields(updatedFields),
           updatedAt: new Date(),
         })
         .where(eq(forms.id, existingForm.id));
@@ -514,21 +742,6 @@ export const replaceFormFields = async (
       ? request.body
       : request.body.fields || [];
 
-    const normalizedFields: FormFieldDefinition[] = rawList.map((f, idx) => ({
-      id: f.id || uuidv7(),
-      eventId,
-      name: f.name,
-      label: f.label,
-      fieldType: f.fieldType,
-      isRequired: f.isRequired ?? true,
-      isLocked: f.isLocked ?? false,
-      options: f.options ?? null,
-      conditions: f.conditions ?? null,
-      sortOrder: f.sortOrder ?? idx,
-      page: f.page ?? 1,
-      createdAt: f.createdAt || new Date().toISOString(),
-    }));
-
     let finalFields: FormFieldDefinition[] = [];
 
     await db.transaction(async (tx) => {
@@ -539,19 +752,7 @@ export const replaceFormFields = async (
         .for("update");
 
       const currentFields = existingForm?.fields || [];
-      const lockedFields = currentFields.filter(
-        (f) => f.isLocked || f.name === "name" || f.name === "email",
-      );
-
-      finalFields = [...normalizedFields];
-      for (const lf of lockedFields) {
-        const alreadyExists = finalFields.some(
-          (f) => f.id === lf.id || f.name === lf.name,
-        );
-        if (!alreadyExists) {
-          finalFields.unshift({ ...lf, isLocked: true, isRequired: true });
-        }
-      }
+      finalFields = normalizeReplacedFormFields(rawList, currentFields, eventId);
 
       if (existingForm) {
         await tx

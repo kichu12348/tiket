@@ -1,6 +1,14 @@
 import type { FormField, FormFieldOptions, FieldType } from "@/types/form";
 import type { LocalField, StandardField } from "../types";
 
+export const STANDARD_PAGE1_CUSTOM_SORT_OFFSET = 3;
+
+export const RESERVED_STANDARD_FIELD_NAMES = new Set([
+  "name",
+  "email",
+  "phone",
+]);
+
 export const CHOICE_BASED_FIELD_TYPES: FieldType[] = [
   "single_select",
   "multi_select",
@@ -9,6 +17,46 @@ export const CHOICE_BASED_FIELD_TYPES: FieldType[] = [
 export const MULTI_CHOICE_FIELD_TYPES: FieldType[] = [
   "multi_select",
 ];
+
+/**
+ * Generates a unique custom field `name` key that never collides with reserved
+ * Page 1 standard keys (`name`, `email`, `phone`) or existing field names.
+ */
+export function generateCustomFieldName(
+  label: string,
+  existingNames?: Set<string>,
+): string {
+  const normalized =
+    label.trim().toLowerCase().replace(/\s+/g, "_") || "question";
+  const base = RESERVED_STANDARD_FIELD_NAMES.has(normalized)
+    ? `custom_${normalized}`
+    : normalized;
+
+  if (!existingNames || !existingNames.has(base)) {
+    return base;
+  }
+
+  let suffix = 2;
+  while (existingNames.has(`${base}_${suffix}`)) {
+    suffix += 1;
+  }
+  return `${base}_${suffix}`;
+}
+
+/**
+ * Computes the next `sortOrder` for a new custom field on `page`, reserving
+ * slots `0..2` on Page 1 for `name`, `email`, and `phone`.
+ */
+export function getNextCustomSortOrder(
+  customFields: LocalField[],
+  page: number,
+): number {
+  const minSort = page === 1 ? STANDARD_PAGE1_CUSTOM_SORT_OFFSET : 0;
+  const maxSort = customFields
+    .filter((f) => f.page === page)
+    .reduce((max, f) => Math.max(max, f.sortOrder), minSort - 1);
+  return maxSort + 1;
+}
 
 export function isChoiceField(type: FieldType): boolean {
   return CHOICE_BASED_FIELD_TYPES.includes(type);
@@ -137,7 +185,17 @@ export function localToFormFields(
   }
 
   // Custom fields
+  const pageCustomOffsets = new Map<number, number>();
   for (const f of customFields) {
+    const page = Math.max(1, f.page || 1);
+    const minOrder = page === 1 ? STANDARD_PAGE1_CUSTOM_SORT_OFFSET : 0;
+    const prevMax = pageCustomOffsets.get(page) ?? minOrder - 1;
+    const nextOrder =
+      f.sortOrder >= minOrder && f.sortOrder > prevMax
+        ? f.sortOrder
+        : prevMax + 1;
+    pageCustomOffsets.set(page, nextOrder);
+
     result.push({
       id: f.serverId || f.localId,
       eventId,
@@ -155,8 +213,8 @@ export function localToFormFields(
         f.isMulti,
       ),
       conditions: f.conditions ?? null,
-      sortOrder: f.sortOrder,
-      page: f.page,
+      sortOrder: nextOrder,
+      page,
       createdAt: now,
     });
   }

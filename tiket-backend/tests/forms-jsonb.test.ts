@@ -2,6 +2,9 @@ import { describe, expect, spyOn, test } from "bun:test";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import {
   validateFormResponses,
+  sortFormFields,
+  sanitizeFieldOptions,
+  isProtectedStandardField,
   type FormResponse,
 } from "../src/utils/registration-validation";
 import db from "../src/db";
@@ -13,7 +16,13 @@ import {
   type FormFieldDefinition,
 } from "../src/db/schema";
 import type { Database } from "../src/db/types";
-import { seedDefaultFormForEvent } from "../src/controllers/form.controller";
+import {
+  seedDefaultFormForEvent,
+  createField,
+  getFields,
+  deleteField,
+  replaceFormFields,
+} from "../src/controllers/form.controller";
 import { getAttendeeFormResponses } from "../src/controllers/attendee.controller";
 import { getTicketPass } from "../src/controllers/ticket.controller";
 import { createCheckout } from "../src/services/checkout.service";
@@ -976,5 +985,371 @@ describe("Forms JSONB Schema & Validation", () => {
         [{ fieldId: "select-field", responseValue: "Mango" }],
       ),
     ).toThrow();
+  });
+
+  test("sortFormFields orders Page 1 standard fields (name, email, phone) ahead of legacy custom fields with sortOrder 0", () => {
+    const legacyFields: FormFieldDefinition[] = [
+      {
+        id: "locked-name",
+        eventId: "evt-1",
+        name: "name",
+        label: "Full Name",
+        fieldType: "text",
+        isRequired: true,
+        isLocked: true,
+        options: null,
+        sortOrder: 0,
+        page: 1,
+        createdAt: "2026-11-28T20:01:37.865Z",
+      },
+      {
+        id: "dup-email",
+        eventId: "evt-1",
+        name: "email",
+        label: "email",
+        fieldType: "email",
+        isRequired: true,
+        isLocked: false,
+        options: [""],
+        sortOrder: 0,
+        page: 1,
+        createdAt: "2026-11-28T20:05:22.051Z",
+      },
+      {
+        id: "locked-email",
+        eventId: "evt-1",
+        name: "email",
+        label: "Email",
+        fieldType: "email",
+        isRequired: true,
+        isLocked: true,
+        options: null,
+        sortOrder: 1,
+        page: 1,
+        createdAt: "2026-11-28T20:01:37.865Z",
+      },
+      {
+        id: "std-phone",
+        eventId: "evt-1",
+        name: "phone",
+        label: "Phone",
+        fieldType: "phone",
+        isRequired: false,
+        isLocked: false,
+        options: null,
+        sortOrder: 2,
+        page: 1,
+        createdAt: "2026-11-28T20:02:00.000Z",
+      },
+    ];
+
+    const sorted = sortFormFields(legacyFields);
+    expect(sorted.map((f) => f.id)).toEqual([
+      "locked-name",
+      "locked-email",
+      "std-phone",
+      "dup-email",
+    ]);
+
+    expect(sanitizeFieldOptions("email", [""])).toBeNull();
+    expect(sanitizeFieldOptions("single_select", ["", " Yes ", "  "])).toEqual([
+      "Yes",
+    ]);
+
+    expect(isProtectedStandardField(legacyFields[2]!, legacyFields)).toBe(true);
+    expect(isProtectedStandardField(legacyFields[1]!, legacyFields)).toBe(
+      false,
+    );
+  });
+
+  test("createField, getFields, deleteField, and replaceFormFields enforce standard ordering, sanitize options, and allow deleting unlocked duplicates", async () => {
+    const spyVerify = spyOn(
+      permissions,
+      "verifyEventPermission",
+    ).mockResolvedValue(true);
+
+    let storedFields: FormFieldDefinition[] = [
+      {
+        id: "locked-name",
+        eventId: "evt-1",
+        name: "name",
+        label: "Full Name",
+        fieldType: "text",
+        isRequired: true,
+        isLocked: true,
+        options: null,
+        conditions: null,
+        sortOrder: 0,
+        page: 1,
+        createdAt: "2026-11-28T20:01:37.865Z",
+      },
+      {
+        id: "dup-email",
+        eventId: "evt-1",
+        name: "email",
+        label: "email",
+        fieldType: "email",
+        isRequired: true,
+        isLocked: false,
+        options: [""],
+        conditions: null,
+        sortOrder: 0,
+        page: 1,
+        createdAt: "2026-11-28T20:05:22.051Z",
+      },
+      {
+        id: "locked-email",
+        eventId: "evt-1",
+        name: "email",
+        label: "Email",
+        fieldType: "email",
+        isRequired: true,
+        isLocked: true,
+        options: null,
+        conditions: null,
+        sortOrder: 1,
+        page: 1,
+        createdAt: "2026-11-28T20:01:37.865Z",
+      },
+    ];
+
+    const origSelect = db.select;
+    const origTransaction = db.transaction;
+
+    const makeBuilder = () => {
+      const builder = {
+        from: () => builder,
+        where: () => {
+          const res = Promise.resolve([
+            { id: "form-1", eventId: "evt-1", fields: storedFields },
+          ]);
+          return Object.assign(res, {
+            for: () =>
+              Promise.resolve([
+                { id: "form-1", eventId: "evt-1", fields: storedFields },
+              ]),
+          });
+        },
+      };
+      return builder;
+    };
+
+    (db as unknown as { select: typeof db.select }).select = (() =>
+      makeBuilder()) as unknown as typeof db.select;
+
+    (db as unknown as { transaction: typeof db.transaction }).transaction =
+      (async (cb: (tx: unknown) => Promise<unknown>) =>
+        cb({
+          select: () => makeBuilder(),
+          update: () => ({
+            set: (val: { fields: FormFieldDefinition[] }) => ({
+              where: () => {
+                storedFields = val.fields;
+                return Promise.resolve();
+              },
+            }),
+          }),
+          insert: () => ({
+            values: (val: { fields: FormFieldDefinition[] }) => {
+              storedFields = val.fields;
+              return Promise.resolve();
+            },
+          }),
+        })) as typeof db.transaction;
+
+    interface MockReply {
+      statusCode: number;
+      body: unknown;
+      status: (code: number) => MockReply;
+      send: (payload: unknown) => MockReply;
+    }
+    const makeReply = (): MockReply => ({
+      statusCode: 200,
+      body: null,
+      status(code: number) {
+        this.statusCode = code;
+        return this;
+      },
+      send(payload: unknown) {
+        this.body = payload;
+        return this;
+      },
+    });
+
+    try {
+      // 1. Delete unlocked duplicate email field succeeds; deleting locked email fails
+      const delDupReply = makeReply();
+      await deleteField(
+        {
+          jwtVerify: async () => ({}),
+          user: { id: "org-1" },
+          params: { eventId: "evt-1", fieldId: "dup-email" },
+        } as unknown as FastifyRequest<{
+          Params: { eventId: string; fieldId: string };
+        }>,
+        delDupReply as unknown as FastifyReply,
+      );
+      expect(delDupReply.statusCode).toBe(200);
+      expect(storedFields.some((f) => f.id === "dup-email")).toBe(false);
+
+      const delLockedReply = makeReply();
+      await deleteField(
+        {
+          jwtVerify: async () => ({}),
+          user: { id: "org-1" },
+          params: { eventId: "evt-1", fieldId: "locked-email" },
+        } as unknown as FastifyRequest<{
+          Params: { eventId: string; fieldId: string };
+        }>,
+        delLockedReply as unknown as FastifyReply,
+      );
+      expect(delLockedReply.statusCode).toBe(400);
+
+      // 2. Duplicate standard "email" rejected
+      const dupReply = makeReply();
+      await createField(
+        {
+          jwtVerify: async () => ({}),
+          user: { id: "org-1" },
+          params: { eventId: "evt-1" },
+          body: {
+            name: "email",
+            label: "email",
+            fieldType: "email",
+            sortOrder: 0,
+          },
+        } as unknown as FastifyRequest<{
+          Params: { eventId: string };
+          Body: {
+            name: string;
+            label: string;
+            fieldType: "email";
+            sortOrder?: number;
+          };
+        }>,
+        dupReply as unknown as FastifyReply,
+      );
+      expect(dupReply.statusCode).toBe(400);
+
+      // 3. Adding custom field with client sortOrder: 0 and options: [""] on Page 1
+      // assigns sortOrder: 3 and options: null
+      const customReply = makeReply();
+      await createField(
+        {
+          jwtVerify: async () => ({}),
+          user: { id: "org-1" },
+          params: { eventId: "evt-1" },
+          body: {
+            name: "custom_email",
+            label: "Secondary Email",
+            fieldType: "email",
+            options: [""],
+            sortOrder: 0,
+            page: 1,
+          },
+        } as unknown as FastifyRequest<{
+          Params: { eventId: string };
+          Body: {
+            name: string;
+            label: string;
+            fieldType: "email";
+            options?: string[] | null;
+            sortOrder?: number;
+            page?: number;
+          };
+        }>,
+        customReply as unknown as FastifyReply,
+      );
+      expect(customReply.statusCode).toBe(201);
+      const createdCustom = customReply.body as FormFieldDefinition;
+      expect(createdCustom.sortOrder).toBe(3);
+      expect(createdCustom.options).toBeNull();
+
+      // 4. Enabling standard phone places it at sortOrder: 2
+      const phoneReply = makeReply();
+      await createField(
+        {
+          jwtVerify: async () => ({}),
+          user: { id: "org-1" },
+          params: { eventId: "evt-1" },
+          body: {
+            name: "phone",
+            label: "Phone",
+            fieldType: "phone",
+            isRequired: false,
+            sortOrder: 0,
+            page: 1,
+          },
+        } as unknown as FastifyRequest<{
+          Params: { eventId: string };
+          Body: {
+            name: string;
+            label: string;
+            fieldType: "phone";
+            isRequired?: boolean;
+            sortOrder?: number;
+            page?: number;
+          };
+        }>,
+        phoneReply as unknown as FastifyReply,
+      );
+      expect(phoneReply.statusCode).toBe(201);
+      expect((phoneReply.body as FormFieldDefinition).sortOrder).toBe(2);
+
+      // 5. getFields returns name -> email -> phone -> custom
+      const getReply = makeReply();
+      await getFields(
+        {
+          params: { eventId: "evt-1" },
+          log: { error: () => {} },
+        } as unknown as FastifyRequest<{ Params: { eventId: string } }>,
+        getReply as unknown as FastifyReply,
+      );
+      expect(getReply.statusCode).toBe(200);
+      expect(
+        (getReply.body as FormFieldDefinition[]).map((f) => [
+          f.name,
+          f.sortOrder,
+        ]),
+      ).toEqual([
+        ["name", 0],
+        ["email", 1],
+        ["phone", 2],
+        ["custom_email", 3],
+      ]);
+
+      // 6. replaceFormFields keeps standard fields pinned and offsets Page 1 custom fields >= 3
+      const replaceReply = makeReply();
+      await replaceFormFields(
+        {
+          jwtVerify: async () => ({}),
+          user: { id: "org-1" },
+          params: { eventId: "evt-1" },
+          body: [
+            { ...createdCustom, sortOrder: 0, options: [""] },
+            storedFields.find((f) => f.name === "phone")!,
+            storedFields.find((f) => f.name === "email")!,
+            storedFields.find((f) => f.name === "name")!,
+          ],
+        } as unknown as FastifyRequest<{
+          Params: { eventId: string };
+          Body: FormFieldDefinition[];
+        }>,
+        replaceReply as unknown as FastifyReply,
+      );
+      expect(replaceReply.statusCode).toBe(200);
+      const replaced = replaceReply.body as FormFieldDefinition[];
+      expect(replaced.map((f) => [f.name, f.sortOrder])).toEqual([
+        ["name", 0],
+        ["email", 1],
+        ["phone", 2],
+        ["custom_email", 3],
+      ]);
+      expect(replaced[3]!.options).toBeNull();
+    } finally {
+      db.select = origSelect;
+      db.transaction = origTransaction;
+      spyVerify.mockRestore();
+    }
   });
 });
