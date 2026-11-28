@@ -1,13 +1,8 @@
-﻿
+
 import { useState, useEffect } from "react";
 import { createTicketType, updateTicketType } from "@/api/tickets";
 import { getBankAccount } from "@/api/commerce";
-import { getFormFields } from "@/api/forms";
 import type { TicketType } from "@/types/ticketType";
-import type {
-  FormField,
-  VisibilityConditionsConfig,
-} from "@/types/form";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/errors";
 import { Globe, Copy, Check, Palette } from "lucide-react";
@@ -29,7 +24,6 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { useEventStore } from "@/store/useEventStore";
-import ConditionBuilder from "@/components/ConditionBuilder";
 import RichTextEditor from "@/components/DescriptionModal/RichTextEditor";
 import styles from "./TicketEditModal.module.css";
 
@@ -176,38 +170,10 @@ function TicketEditModalContent({
   );
   const [tagsInput, setTagsInput] = useState(ticket?.tags?.join(", ") ?? "");
 
-  // Conditions & Visibility Rules
-  const initialConditions: VisibilityConditionsConfig = (() => {
-    if (ticket?.conditions) {
-      if (Array.isArray(ticket.conditions)) {
-        return {
-          match: "all",
-          rules: ticket.conditions.map((r) => ({
-            fieldId: r.fieldId,
-            operator:
-              r.operator ?? (r.allowedValues.length > 1 ? "in" : "equals"),
-            allowedValues: r.allowedValues,
-          })),
-        };
-      }
-      return {
-        match: ticket.conditions.match || "all",
-        rules: ticket.conditions.rules || [],
-      };
-    }
-    return { match: "all", rules: [] };
-  })();
-  const [conditions, setConditions] =
-    useState<VisibilityConditionsConfig>(initialConditions);
-
-  const [availableFields, setAvailableFields] = useState<FormField[]>([]);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    getFormFields(eventId)
-      .then((fields) => setAvailableFields(fields || []))
-      .catch(() => {});
     getBankAccount(eventId)
       .then((res) => {
         setHasBankAccount(Boolean(res?.bankAccount?.gatewayAccountId || res?.bankAccount));
@@ -273,17 +239,6 @@ function TicketEditModalContent({
         .map((t) => t.trim())
         .filter(Boolean);
 
-      const validRules = conditions.rules.filter(
-        (c) => c.fieldId && c.allowedValues.length > 0,
-      );
-      const validConditions =
-        validRules.length > 0
-          ? {
-              match: conditions.match || "all",
-              rules: validRules,
-            }
-          : null;
-
       let computedMaxCheckInsPerDay: number | null = 1;
       if (multiDayCheckIn) {
         if (maxCheckInsPerDayType === "unlimited") {
@@ -329,7 +284,6 @@ function TicketEditModalContent({
         codePrefix: codePrefix.trim().toUpperCase(),
         codeLength: codeLength || 6,
         tags: parsedTags,
-        conditions: validConditions,
         saleStart,
         saleEnd,
         isRefundable,
@@ -875,7 +829,7 @@ function TicketEditModalContent({
                     Advanced Settings
                   </span>
                   <span className="text-xs text-white/50">
-                    Codes, category, tags, conditions and visibility rules
+                    Codes, category, and tags
                   </span>
                 </div>
               </AccordionTrigger>
@@ -983,28 +937,6 @@ function TicketEditModalContent({
                       placeholder="e.g. speaker, sponsor, early-access"
                       value={tagsInput}
                       onChange={(e) => setTagsInput(e.target.value)}
-                    />
-                  </div>
-
-                  {/* Conditions & Visibility Rules */}
-                  <div className={styles.formGroup}>
-                    <label className={styles.label}>
-                      Conditions & Visibility Rules
-                    </label>
-                    <span
-                      style={{
-                        fontSize: "0.75rem",
-                        color: "var(--text-muted, #a1a1aa)",
-                        marginBottom: "0.25rem",
-                      }}
-                    >
-                      Only attendees with matching answers can select and
-                      purchase this ticket.
-                    </span>
-                    <ConditionBuilder
-                      conditions={conditions}
-                      onChange={setConditions}
-                      availableFields={availableFields}
                     />
                   </div>
                 </div>

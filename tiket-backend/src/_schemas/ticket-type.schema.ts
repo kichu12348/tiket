@@ -1,70 +1,3 @@
-const visibilityConditionRuleSchema = {
-  type: "object",
-  required: ["fieldId", "allowedValues"],
-  properties: {
-    fieldId: { type: "string" },
-    operator: {
-      type: "string",
-      enum: ["equals", "not_equals", "in"],
-    },
-    allowedValues: {
-      type: "array",
-      items: { type: "string" },
-    },
-  },
-};
-
-const visibilityConditionsConfigSchema = {
-  type: "object",
-  required: ["rules"],
-  properties: {
-    match: { type: "string", enum: ["all", "any"] },
-    rules: {
-      type: "array",
-      items: visibilityConditionRuleSchema,
-    },
-  },
-};
-
-const visibilityConditionsSchema = {
-  anyOf: [
-    { type: "array", items: visibilityConditionRuleSchema },
-    visibilityConditionsConfigSchema,
-    { type: "null" },
-  ],
-};
-
-const conditionRuleSchema = {
-  type: "object",
-  required: ["sourceType", "sourceId", "operator", "value"],
-  properties: {
-    sourceType: { type: "string", enum: ["field", "ticketType"] },
-    sourceId: { type: "string" },
-    operator: {
-      type: "string",
-      enum: ["equals", "not_equals", "contains", "in"],
-    },
-    value: {
-      anyOf: [
-        { type: "string" },
-        { type: "array", items: { type: "string" } },
-      ],
-    },
-  },
-};
-
-const conditionGroupSchema = {
-  type: "object",
-  required: ["match", "rules"],
-  properties: {
-    match: { type: "string", enum: ["all", "any"] },
-    rules: {
-      type: "array",
-      items: conditionRuleSchema,
-    },
-  },
-};
-
 const ticketLayoutLayerSchema = {
   type: "object",
   required: [
@@ -149,10 +82,6 @@ const ticketTypeObj = {
     isFixedDefault: { type: "boolean" },
     collectGst: { type: "boolean" },
     isClosed: { type: "boolean" },
-    conditions: visibilityConditionsSchema,
-    eligibilityRules: {
-      anyOf: [conditionGroupSchema, { type: "null" }],
-    },
     saleStart: { type: ["string", "null"], format: "date-time" },
     saleEnd: { type: ["string", "null"], format: "date-time" },
     isRefundable: { type: "boolean" },
@@ -209,10 +138,6 @@ export const createTicketTypeSchema = {
         isFixedDefault: { type: "boolean" },
         collectGst: { type: "boolean" },
         isClosed: { type: "boolean" },
-        conditions: visibilityConditionsSchema,
-        eligibilityRules: {
-          anyOf: [conditionGroupSchema, { type: "null" }],
-        },
         saleStart: { type: "string", format: "date-time" },
         saleEnd: { type: "string", format: "date-time" },
         isRefundable: { type: "boolean" },
@@ -290,10 +215,6 @@ export const updateTicketTypeSchema = {
         isFixedDefault: { type: "boolean" },
         collectGst: { type: "boolean" },
         isClosed: { type: "boolean" },
-        conditions: visibilityConditionsSchema,
-        eligibilityRules: {
-          anyOf: [conditionGroupSchema, { type: "null" }],
-        },
         saleStart: { type: ["string", "null"], format: "date-time" },
         saleEnd: { type: ["string", "null"], format: "date-time" },
         isRefundable: { type: "boolean" },

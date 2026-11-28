@@ -1,8 +1,3 @@
-import type {
-  ConditionGroup,
-  VisibilityConditions,
-} from "./form";
-
 export interface TicketLayoutLayer {
   id: string;
   type: "qr" | "text";
@@ -60,8 +55,6 @@ export interface TicketType {
   isFixedDefault?: boolean;
   collectGst?: boolean;
   isClosed?: boolean;
-  conditions?: VisibilityConditions | null;
-  eligibilityRules?: ConditionGroup | null;
   saleStart: string | null;
   saleEnd: string | null;
   isRefundable: boolean;
@@ -96,8 +89,6 @@ export interface CreateTicketTypePayload {
   isFixedDefault?: boolean;
   collectGst?: boolean;
   isClosed?: boolean;
-  conditions?: VisibilityConditions | null;
-  eligibilityRules?: ConditionGroup | null;
   saleStart?: string | null;
   saleEnd?: string | null;
   isRefundable?: boolean;

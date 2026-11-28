@@ -32,7 +32,6 @@ import {
 import { commandKey } from "../services/checkout.service";
 import {
   getOrganizerUnsettledBalancePaise,
-  queueRefund,
   requestRefund,
   type RefundCommand,
 } from "../services/refund.service";
@@ -886,7 +885,7 @@ export async function decideRegistration(
     Body: { decision: "approve" | "decline" };
   }>,
 ) {
-  const actor = await authorize(
+  await authorize(
     request,
     request.params.eventId,
     "manage_guests",
@@ -912,36 +911,6 @@ export async function decideRegistration(
     )
       throw new HttpError(409, "Registration is not awaiting approval.");
     if (status === "declined") {
-      if (order.totalPaise > 0) {
-        const existing = await tx
-          .select()
-          .from(refunds)
-          .where(
-            and(
-              eq(refunds.orderId, order.id),
-              inArray(refunds.status, [
-                "requested",
-                "processing",
-                "uncertain",
-                "processed",
-              ]),
-            ),
-          );
-        const balance =
-          order.totalPaise -
-          existing.reduce((sum, refund) => sum + refund.amountPaise, 0);
-        if (balance > 0)
-          await queueRefund(
-            tx,
-            order,
-            `decline:${order.id}`,
-            {
-              amountPaise: balance,
-              reason: "Registration declined by organizer",
-            },
-            actor,
-          );
-      }
       await tx
         .update(tickets)
         .set({ status: "cancelled", updatedAt: new Date() })

@@ -1,4 +1,4 @@
-﻿
+
 import React, { useState } from "react";
 import { Globe, CalendarIcon, Clock, Copy, Check } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -10,11 +10,9 @@ import {
 } from "@/components/ui/popover";
 import Switch from "@/components/Switch";
 import Dropdown from "@/components/Dropdown";
-import ConditionBuilder from "@/components/ConditionBuilder";
 import RichTextEditor from "@/components/DescriptionModal/RichTextEditor";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import type { FormField, VisibilityConditionsConfig } from "@/types/form";
 import styles from "./TicketSettingsPanel.module.css";
 import { cn } from "@/lib/utils";
 
@@ -103,9 +101,6 @@ interface TicketSettingsPanelProps {
   setCodeLength: (v: number) => void;
   tagsInput: string;
   setTagsInput: (v: string) => void;
-  conditions: VisibilityConditionsConfig;
-  setConditions: (v: VisibilityConditionsConfig) => void;
-  formFields: FormField[];
   feePercent: number;
   gatewayFeePercent: number;
   parsedPrice: number;
@@ -168,9 +163,6 @@ export default function TicketSettingsPanel({
   setCodeLength,
   tagsInput,
   setTagsInput,
-  conditions,
-  setConditions,
-  formFields,
   feePercent,
   gatewayFeePercent,
   parsedPrice,
@@ -688,7 +680,7 @@ export default function TicketSettingsPanel({
             <div className={styles.cardTitleGroup}>
               <h3 className={styles.cardTitle}>Advanced Settings</h3>
               <p className={styles.cardSubtitle}>
-                Category pool, tags, ticket code format, and visibility rules.
+                Category pool, tags, and ticket code format.
               </p>
             </div>
           </div>
@@ -797,24 +789,6 @@ export default function TicketSettingsPanel({
               <span className={styles.helperText}>
                 Internal tags for attendee filtering and categorization.
               </span>
-            </div>
-
-            <div className={styles.divider} />
-
-            {/* Form Question Visibility Rules */}
-            <div className={styles.formGroup}>
-              <label className={styles.label}>
-                Conditions & Visibility Rules
-              </label>
-              <span className={styles.helperText}>
-                Only attendees who submit matching answers on the registration
-                form can view and select this tier.
-              </span>
-              <ConditionBuilder
-                conditions={conditions}
-                onChange={setConditions}
-                availableFields={formFields}
-              />
             </div>
           </div>
         </section>

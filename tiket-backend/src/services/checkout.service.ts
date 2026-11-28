@@ -14,13 +14,9 @@ import { and, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { createHash, randomInt, randomUUID } from "node:crypto";
 import type { Transaction } from "../db/types";
 import { HttpError } from "../utils/errors";
-import {
-  evaluateConditionGroup,
-  evaluateVisibilityConditions,
-  getFieldAction,
-} from "../utils/registration-validation";
 import { toPaise, fromPaise } from "../utils/money";
 import {
+  getFieldAction,
   validateFormResponses,
   type FormResponse,
 } from "../utils/registration-validation";
@@ -287,45 +283,6 @@ async function cart(
         });
       }
     }
-    if (
-      !complimentary &&
-      tier.conditions &&
-      Array.isArray(tier.conditions) &&
-      tier.conditions.length > 0
-    ) {
-      const answers = new Map<string, string>();
-      for (const resp of purchase.formResponses || []) {
-        answers.set(resp.fieldId, resp.responseValue.trim());
-      }
-      const isEligible = evaluateVisibilityConditions(tier.conditions, answers);
-      if (!isEligible) {
-        throw new HttpError(
-          403,
-          `You are not eligible to purchase the ticket tier "${tier.name}".`,
-        );
-      }
-    } else if (
-      !complimentary &&
-      tier.eligibilityRules &&
-      tier.eligibilityRules.rules &&
-      tier.eligibilityRules.rules.length > 0
-    ) {
-      const answers = new Map<string, string>();
-      for (const resp of purchase.formResponses || []) {
-        answers.set(resp.fieldId, resp.responseValue.trim());
-      }
-      const isEligible = evaluateConditionGroup(
-        tier.eligibilityRules,
-        answers,
-        purchase.ticketTypeId,
-      );
-      if (!isEligible) {
-        throw new HttpError(
-          403,
-          `You are not eligible to purchase the ticket tier "${tier.name}".`,
-        );
-      }
-    }
     requested.set(tier.id, (requested.get(tier.id) || 0) + 1);
   }
   assertCapacity(
@@ -430,7 +387,10 @@ export async function createCheckout(
       (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET)
     )
       throw new HttpError(500, "Payment gateway failed to initialize");
-    const requireApproval = !complimentary && result.event.requireApproval;
+    const needsApproval =
+      Boolean(result.event.requireApproval) &&
+      !complimentary &&
+      result.totalPaise === 0;
     const [order] = await tx
       .insert(orders)
       .values({
@@ -447,11 +407,11 @@ export async function createCheckout(
             : gateway().providerName,
         reservationState: isFree ? "confirmed" : "held",
         registrationStatus: isFree
-          ? requireApproval
+          ? needsApproval
             ? "pending_approval"
             : "confirmed"
           : "checkout",
-        requireApproval,
+        requireApproval: needsApproval,
         idempotencyKey: key,
         requestHash: hash,
         couponId: result.coupon?.id,
@@ -479,7 +439,7 @@ export async function createCheckout(
           userId,
           qrCode,
           status: isFree
-            ? requireApproval
+            ? needsApproval
               ? "pending_approval"
               : "active"
             : "pending",
@@ -513,7 +473,7 @@ export async function createCheckout(
       await enqueueOrderEmail(
         tx,
         order.id,
-        requireApproval ? "pending" : "confirmation",
+        needsApproval ? "pending" : "confirmation",
       );
     const newVersion = await emitEvent(
       tx,

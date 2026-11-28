@@ -23,17 +23,6 @@ export function buildTicketPayload({
     .map((t) => t.trim())
     .filter(Boolean);
 
-  const validRules = settings.conditions.rules.filter(
-    (c) => c.fieldId && c.allowedValues.length > 0,
-  );
-  const validConditions =
-    validRules.length > 0
-      ? {
-          match: settings.conditions.match || "all",
-          rules: validRules,
-        }
-      : null;
-
   return {
     name: settings.name.trim(),
     description: settings.description.trim() || undefined,
@@ -64,7 +53,6 @@ export function buildTicketPayload({
       ? settings.maxCheckInsPerDay
       : 1,
     tags: parsedTags,
-    conditions: validConditions,
     saleStart: settings.saleStart,
     saleEnd: settings.saleEnd,
     isRefundable: settings.isRefundable,

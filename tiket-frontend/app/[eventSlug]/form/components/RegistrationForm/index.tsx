@@ -249,6 +249,12 @@ export default function RegistrationForm({
     return activeTicketTypes.find((t) => t.id === selectedTicketTypeId) || null;
   }, [activeTicketTypes, selectedTicketTypeId]);
 
+  const showApprovalBanner = Boolean(
+    event.requireApproval &&
+      selectedTicket &&
+      Number(selectedTicket.price) === 0,
+  );
+
   // ── Pagination handlers ───────────────────────────────────────────────────
   const handleNextPage = async () => {
     const fieldIds = (pages[currentPage] ?? []).map((f) => f.id);
@@ -413,7 +419,7 @@ export default function RegistrationForm({
         </div>
       </div>
 
-      {event.requireApproval && <ApprovalBanner />}
+      {showApprovalBanner && <ApprovalBanner />}
 
       {/* ── STEP 1: Ticket Selection ─────────────────────────────────────── */}
       {currentStep === "tickets" && (
@@ -520,7 +526,7 @@ export default function RegistrationForm({
           onSubmit={handleFinalSubmit}
           isSubmitting={checkout.isSubmitting}
           errorMessage={checkout.errorMessage}
-          requireApproval={event.requireApproval}
+          requireApproval={showApprovalBanner}
         />
       )}
     </div>

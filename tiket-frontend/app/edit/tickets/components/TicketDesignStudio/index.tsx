@@ -1,4 +1,4 @@
-﻿
+
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { ExternalLink } from "lucide-react";
 import { toast } from "sonner";
@@ -317,9 +317,6 @@ export default function TicketDesignStudio({
           setCodeLength={settings.setCodeLength}
           tagsInput={settings.tagsInput}
           setTagsInput={settings.setTagsInput}
-          conditions={settings.conditions}
-          setConditions={settings.setConditions}
-          formFields={formFields}
           feePercent={settings.feePercent}
           gatewayFeePercent={settings.gatewayFeePercent}
           parsedPrice={settings.parsedPrice}

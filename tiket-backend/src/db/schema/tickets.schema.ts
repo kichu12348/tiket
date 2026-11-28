@@ -11,10 +11,6 @@ import {
   index,
 } from "drizzle-orm/pg-core";
 import { v7 as uuidv7 } from "uuid";
-import type {
-  ConditionGroup,
-  VisibilityConditions,
-} from "../../utils/registration-validation";
 import { ticketStatusEnum, transferStatusEnum } from "./enums.schema";
 import { users } from "./users.schema";
 import { events } from "./events.schema";
@@ -83,8 +79,6 @@ export const ticketTypes = pgTable("ticket_types", {
   collectGst: boolean("collect_gst").notNull().default(false),
   isClosed: boolean("is_closed").notNull().default(false),
   passFeeToCustomer: boolean("pass_fee_to_customer").notNull().default(true),
-  conditions: jsonb("conditions").$type<VisibilityConditions | null>(),
-  eligibilityRules: jsonb("eligibility_rules").$type<ConditionGroup | null>(),
   saleStart: timestamp("sale_start"),
   saleEnd: timestamp("sale_end"),
   isRefundable: boolean("is_refundable").notNull().default(false),

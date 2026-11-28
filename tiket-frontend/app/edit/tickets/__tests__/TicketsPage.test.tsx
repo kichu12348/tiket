@@ -252,6 +252,8 @@ describe("TicketsPage Integration", () => {
     expect(callArgs[1].name).toBe("Workshop Pass");
     expect(callArgs[1].price).toBe(750);
     expect(callArgs[1].quantityLimit).toBe(100);
+    expect("conditions" in callArgs[1]).toBe(false);
+    expect("eligibilityRules" in callArgs[1]).toBe(false);
   });
 
   test("4. Creates a free tier (price 0) and displays Free label", async () => {

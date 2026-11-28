@@ -9,10 +9,6 @@ import {
 import { verifyEventPermission } from "../utils/permissions";
 import { handleControllerError } from "../utils/errors";
 import type { FastifyRequest, FastifyReply } from "fastify";
-import type {
-  ConditionGroup,
-  VisibilityConditionRule,
-} from "../utils/registration-validation";
 import db from "@db";
 import {
   ticketTypes,
@@ -44,8 +40,6 @@ interface CreateTicketTypeBody {
   isFixedDefault?: boolean;
   collectGst?: boolean;
   isClosed?: boolean;
-  conditions?: VisibilityConditionRule[] | null;
-  eligibilityRules?: ConditionGroup | null;
   saleStart?: string | null;
   saleEnd?: string | null;
   isRefundable?: boolean;
@@ -153,8 +147,6 @@ export const createTicketType = async (
           isFixedDefault: body.isFixedDefault ?? false,
           collectGst: body.collectGst ?? false,
           isClosed: body.isClosed ?? false,
-          conditions: body.conditions ?? null,
-          eligibilityRules: body.eligibilityRules ?? null,
           saleStart: body.saleStart ? new Date(body.saleStart) : null,
           saleEnd: body.saleEnd ? new Date(body.saleEnd) : null,
           isRefundable: body.isRefundable ?? false,
@@ -308,9 +300,6 @@ export const updateTicketType = async (
       payload.isFixedDefault = body.isFixedDefault;
     if (body.collectGst !== undefined) payload.collectGst = body.collectGst;
     if (body.isClosed !== undefined) payload.isClosed = body.isClosed;
-    if (body.conditions !== undefined) payload.conditions = body.conditions;
-    if (body.eligibilityRules !== undefined)
-      payload.eligibilityRules = body.eligibilityRules;
     if (body.isRefundable !== undefined)
       payload.isRefundable = body.isRefundable;
     if (body.allowRefunds !== undefined)

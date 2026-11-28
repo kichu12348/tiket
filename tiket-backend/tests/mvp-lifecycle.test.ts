@@ -1,6 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { enqueueCheckInEmail } from "../src/services/notifications.service";
 import { deliverMail } from "../src/services/mail.service";
+import { seedDefaultTicketForEvent } from "../src/controllers/event.controller";
+import { applyPayment } from "../src/services/payment-lifecycle.service";
+import {
+  events,
+  orders,
+  paymentAttempts,
+  tickets,
+} from "../src/db/schema";
 import type { Transaction } from "../src/db/types";
 
 describe("MVP Lifecycle & Backend Feature Gaps", () => {
@@ -440,6 +448,127 @@ describe("MVP Lifecycle & Backend Feature Gaps", () => {
         if (originalServer) process.env.EMAIL_SMTP_SERVER = originalServer;
         if (originalKey) process.env.EMAIL_SMTP_KEY = originalKey;
       }
+    });
+  });
+
+  describe("6. Default Ticket Seeding & Free-Only Approval", () => {
+    test("seedDefaultTicketForEvent inserts a free General Admission ticket tier", async () => {
+      let insertedValues: Record<string, unknown> | undefined;
+      const mockExecutor = {
+        insert: () => ({
+          values: async (vals: Record<string, unknown>) => {
+            insertedValues = vals;
+            return [];
+          },
+        }),
+      };
+
+      await seedDefaultTicketForEvent(
+        "evt-seed-1",
+        mockExecutor as unknown as Parameters<typeof seedDefaultTicketForEvent>[1],
+      );
+
+      expect(insertedValues).toEqual({
+        eventId: "evt-seed-1",
+        name: "General Admission",
+        price: "0",
+        sortOrder: 0,
+        isHidden: false,
+        isClosed: false,
+      });
+    });
+
+    test("applyPayment confirms captured paid orders directly regardless of event approval setting", async () => {
+      const orderRow = {
+        id: "ord-paid-1",
+        eventId: "evt-approval-1",
+        totalPaise: 50000,
+        currency: "INR",
+        paymentProvider: "razorpay",
+        paymentStatus: "pending",
+        paymentId: null,
+        paymentIntentId: "order_gw_1",
+        reservationState: "held",
+        registrationStatus: "checkout",
+        requireApproval: false,
+        expiresAt: new Date(Date.now() + 600_000),
+      };
+      const eventRow = {
+        id: "evt-approval-1",
+        status: "published",
+        requireApproval: true,
+        version: 1,
+      };
+      const updatedOrders: Record<string, unknown>[] = [];
+      const updatedTickets: Record<string, unknown>[] = [];
+      let selectIndex = 0;
+
+      const mockTx = {
+        execute: async () => [],
+        select: () => ({
+          from: (table: unknown) => {
+            const resolveRows = () => {
+              if (table === orders) {
+                selectIndex++;
+                if (selectIndex <= 2) return Promise.resolve([orderRow]);
+                if (selectIndex === 3) {
+                  return Promise.resolve([{ now: new Date().toISOString() }]);
+                }
+                return Promise.resolve([]);
+              }
+              if (table === events) return Promise.resolve([eventRow]);
+              return Promise.resolve([]);
+            };
+            const chain = {
+              innerJoin: () => chain,
+              where: () => ({
+                for: () => Promise.resolve([eventRow]),
+                then: (resolve: (v: unknown[]) => void) =>
+                  resolveRows().then(resolve),
+              }),
+            };
+            return chain;
+          },
+        }),
+        insert: () => ({
+          values: () => ({
+            onConflictDoUpdate: () => Promise.resolve(),
+            onConflictDoNothing: () => Promise.resolve(),
+          }),
+        }),
+        update: (table: unknown) => ({
+          set: (vals: Record<string, unknown>) => ({
+            where: () => {
+              if (table === orders) updatedOrders.push(vals);
+              if (table === tickets) updatedTickets.push(vals);
+              return {
+                returning: () => Promise.resolve([eventRow]),
+                then: (resolve: (v: unknown[]) => void) => resolve([eventRow]),
+              };
+            },
+          }),
+        }),
+      } as unknown as Transaction;
+
+      await applyPayment(mockTx, {
+        id: "pay_gw_1",
+        order_id: "order_gw_1",
+        amount: 50000,
+        currency: "INR",
+        status: "captured",
+        amount_refunded: 0,
+      });
+
+      const confirmationUpdate = updatedOrders.find(
+        (u) => u.reservationState === "confirmed",
+      );
+      expect(confirmationUpdate).toEqual({
+        reservationState: "confirmed",
+        registrationStatus: "confirmed",
+        expiresAt: null,
+      });
+      expect(updatedTickets).toHaveLength(1);
+      expect(updatedTickets[0]?.status).toBe("active");
     });
   });
 });

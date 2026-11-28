@@ -18,6 +18,7 @@ import {
   orders,
   domainEvents,
   uploads,
+  ticketTypes,
 } from "@db/schema";
 import type { EventSocialLinks } from "@db/schema";
 import { generateSlug } from "@utils";
@@ -57,6 +58,20 @@ interface CreateEventBody {
 
 interface UpdateEventBody extends Partial<Omit<CreateEventBody, "status">> {
   status?: "draft" | "published" | "completed" | "cancelled";
+}
+
+export async function seedDefaultTicketForEvent(
+  eventId: string,
+  executor: Pick<typeof db, "insert"> = db,
+) {
+  await executor.insert(ticketTypes).values({
+    eventId,
+    name: "General Admission",
+    price: "0",
+    sortOrder: 0,
+    isHidden: false,
+    isClosed: false,
+  });
 }
 
 export const createEvent = async (
@@ -142,6 +157,9 @@ export const createEvent = async (
 
     // Seed default locked form fields (Full Name, Email) once at event creation
     await seedDefaultFormForEvent(createdEvent.id);
+
+    // Seed default free General Admission ticket tier once at event creation
+    await seedDefaultTicketForEvent(createdEvent.id);
 
     return reply.status(201).send(createdEvent);
   } catch (error) {

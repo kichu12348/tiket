@@ -132,26 +132,19 @@ export async function applyPayment(tx: Transaction, remote: GatewayPayment) {
     );
     return;
   }
-  const status = current.requireApproval ? "pending_approval" : "active";
   await tx
     .update(orders)
     .set({
       reservationState: "confirmed",
-      registrationStatus: current.requireApproval
-        ? "pending_approval"
-        : "confirmed",
+      registrationStatus: "confirmed",
       expiresAt: null,
     })
     .where(eq(orders.id, current.id));
   await tx
     .update(tickets)
-    .set({ status, updatedAt: new Date() })
+    .set({ status: "active", updatedAt: new Date() })
     .where(and(eq(tickets.orderId, current.id), eq(tickets.status, "pending")));
-  await enqueueOrderEmail(
-    tx,
-    current.id,
-    current.requireApproval ? "pending" : "confirmation",
-  );
+  await enqueueOrderEmail(tx, current.id, "confirmation");
   const version = await emitEvent(tx, current.eventId, "payment.captured");
   return { eventId: current.eventId, version };
 }

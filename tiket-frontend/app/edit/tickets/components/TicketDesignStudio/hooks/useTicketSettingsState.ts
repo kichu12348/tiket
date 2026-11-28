@@ -1,7 +1,6 @@
-﻿
+
 import { useState, useCallback } from "react";
 import type { TicketType } from "@/types/ticketType";
-import type { VisibilityConditionsConfig } from "@/types/form";
 
 interface UseTicketSettingsStateParams {
   initialTicket?: TicketType | null;
@@ -109,28 +108,6 @@ export function useTicketSettingsState({
     initialTicket?.tags?.join(", ") ?? "",
   );
 
-  const initialConditions: VisibilityConditionsConfig = (() => {
-    if (initialTicket?.conditions) {
-      if (Array.isArray(initialTicket.conditions)) {
-        return {
-          match: "all",
-          rules: initialTicket.conditions.map((r) => ({
-            fieldId: r.fieldId,
-            operator: r.operator ?? (r.allowedValues.length > 1 ? "in" : "equals"),
-            allowedValues: r.allowedValues,
-          })),
-        };
-      }
-      return {
-        match: initialTicket.conditions.match || "all",
-        rules: initialTicket.conditions.rules || [],
-      };
-    }
-    return { match: "all", rules: [] };
-  })();
-  const [conditions, setConditions] =
-    useState<VisibilityConditionsConfig>(initialConditions);
-
   // Live pricing calculations
   const feePercent = platformFeeBps / 100;
   const gatewayFeePercent = 2;
@@ -196,7 +173,6 @@ export function useTicketSettingsState({
         setCategory("");
         setPoolCapacity("");
         setTagsInput("");
-        setConditions({ match: "all", rules: [] });
         setCodePrefix("");
         setCodeLength(6);
         setMaxCheckInsPerDay(1);
@@ -229,26 +205,6 @@ export function useTicketSettingsState({
         setCategory(t.category ?? t.poolName ?? "");
         setPoolCapacity(t.poolCapacity?.toString() ?? "");
         setTagsInput(t.tags?.join(", ") ?? "");
-        if (t.conditions) {
-          if (Array.isArray(t.conditions)) {
-            setConditions({
-              match: "all",
-              rules: t.conditions.map((r) => ({
-                fieldId: r.fieldId,
-                operator:
-                  r.operator ?? (r.allowedValues.length > 1 ? "in" : "equals"),
-                allowedValues: r.allowedValues,
-              })),
-            });
-          } else {
-            setConditions({
-              match: t.conditions.match || "all",
-              rules: t.conditions.rules || [],
-            });
-          }
-        } else {
-          setConditions({ match: "all", rules: [] });
-        }
         setCodePrefix(t.codePrefix ?? "");
         setCodeLength(t.codeLength ?? 6);
         setMaxCheckInsPerDay(t.maxCheckInsPerDay ?? 1);
@@ -310,8 +266,6 @@ export function useTicketSettingsState({
     setPoolCapacity,
     tagsInput,
     setTagsInput,
-    conditions,
-    setConditions,
     feePercent,
     gatewayFeePercent,
     parsedPrice,

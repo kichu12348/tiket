@@ -470,11 +470,20 @@ integration("commerce against PostgreSQL", () => {
       "refunded",
     );
   });
-  test("paid approval holds capacity, decline refunds and releases it", async () => {
-    const f = await fixture("100.00", 1, true);
+  test("requireApproval applies only to free orders; paid orders confirm on capture and free declines release capacity", async () => {
+    const paid = await fixture("100.00", 1, true);
+    const paidOrder = await createCheckout(paid.body, buyer, randomUUID());
+    expect(paidOrder.requireApproval).toBe(false);
+    await capture(paidOrder.id);
+    const paidStatus = await checkoutStatus(paidOrder.id, buyer);
+    expect(paidStatus.order?.registrationStatus).toBe("confirmed");
+    expect(paidStatus.tickets[0]?.status).toBe("active");
+
+    const f = await fixture("0.00", 1, true);
     const order = await createCheckout(f.body, buyer, randomUUID());
-    await capture(order.id);
+    expect(order.requireApproval).toBe(true);
     const status = await checkoutStatus(order.id, buyer);
+    expect(status.order?.registrationStatus).toBe("pending_approval");
     expect(status.tickets[0]?.status).toBe("pending_approval");
     await expect(
       createCheckout(f.body, stranger, randomUUID()),
@@ -490,13 +499,11 @@ integration("commerce against PostgreSQL", () => {
         })
       ).statusCode,
     ).toBe(200);
-    expect(
-      (await createCheckout(f.body, stranger, randomUUID())).reservationState,
-    ).toBe("held");
-    await processRefunds();
-    expect((await checkoutStatus(order.id, buyer)).order?.paymentStatus).toBe(
-      "refunded",
-    );
+    const declinedStatus = await checkoutStatus(order.id, buyer);
+    expect(declinedStatus.order?.registrationStatus).toBe("declined");
+    expect(declinedStatus.tickets[0]?.status).toBe("cancelled");
+    const nextOrder = await createCheckout(f.body, stranger, randomUUID());
+    expect(nextOrder.registrationStatus).toBe("pending_approval");
   });
   test("socket ticket is single-use and event-scoped", async () => {
     const f = await fixture("0.00");
