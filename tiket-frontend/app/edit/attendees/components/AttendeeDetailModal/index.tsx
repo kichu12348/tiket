@@ -1,5 +1,5 @@
 import { useFileDownload } from "@/hooks/useFileDownload";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   Mail,
@@ -24,7 +24,7 @@ import type {
   FormResponseItem,
 } from "@/types/attendee";
 import { getAttendeeFormResponses } from "@/api/attendees";
-import { createBlacklistEntry, getFinance, refundOrder } from "@/api/commerce";
+import { createBlacklistEntry, refundOrder } from "@/api/commerce";
 import { useEventStore } from "@/store/useEventStore";
 import { getErrorMessage } from "@/lib/errors";
 import { toast } from "sonner";
@@ -65,26 +65,11 @@ export default function AttendeeDetailModal({
   const [blockReason, setBlockReason] = useState("");
   const [isBlocking, setIsBlocking] = useState(false);
   const [isRefunding, setIsRefunding] = useState(false);
-  const [unsettledBalancePaise, setUnsettledBalancePaise] = useState<
-    number | null
-  >(null);
 
   const storeEvent = useEventStore((state) => state.event);
   const priceNum = detail ? Number(detail.attendee.ticketType.price || 0) : 0;
   const isPaidTicket = priceNum > 0;
   const ticketPricePaise = Math.round(priceNum * 100);
-
-  useEffect(() => {
-    if (detail && isPaidTicket) {
-      getFinance(eventId)
-        .then((f) => {
-          setUnsettledBalancePaise(
-            f?.summary?.unsettledBalancePaise ?? f?.unsettledBalancePaise ?? 0,
-          );
-        })
-        .catch(() => setUnsettledBalancePaise(0));
-    }
-  }, [eventId, detail, isPaidTicket]);
 
   const allowRefunds = Boolean(
     (
@@ -96,10 +81,7 @@ export default function AttendeeDetailModal({
   const eventStartDate = storeEvent?.startDate;
   const isBeforeStart =
     !eventStartDate || new Date() < new Date(eventStartDate);
-  const hasSufficientBalance =
-    (unsettledBalancePaise ?? 0) >= ticketPricePaise;
-  const isEligibleForRefund =
-    isPaidTicket && allowRefunds && isBeforeStart && hasSufficientBalance;
+  const isEligibleForRefund = isPaidTicket && allowRefunds && isBeforeStart;
 
   let refundUnavailableReason = "";
   if (isPaidTicket) {
@@ -107,9 +89,6 @@ export default function AttendeeDetailModal({
       refundUnavailableReason = "Refunds not enabled for ticket tier";
     } else if (!isBeforeStart) {
       refundUnavailableReason = "Automated refunds disabled after event starts";
-    } else if (!hasSufficientBalance) {
-      refundUnavailableReason =
-        "Insufficient unsettled balance to issue automated refund";
     }
   }
 

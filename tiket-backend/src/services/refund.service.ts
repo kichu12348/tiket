@@ -1,10 +1,8 @@
 import db from "@db";
 import {
-  events,
   orders,
   refunds,
   tickets,
-  ticketTypes,
 } from "@db/schema";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Transaction } from "../db/types";
@@ -76,42 +74,6 @@ export async function queueRefund(
   )
     throw new HttpError(400, "Refund tickets must belong to this order.");
 
-  if (requestedBy) {
-    // Gate 1: Check all ticket tiers being refunded have allowRefunds === true
-    const ticketTiers = await tx
-      .select({
-        ticketId: tickets.id,
-        allowRefunds: ticketTypes.allowRefunds,
-      })
-      .from(tickets)
-      .innerJoin(ticketTypes, eq(tickets.ticketTypeId, ticketTypes.id))
-      .where(eq(tickets.orderId, order.id));
-
-    const targetTiers =
-      voidIds.length > 0
-        ? ticketTiers.filter((t) => voidIds.includes(t.ticketId))
-        : ticketTiers;
-
-    if (targetTiers.some((t) => !t.allowRefunds)) {
-      throw new HttpError(
-        400,
-        "Refunds are not enabled for this ticket tier. Please contact the organizer directly.",
-      );
-    }
-
-    // Gate 2: Verify event has not started yet
-    const [eventRow] = await tx
-      .select({ startDate: events.startDate })
-      .from(events)
-      .where(eq(events.id, order.eventId));
-
-    if (eventRow && new Date() >= new Date(eventRow.startDate)) {
-      throw new HttpError(
-        400,
-        "Automated refunds are disabled once the event has started. Please handle any refund directly with the attendee.",
-      );
-    }
-  }
   const [refund] = await tx
     .insert(refunds)
     .values({

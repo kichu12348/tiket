@@ -39,7 +39,20 @@
 .unconnectedText {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.25rem;
+}
+
+.titleBadgeRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.unconfiguredBadge {
+  background: var(--status-warning-bg);
+  color: var(--status-warning);
+  border: none;
 }
 
 .unconnectedTitle {
@@ -140,9 +153,9 @@
 
 .detailsGrid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 1rem;
-  padding-top: 0.5rem;
+  padding-top: 0.75rem;
   border-top: 1px solid var(--border-subtle);
 }
 

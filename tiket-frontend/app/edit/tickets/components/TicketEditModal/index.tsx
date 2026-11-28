@@ -176,7 +176,7 @@ function TicketEditModalContent({
   useEffect(() => {
     getBankAccount(eventId)
       .then((res) => {
-        setHasBankAccount(Boolean(res?.bankAccount?.gatewayAccountId || res?.bankAccount));
+        setHasBankAccount(Boolean(res?.bankAccount?.accountNumber));
       })
       .catch(() => {
         setHasBankAccount(false);

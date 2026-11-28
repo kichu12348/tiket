@@ -48,7 +48,6 @@ export interface Refund {
 }
 
 export interface OrganizerBankAccount {
-  userId?: string;
   accountHolderName: string;
   accountType?: "current" | "saving";
   phone?: string;
@@ -57,10 +56,7 @@ export interface OrganizerBankAccount {
   ifscCode: string;
   bankName: string;
   upiId?: string | null;
-  gatewayAccountId?: string | null;
-  onboardingStatus?: string;
   configured?: boolean;
-  status?: "active" | "under_review" | "needs_clarification";
   updatedAt?: string;
 }
 
@@ -73,8 +69,7 @@ export interface BankAccountSummary {
   accountNumber?: string;
   ifscCode?: string;
   phone?: string;
-  gatewayAccountId?: string;
-  status?: "active" | "under_review" | "needs_clarification";
+  upiId?: string | null;
 }
 
 export interface PayoutRequest {
@@ -91,9 +86,8 @@ export interface PayoutRequest {
     upiId?: string | null;
   };
   referenceNumber?: string | null;
-  gatewayPayoutId?: string | null;
-  gatewaySettlementId?: string | null;
   processedAt?: string | null;
+  failureReason?: string | null;
   notes?: string | null;
   createdAt: string;
   updatedAt: string;
@@ -115,31 +109,6 @@ export interface TierRevenueSummary {
   netPaise: number;
 }
 
-export interface TransferRecord {
-  orderId: string;
-  buyerName: string;
-  buyerEmail: string;
-  ticketTypeName: string;
-  couponCode: string | null;
-  grossPaise: number;
-  discountPaise: number;
-  feePaise: number;
-  netPaise: number;
-  transferId: string | null;
-  status: "pending" | "in_cycle" | "settled" | "reversed";
-  createdAt: string;
-}
-
-export interface SettlementRecord {
-  id: string;
-  settlementId: string;
-  utr: string | null;
-  referenceNumber: string | null;
-  amountPaise: number;
-  status: "settled" | "processing" | "failed";
-  settledAt: string;
-}
-
 export interface FinanceSummary {
   grossSalesPaise: number;
   totalDiscountsPaise: number;
@@ -149,8 +118,6 @@ export interface FinanceSummary {
   netEarningsPaise: number;
   withdrawnOrPendingPaise: number;
   availableToWithdrawPaise: number;
-  unsettledBalancePaise?: number;
-  settledBalancePaise?: number;
   grossRevenuePaise?: number;
   netOrganizerRevenuePaise?: number;
   paidOrdersCount?: number;
@@ -191,15 +158,11 @@ export interface Finance {
   totalDiscountsPaise?: number;
   platformFeesPaise?: number;
   netOrganizerRevenuePaise?: number;
-  unsettledBalancePaise?: number;
-  settledBalancePaise?: number;
   totalRefundedPaise?: number;
   refundedOrdersCount?: number;
   paidOrdersCount?: number;
   dailyRevenueSeries?: DailyRevenuePoint[];
   revenueByTier?: TierRevenueSummary[];
-  transfers?: TransferRecord[];
-  settlements?: SettlementRecord[];
   bankAccount?: OrganizerBankAccount | null;
   payouts?: PayoutRequest[];
 }
@@ -273,4 +236,3 @@ export interface CreateBlacklistPayload {
   reason?: string;
   cancelExistingTickets?: boolean;
 }
-

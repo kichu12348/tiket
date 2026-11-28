@@ -1,0 +1,123 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-height: 65vh;
+  overflow-y: auto;
+}
+
+.orderSummary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-soft-bg);
+}
+
+.summaryRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.825rem;
+}
+
+.summaryLabel {
+  color: var(--text-secondary);
+}
+
+.summaryValue {
+  color: var(--text-primary);
+  font-weight: 500;
+  text-align: right;
+}
+
+.summaryMono {
+  font-family: var(--font-mono);
+  color: var(--text-primary);
+}
+
+.summaryHighlight {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--status-warning);
+}
+
+.formGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.labelRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.label {
+  font-size: 0.825rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.required {
+  color: var(--status-danger);
+}
+
+.fullBtn {
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0.15rem 0.4rem;
+  border-radius: var(--radius-sm);
+}
+
+.fullBtn:hover:not(:disabled) {
+  background: var(--color-soft-bg);
+}
+
+.monoInput {
+  font-family: var(--font-mono);
+}
+
+.inputError {
+  border-color: var(--status-danger);
+}
+
+.errorText {
+  font-size: 0.75rem;
+  color: var(--status-danger);
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.cancelBtn {
+  background: var(--color-soft-bg);
+  color: var(--text-secondary);
+  border: none;
+  border-radius: var(--radius-sm);
+}
+
+.submitBtn {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border: none;
+  border-radius: var(--radius-sm);
+}

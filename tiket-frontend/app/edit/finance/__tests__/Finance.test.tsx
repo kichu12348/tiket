@@ -4,9 +4,7 @@ import React from "react";
 
 // Bridge duplicate React instances between root @testing-library/react and frontend node_modules/react
 try {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const rFrontend = require("react");
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const rTesting = require(
     require.resolve("react", {
       paths: [require.resolve("@testing-library/react")],
@@ -42,10 +40,10 @@ import { render, fireEvent, waitFor, screen } from "@testing-library/react";
 import "@/testing-library";
 import { testRouterState } from "@/testing-library";
 import type { Finance } from "@/types/commerce";
+import { useEventStore } from "@/store/useEventStore";
 import BankAccountCard from "../components/BankAccountCard";
 import BankAccountModal from "../components/BankAccountModal";
 import FinanceCharts from "../components/FinanceCharts";
-import SettlementsTable from "../components/SettlementsTable";
 import FinancePage from "@/app/edit/finance/page";
 
 // --- Mock Realtime Hook ---
@@ -64,47 +62,14 @@ mock.module("sonner", () => ({
   },
 }));
 
-// --- Mock API calls ---
-const mockSaveBankAccount = mock(() =>
-  Promise.resolve({
-    success: true,
-    bankAccount: {
-      userId: "usr-1",
-      accountHolderName: "Jane Doe",
-      accountType: "current",
-      phone: "9876543210",
-      accountNumber: "123456789012",
-      ifscCode: "HDFC0001234",
-      bankName: "HDFC Bank",
-      gatewayAccountId: "acc_rzp_123",
-      onboardingStatus: "active",
-      configured: true,
-      updatedAt: "2026-11-14T10:00:00.000Z",
-    },
-  }),
-);
-
-const mockGetFinance = mock(() =>
-  Promise.resolve(mockFinanceData),
-);
-
-mock.module("@/api/commerce", () => ({
-  upsertBankAccount: mockSaveBankAccount,
-  saveBankAccount: mockSaveBankAccount,
-  getEventFinance: mockGetFinance,
-  getFinance: mockGetFinance,
-}));
-
 const mockFinanceData: Finance = {
   capturedPaise: 250000,
   grossRevenuePaise: 250000,
   netOrganizerRevenuePaise: 235000,
-  totalDiscountsPaise: 0,
+  totalDiscountsPaise: 10000,
   platformFeesPaise: 15000,
-  unsettledBalancePaise: 75000,
-  settledBalancePaise: 100000,
-  totalRefundedPaise: 0,
-  refundedOrdersCount: 0,
+  totalRefundedPaise: 25000,
+  refundedOrdersCount: 1,
   paidOrdersCount: 2,
   dailyRevenueSeries: [
     {
@@ -118,7 +83,7 @@ const mockFinanceData: Finance = {
       date: "2026-11-11",
       grossPaise: 100000,
       netPaise: 95000,
-      refundsPaise: 0,
+      refundsPaise: 25000,
       ordersCount: 1,
     },
   ],
@@ -138,68 +103,127 @@ const mockFinanceData: Finance = {
       netPaise: 95000,
     },
   ],
-  transfers: [
+  orders: [
     {
+      order: {
+        id: "ord-test-101",
+        eventId: "evt-test-101",
+        userId: "usr-buyer-1",
+        totalAmount: "1500.00",
+        totalPaise: 150000,
+        expiresAt: null,
+        reservationState: "confirmed",
+        registrationStatus: "confirmed",
+        paymentStatus: "success",
+        paymentProvider: "razorpay",
+        paymentIntentId: "order_rzp_101",
+        organizerNetPaise: 140000,
+        createdAt: "2026-11-10T10:00:00.000Z",
+        updatedAt: "2026-11-10T10:00:00.000Z",
+      },
+      attendee: {
+        name: "Jane Smith",
+        email: "jane@example.com",
+      },
+    },
+    {
+      order: {
+        id: "ord-test-102",
+        eventId: "evt-test-101",
+        userId: "usr-buyer-2",
+        totalAmount: "1000.00",
+        totalPaise: 100000,
+        expiresAt: null,
+        reservationState: "confirmed",
+        registrationStatus: "confirmed",
+        paymentStatus: "partially_refunded",
+        paymentProvider: "razorpay",
+        paymentIntentId: "order_rzp_102",
+        organizerNetPaise: 95000,
+        createdAt: "2026-11-11T12:00:00.000Z",
+        updatedAt: "2026-11-11T12:00:00.000Z",
+      },
+      attendee: {
+        name: "Bob Wilson",
+        email: "bob@example.com",
+      },
+    },
+  ],
+  items: [
+    {
+      id: "item-101",
       orderId: "ord-test-101",
-      buyerName: "Jane Smith",
-      buyerEmail: "jane@example.com",
-      ticketTypeName: "VIP Pass",
-      couponCode: null,
-      grossPaise: 150000,
+      ticketId: "tkt-101",
+      ticketTypeId: "tt-1",
+      name: "VIP Pass",
+      unitPricePaise: 150000,
       discountPaise: 0,
-      feePaise: 10000,
-      netPaise: 140000,
-      transferId: "trf_123",
-      status: "settled",
-      createdAt: "2026-11-10T10:00:00.000Z",
+      ticketTaxPaise: 0,
+      platformFeePaise: 10000,
+      feeTaxPaise: 0,
+      totalPaise: 150000,
+      organizerNetPaise: 140000,
     },
     {
+      id: "item-102",
       orderId: "ord-test-102",
-      buyerName: "Bob Wilson",
-      buyerEmail: "bob@example.com",
-      ticketTypeName: "General Pass",
-      couponCode: null,
-      grossPaise: 100000,
-      discountPaise: 0,
-      feePaise: 5000,
-      netPaise: 95000,
-      transferId: "trf_124",
-      status: "in_cycle",
-      createdAt: "2026-11-11T12:00:00.000Z",
+      ticketId: "tkt-102",
+      ticketTypeId: "tt-2",
+      name: "General Pass",
+      unitPricePaise: 100000,
+      discountPaise: 10000,
+      ticketTaxPaise: 0,
+      platformFeePaise: 5000,
+      feeTaxPaise: 0,
+      totalPaise: 90000,
+      organizerNetPaise: 95000,
     },
   ],
-  settlements: [
+  refunds: [
     {
-      id: "payout-101",
-      settlementId: "setl_rzp_999",
-      utr: "UTR123456789",
-      referenceNumber: "UTR123456789",
-      amountPaise: 100000,
-      status: "settled",
-      settledAt: "2026-11-12T15:00:00.000Z",
+      id: "ref-102",
+      orderId: "ord-test-102",
+      amountPaise: 25000,
+      status: "processed",
+      reason: "Partial goodwill adjustment",
+      error: null,
+      providerRefundId: "rfnd_rzp_102",
     },
   ],
-  orders: [],
-  refunds: [],
-  items: [],
+  refundRequests: [
+    {
+      id: "rr-101",
+      ticketId: "tkt-101",
+      orderId: "ord-test-101",
+      userId: "usr-buyer-1",
+      amount: "1500.00",
+      amountPaise: 150000,
+      status: "pending",
+      reason: "Schedule conflict",
+      createdAt: "2026-11-12T09:00:00.000Z",
+      updatedAt: "2026-11-12T09:00:00.000Z",
+      attendee: {
+        name: "Jane Smith",
+        email: "jane@example.com",
+      },
+      ticketTypeName: "VIP Pass",
+    },
+  ],
   summary: {
     grossSalesPaise: 250000,
     grossRevenuePaise: 250000,
-    totalDiscountsPaise: 0,
+    totalDiscountsPaise: 10000,
     platformFeesPaise: 15000,
     taxesPaise: 0,
-    totalRefundedPaise: 0,
-    netEarningsPaise: 235000,
+    totalRefundedPaise: 25000,
+    netEarningsPaise: 210000,
     netOrganizerRevenuePaise: 235000,
     withdrawnOrPendingPaise: 100000,
-    availableToWithdrawPaise: 135000,
-    unsettledBalancePaise: 75000,
-    settledBalancePaise: 100000,
+    availableToWithdrawPaise: 110000,
     paidOrdersCount: 2,
-    refundedOrdersCount: 0,
+    refundedOrdersCount: 1,
   },
   bankAccount: {
-    userId: "usr-1",
     accountHolderName: "Jane Doe",
     accountType: "current",
     phone: "9876543210",
@@ -207,10 +231,8 @@ const mockFinanceData: Finance = {
     maskedAccountNumber: "•••• •••• 9012",
     ifscCode: "HDFC0001234",
     bankName: "HDFC Bank",
-    gatewayAccountId: "acc_rzp_123",
-    onboardingStatus: "active",
+    upiId: "jane@hdfcbank",
     configured: true,
-    status: "active",
     updatedAt: "2026-11-14T10:00:00.000Z",
   },
   payouts: [
@@ -225,15 +247,79 @@ const mockFinanceData: Finance = {
         maskedAccountNumber: "••••••••9012",
         ifscCode: "HDFC0001234",
         bankName: "HDFC Bank",
+        upiId: "jane@hdfcbank",
       },
       referenceNumber: "UTR123456789",
-      gatewaySettlementId: "setl_rzp_999",
       processedAt: "2026-11-12T15:00:00.000Z",
+      notes: "Batch 1",
       createdAt: "2026-11-12T14:00:00.000Z",
       updatedAt: "2026-11-12T15:00:00.000Z",
     },
   ],
 };
+
+let currentFinanceResponse: Finance = mockFinanceData;
+
+const mockSaveBankAccount = mock(() =>
+  Promise.resolve({
+    success: true,
+    bankAccount: mockFinanceData.bankAccount!,
+  }),
+);
+const mockGetFinance = mock(() => Promise.resolve(currentFinanceResponse));
+const mockRequestPayout = mock(() =>
+  Promise.resolve({
+    id: "payout-new",
+    eventId: "evt-test-101",
+    requestedBy: "usr-1",
+    amountPaise: 50000,
+    status: "requested" as const,
+    bankSnapshot: {
+      accountHolderName: "Jane Doe",
+      maskedAccountNumber: "••••••••9012",
+      ifscCode: "HDFC0001234",
+      bankName: "HDFC Bank",
+    },
+    createdAt: "2026-11-14T10:00:00.000Z",
+    updatedAt: "2026-11-14T10:00:00.000Z",
+  }),
+);
+const mockRefundOrder = mock(() =>
+  Promise.resolve({
+    id: "refund-new",
+    orderId: "ord-test-101",
+    amountPaise: 50000,
+    status: "requested",
+    reason: "Customer requested",
+    error: null,
+  }),
+);
+const mockDecideRefundRequest = mock(() =>
+  Promise.resolve({
+    refundRequest: {
+      ...mockFinanceData.refundRequests![0],
+      status: "approved" as const,
+    },
+    refund: {
+      id: "refund-rr-1",
+      orderId: "ord-test-101",
+      amountPaise: 150000,
+      status: "requested",
+      reason: "Schedule conflict",
+      error: null,
+    },
+  }),
+);
+
+mock.module("@/api/commerce", () => ({
+  upsertBankAccount: mockSaveBankAccount,
+  saveBankAccount: mockSaveBankAccount,
+  getEventFinance: mockGetFinance,
+  getFinance: mockGetFinance,
+  requestPayout: mockRequestPayout,
+  refundOrder: mockRefundOrder,
+  decideRefundRequest: mockDecideRefundRequest,
+}));
 
 describe("Finance Module Components & Integration", () => {
   beforeEach(() => {
@@ -241,12 +327,17 @@ describe("Finance Module Components & Integration", () => {
       ...testRouterState.params,
       eventId: "evt-test-101",
     };
+    currentFinanceResponse = mockFinanceData;
+    useEventStore.setState({ isOwner: true, permissions: [] });
     mockSaveBankAccount.mockClear();
     mockGetFinance.mockClear();
+    mockRequestPayout.mockClear();
+    mockRefundOrder.mockClear();
+    mockDecideRefundRequest.mockClear();
   });
 
   describe("BankAccountCard", () => {
-    test("renders connected state with status badge and masked account number", () => {
+    test("renders configured state with masked account, IFSC, UPI ID, and no Route badges", () => {
       const onOpenModal = mock();
       const { getByText, queryByText } = render(
         <BankAccountCard
@@ -255,36 +346,30 @@ describe("Finance Module Components & Integration", () => {
         />,
       );
 
-      expect(
-        getByText("Connected · Automatic Razorpay Settlement"),
-      ).toBeDefined();
+      expect(getByText("Configured")).toBeDefined();
       expect(getByText("Jane Doe")).toBeDefined();
       expect(getByText("Current")).toBeDefined();
       expect(getByText("HDFC Bank")).toBeDefined();
       expect(getByText("•••• •••• 9012")).toBeDefined();
       expect(getByText("HDFC0001234")).toBeDefined();
-      expect(getByText("acc_rzp_123")).toBeDefined();
+      expect(getByText("jane@hdfcbank")).toBeDefined();
+      expect(queryByText(/Razorpay Route/i)).toBeNull();
 
-      // No manual Withdraw button
-      expect(queryByText(/withdraw/i)).toBeNull();
-
-      // Trigger update modal
-      const updateBtn = getByText("Update Bank Details");
-      fireEvent.click(updateBtn);
+      fireEvent.click(getByText("Edit Bank Details"));
       expect(onOpenModal).toHaveBeenCalled();
     });
 
-    test("renders attention state when bank account is not connected", () => {
+    test("renders not-configured state when bank account is missing", () => {
       const onOpenModal = mock();
       const { getByText, queryByText } = render(
         <BankAccountCard bankAccount={null} onOpenModal={onOpenModal} />,
       );
 
-      expect(getByText("Bank Account Required")).toBeDefined();
-      expect(queryByText("Connected · Automatic Razorpay Settlement")).toBeNull();
+      expect(getByText("Bank Account Not Configured")).toBeDefined();
+      expect(getByText("Not Configured")).toBeDefined();
+      expect(queryByText("Configured")).toBeNull();
 
-      const addBtn = getByText("Add Bank Account");
-      fireEvent.click(addBtn);
+      fireEvent.click(getByText("Add Bank Account"));
       expect(onOpenModal).toHaveBeenCalled();
     });
   });
@@ -304,36 +389,42 @@ describe("Finance Module Components & Integration", () => {
         />,
       );
 
-      expect(screen.getByText("Connect Bank Account")).toBeDefined();
+      expect(screen.getByText("Add Bank Account")).toBeDefined();
 
-      const nameInput = screen.getByTestId("bank-holder-input");
-      const phoneInput = screen.getByTestId("bank-phone-input");
-      const bankInput = screen.getByTestId("bank-name-input");
-      const ifscInput = screen.getByTestId("bank-ifsc-input");
-      const accInput = screen.getByTestId("bank-account-number-input");
-      const confirmAccInput = screen.getByTestId("confirm-bank-account-number-input");
-      const saveBtn = screen.getByTestId("bank-modal-save-btn");
+      fireEvent.change(screen.getByTestId("bank-holder-input"), {
+        target: { value: "Test Holder" },
+      });
+      fireEvent.change(screen.getByTestId("bank-phone-input"), {
+        target: { value: "9876543210" },
+      });
+      fireEvent.change(screen.getByTestId("bank-name-input"), {
+        target: { value: "HDFC Bank" },
+      });
+      fireEvent.change(screen.getByTestId("bank-ifsc-input"), {
+        target: { value: "INVALIDIFSC" },
+      });
+      fireEvent.change(screen.getByTestId("bank-account-number-input"), {
+        target: { value: "1234567890" },
+      });
+      fireEvent.change(
+        screen.getByTestId("confirm-bank-account-number-input"),
+        { target: { value: "9876543210" } },
+      );
 
-      // Enter mismatched account numbers and invalid IFSC
-      fireEvent.change(nameInput, { target: { value: "Test Holder" } });
-      fireEvent.change(phoneInput, { target: { value: "9876543210" } });
-      fireEvent.change(bankInput, { target: { value: "HDFC Bank" } });
-      fireEvent.change(ifscInput, { target: { value: "INVALIDIFSC" } });
-      fireEvent.change(accInput, { target: { value: "1234567890" } });
-      fireEvent.change(confirmAccInput, { target: { value: "9876543210" } });
-
-      fireEvent.click(saveBtn);
+      fireEvent.click(screen.getByTestId("bank-modal-save-btn"));
 
       await waitFor(() => {
         expect(
-          screen.getByText("Enter a valid 11-character IFSC code (e.g. HDFC0001234)"),
+          screen.getByText(
+            "Enter a valid 11-character IFSC code (e.g. HDFC0001234)",
+          ),
         ).toBeDefined();
         expect(screen.getByText("Account numbers do not match")).toBeDefined();
         expect(onSave).not.toHaveBeenCalled();
       });
     });
 
-    test("submits successfully when bank account form is valid and toggles account type", async () => {
+    test("submits valid bank account with optional UPI ID and account type", async () => {
       const onSave = mock(async () => {});
       const onClose = mock();
 
@@ -347,30 +438,31 @@ describe("Finance Module Components & Integration", () => {
         />,
       );
 
-      const nameInput = screen.getByTestId("bank-holder-input");
-      const phoneInput = screen.getByTestId("bank-phone-input");
-      const bankInput = screen.getByTestId("bank-name-input");
-      const ifscInput = screen.getByTestId("bank-ifsc-input");
-      const accInput = screen.getByTestId("bank-account-number-input") as HTMLInputElement;
-      const confirmAccInput = screen.getByTestId("confirm-bank-account-number-input") as HTMLInputElement;
-      const savingOption = screen.getByTestId("account-type-saving");
-      const saveBtn = screen.getByTestId("bank-modal-save-btn");
+      fireEvent.click(screen.getByTestId("account-type-saving"));
+      fireEvent.change(screen.getByTestId("bank-holder-input"), {
+        target: { value: "Jane Doe" },
+      });
+      fireEvent.change(screen.getByTestId("bank-phone-input"), {
+        target: { value: "9876543210" },
+      });
+      fireEvent.change(screen.getByTestId("bank-name-input"), {
+        target: { value: "HDFC Bank" },
+      });
+      fireEvent.change(screen.getByTestId("bank-ifsc-input"), {
+        target: { value: "HDFC0001234" },
+      });
+      fireEvent.change(screen.getByTestId("bank-account-number-input"), {
+        target: { value: "123456789012" },
+      });
+      fireEvent.change(
+        screen.getByTestId("confirm-bank-account-number-input"),
+        { target: { value: "123456789012" } },
+      );
+      fireEvent.change(screen.getByTestId("bank-upi-input"), {
+        target: { value: "jane@hdfcbank" },
+      });
 
-      // Verify inputs are plain text, not password type
-      expect(accInput.type).toBe("text");
-      expect(confirmAccInput.type).toBe("text");
-
-      // Switch account type to savings
-      fireEvent.click(savingOption);
-
-      fireEvent.change(nameInput, { target: { value: "Jane Doe" } });
-      fireEvent.change(phoneInput, { target: { value: "9876543210" } });
-      fireEvent.change(bankInput, { target: { value: "HDFC Bank" } });
-      fireEvent.change(ifscInput, { target: { value: "HDFC0001234" } });
-      fireEvent.change(accInput, { target: { value: "123456789012" } });
-      fireEvent.change(confirmAccInput, { target: { value: "123456789012" } });
-
-      fireEvent.click(saveBtn);
+      fireEvent.click(screen.getByTestId("bank-modal-save-btn"));
 
       await waitFor(() => {
         expect(onSave).toHaveBeenCalledWith({
@@ -381,124 +473,220 @@ describe("Finance Module Components & Integration", () => {
           accountNumber: "123456789012",
           confirmAccountNumber: "123456789012",
           ifscCode: "HDFC0001234",
+          upiId: "jane@hdfcbank",
         });
       });
     });
   });
 
   describe("FinanceCharts", () => {
-    test("renders Revenue & Net Payout Trend and Tier Breakdown without crash", () => {
+    test("renders Revenue & Net Payout Trend and Tier Breakdown", () => {
       const { getByText } = render(
         <FinanceCharts
           dailyRevenueSeries={mockFinanceData.dailyRevenueSeries}
           revenueByTier={mockFinanceData.revenueByTier}
           grossRevenuePaise={250000}
-          netOrganizerRevenuePaise={235000}
+          netOrganizerRevenuePaise={210000}
           platformFeesPaise={15000}
-          totalDiscountsPaise={0}
+          totalDiscountsPaise={10000}
         />,
       );
 
       expect(getByText("Revenue & Net Payout Trend")).toBeDefined();
       expect(getByText("Revenue by Tier & Fees")).toBeDefined();
-      expect(getByText("Retention Breakdown")).toBeDefined();
       expect(getByText("VIP Pass")).toBeDefined();
       expect(getByText("General Pass")).toBeDefined();
     });
   });
 
-  describe("SettlementsTable", () => {
-    test("renders Order Transfers and Bank Settlements tabs and switches tabs", async () => {
-      const { getByText, queryByText, getAllByText } = render(
-        <SettlementsTable
-          transfers={mockFinanceData.transfers}
-          settlements={mockFinanceData.settlements}
-        />,
+  describe("FinancePage Custodial Ledger & Flows", () => {
+    test("renders 4 KPI cards from finance.summary and pending refund requests badge", async () => {
+      const { getByText, getByTestId } = render(<FinancePage />);
+
+      await waitFor(() => {
+        expect(mockGetFinance).toHaveBeenCalledWith("evt-test-101");
+      });
+
+      expect(getByText("Gross Sales")).toBeDefined();
+      expect(getByText("Net Earnings")).toBeDefined();
+      expect(getByText("Refunds & Fees")).toBeDefined();
+      expect(getByText("Available to Withdraw")).toBeDefined();
+      expect(getByText("₹2,500.00")).toBeDefined();
+      expect(getByText("₹2,100.00")).toBeDefined();
+      expect(getByText("₹400.00")).toBeDefined();
+      expect(getByText("₹1,100.00")).toBeDefined();
+      expect(getByTestId("pending-refund-requests-badge").textContent).toBe("1");
+    });
+
+    test("WithdrawModal validates against availableToWithdrawPaise and submits requestPayout", async () => {
+      render(<FinancePage />);
+
+      await waitFor(() => {
+        expect(mockGetFinance).toHaveBeenCalledWith("evt-test-101");
+      });
+
+      const withdrawBtn = screen.getByTestId("withdraw-funds-btn");
+      expect((withdrawBtn as HTMLButtonElement).disabled).toBe(false);
+      fireEvent.click(withdrawBtn);
+
+      const amountInput = await screen.findByTestId("withdraw-amount-input");
+      const notesInput = screen.getByTestId("withdraw-notes-input");
+      const submitBtn = screen.getByTestId("withdraw-submit-btn");
+
+      // Over available balance (1100.00) -> inline error
+      fireEvent.change(amountInput, { target: { value: "1200" } });
+      fireEvent.click(submitBtn);
+
+      await waitFor(() => {
+        expect(
+          screen.getByText(/Withdrawal cannot exceed available balance/i),
+        ).toBeDefined();
+        expect(mockRequestPayout).not.toHaveBeenCalled();
+      });
+
+      // Valid partial withdrawal
+      fireEvent.change(amountInput, { target: { value: "500" } });
+      fireEvent.change(notesInput, { target: { value: "First tranche" } });
+      fireEvent.click(submitBtn);
+
+      await waitFor(() => {
+        expect(mockRequestPayout).toHaveBeenCalledWith("evt-test-101", {
+          amountPaise: 50000,
+          notes: "First tranche",
+        });
+      });
+    });
+
+    test("disables Withdraw Funds with clear helper hint when bank account is missing", async () => {
+      currentFinanceResponse = {
+        ...mockFinanceData,
+        bankAccount: null,
+      };
+      render(<FinancePage />);
+
+      await waitFor(() => {
+        expect(mockGetFinance).toHaveBeenCalled();
+      });
+
+      const withdrawBtn = screen.getByTestId(
+        "withdraw-funds-btn",
+      ) as HTMLButtonElement;
+      expect(withdrawBtn.disabled).toBe(true);
+      expect(screen.getByTestId("withdraw-disabled-hint").textContent).toContain(
+        "Configure a bank account",
       );
-
-      // Default active tab is Order Transfers
-      expect(getByText(/Order Transfers \(2\)/)).toBeDefined();
-      expect(getByText(/Bank Settlements \(1\)/)).toBeDefined();
-      expect(getByText("Jane Smith")).toBeDefined();
-      expect(getByText("Bob Wilson")).toBeDefined();
-      expect(queryByText("UTR123456789")).toBeNull();
-
-      // Switch to Bank Settlements tab
-      const settlementsTab = getByText(/Bank Settlements \(1\)/);
-      fireEvent.click(settlementsTab);
-
-      await waitFor(() => {
-        expect(getByText("UTR123456789")).toBeDefined();
-        expect(getByText("setl_rzp_999")).toBeDefined();
-        expect(getAllByText("Settled").length).toBeGreaterThanOrEqual(1);
-      });
     });
 
-    test("filters rows via search input", async () => {
-      const { getByText, queryByText, getByTestId } = render(
-        <SettlementsTable
-          transfers={mockFinanceData.transfers}
-          settlements={mockFinanceData.settlements}
-        />,
+    test("Orders & Refunds tab expands items and ManualRefundModal validates & submits refundOrder", async () => {
+      render(<FinancePage />);
+
+      await waitFor(() => {
+        expect(screen.getByText("Jane Smith")).toBeDefined();
+      });
+
+      // Expand line items for ord-test-101
+      fireEvent.click(screen.getByTestId("expand-order-ord-test-101"));
+      expect(screen.getByText("Line Items (1)")).toBeDefined();
+
+      // Open ManualRefundModal
+      fireEvent.click(screen.getByTestId("refund-order-btn-ord-test-101"));
+
+      const amountInput = await screen.findByTestId(
+        "manual-refund-amount-input",
       );
+      const reasonInput = screen.getByTestId("manual-refund-reason-input");
+      const submitBtn = screen.getByTestId("manual-refund-submit-btn");
 
-      const searchInput = getByTestId("finance-table-search-input");
-      fireEvent.change(searchInput, { target: { value: "Bob" } });
-
-      await waitFor(() => {
-        expect(getByText("Bob Wilson")).toBeDefined();
-        expect(queryByText("Jane Smith")).toBeNull();
-      });
-    });
-  });
-
-  describe("FinancePage", () => {
-    test("renders 4-card KPI summary grid and loads financial data", async () => {
-      const { getByText, getAllByText } = render(<FinancePage />);
+      // Missing reason -> validation error
+      fireEvent.change(amountInput, { target: { value: "500" } });
+      fireEvent.click(submitBtn);
 
       await waitFor(() => {
-        expect(mockGetFinance).toHaveBeenCalledWith("evt-test-101");
+        expect(screen.getByText("Refund reason is required")).toBeDefined();
+        expect(mockRefundOrder).not.toHaveBeenCalled();
       });
 
-      // 4 KPI Cards:
-      expect(getByText("Net Organizer Revenue")).toBeDefined();
-      expect(
-        getByText("Unsettled Balance (Refund Pool)"),
-      ).toBeDefined();
-      expect(getAllByText("Settled to Bank").length).toBeGreaterThanOrEqual(1);
-      expect(getByText("Paid Orders & Refunds")).toBeDefined();
-
-      // Check header actions
-      expect(getByText("Finance & Payouts")).toBeDefined();
-      expect(getByText("Export CSV")).toBeDefined();
-      expect(getByText("Bank Settings")).toBeDefined();
-    });
-
-    test("opens BankAccountModal when clicking Bank Settings button", async () => {
-      const { getByRole, getByTestId } = render(<FinancePage />);
+      // Valid partial refund
+      fireEvent.change(reasonInput, { target: { value: "Event adjustment" } });
+      fireEvent.click(submitBtn);
 
       await waitFor(() => {
-        expect(mockGetFinance).toHaveBeenCalledWith("evt-test-101");
-      });
-
-      const bankSettingsBtn = getByTestId("bank-settings-btn");
-      fireEvent.click(bankSettingsBtn);
-
-      await waitFor(() => {
-        expect(getByRole("dialog")).toBeDefined();
-        expect(getByTestId("bank-holder-input")).toBeDefined();
+        expect(mockRefundOrder).toHaveBeenCalledTimes(1);
+        const callArgs = mockRefundOrder.mock.calls[0] as unknown[];
+        expect(callArgs[0]).toBe("evt-test-101");
+        expect(callArgs[1]).toBe("ord-test-101");
+        expect(callArgs[2]).toBe(50000);
+        expect(callArgs[3]).toBe("Event adjustment");
+        expect(typeof callArgs[4]).toBe("string");
       });
     });
 
-    test("triggers export CSV without error", async () => {
-      const { getByTestId } = render(<FinancePage />);
+    test("Refund Requests tab approves & rejects requests via decideRefundRequest", async () => {
+      render(<FinancePage />);
 
       await waitFor(() => {
-        expect(mockGetFinance).toHaveBeenCalledWith("evt-test-101");
+        expect(screen.getByTestId("tab-refund-requests")).toBeDefined();
       });
 
-      const exportBtn = getByTestId("export-csv-btn");
-      fireEvent.click(exportBtn);
+      const refundRequestsTab = screen.getByTestId("tab-refund-requests");
+      fireEvent.mouseDown(refundRequestsTab);
+      fireEvent.click(refundRequestsTab);
+
+      await waitFor(() => {
+        expect(screen.getByTestId("approve-refund-req-rr-101")).toBeDefined();
+      });
+
+      // Approve flow
+      fireEvent.click(screen.getByTestId("approve-refund-req-rr-101"));
+      const noteInput = await screen.findByTestId(
+        "refund-decision-note-input",
+      );
+      fireEvent.change(noteInput, { target: { value: "Approved by org" } });
+      fireEvent.click(screen.getByTestId("confirm-refund-decision-btn"));
+
+      await waitFor(() => {
+        expect(mockDecideRefundRequest).toHaveBeenCalledWith(
+          "evt-test-101",
+          "rr-101",
+          "approve",
+          "Approved by org",
+        );
+      });
+
+      // Reject flow
+      fireEvent.click(screen.getByTestId("reject-refund-req-rr-101"));
+      const confirmBtn = await screen.findByTestId(
+        "confirm-refund-decision-btn",
+      );
+      fireEvent.click(confirmBtn);
+
+      await waitFor(() => {
+        expect(mockDecideRefundRequest).toHaveBeenCalledWith(
+          "evt-test-101",
+          "rr-101",
+          "reject",
+          undefined,
+        );
+      });
+    });
+
+    test("Withdrawals tab displays payout history and Export CSV triggers cleanly", async () => {
+      render(<FinancePage />);
+
+      await waitFor(() => {
+        expect(screen.getByTestId("tab-withdrawals")).toBeDefined();
+      });
+
+      const withdrawalsTab = screen.getByTestId("tab-withdrawals");
+      fireEvent.mouseDown(withdrawalsTab);
+      fireEvent.click(withdrawalsTab);
+
+      await waitFor(() => {
+        expect(screen.getByText("UTR123456789")).toBeDefined();
+        expect(screen.getByText(/HDFC Bank · ••••••••9012/)).toBeDefined();
+      });
+
+      fireEvent.click(screen.getByTestId("export-csv-btn"));
     });
   });
 });

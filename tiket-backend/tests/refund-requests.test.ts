@@ -573,4 +573,57 @@ describe("Attendee Refund Request & Organizer Decision Workflow", () => {
     expect(approveBody.refund.voidTicketIds).toEqual([ticketId]);
     expect(state.tickets[0]!.status).toBe("cancelled");
   });
+
+  test("organizer refundOrder and approve succeed even when allowRefunds is false or after event.startDate, while enforcing remaining refundable balance", async () => {
+    state.ticketTypes[0]!.allowRefunds = false;
+    state.events[0]!.startDate = new Date(Date.now() - 3600_000);
+
+    // Over-refund exceeding remaining balance -> 400
+    const overRes = await app.inject({
+      method: "POST",
+      url: `/api/commerce/${eventId}/orders/${orderId}/refunds`,
+      headers: {
+        ...authHeader(ownerId),
+        "idempotency-key": "manual-over-refund-1",
+      },
+      payload: { amountPaise: 50001, reason: "Too much" },
+    });
+    expect(overRes.statusCode).toBe(400);
+
+    // Partial organizer refund succeeds -> 200
+    const partialRes = await app.inject({
+      method: "POST",
+      url: `/api/commerce/${eventId}/orders/${orderId}/refunds`,
+      headers: {
+        ...authHeader(ownerId),
+        "idempotency-key": "manual-partial-refund-1",
+      },
+      payload: { amountPaise: 20000, reason: "Partial goodwill refund" },
+    });
+    expect(partialRes.statusCode).toBe(200);
+    expect(partialRes.json().amountPaise).toBe(20000);
+
+    // Organizer approve on refundRequest also succeeds when allowRefunds is false & after startDate
+    state.refunds = [];
+    const reqId = randomUUID();
+    state.refundRequests.push({
+      id: reqId,
+      ticketId,
+      orderId,
+      userId: buyerId,
+      amount: "500.00",
+      status: "pending",
+      reason: "Late cancellation",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const approveRes = await app.inject({
+      method: "POST",
+      url: `/api/commerce/${eventId}/refund-requests/${reqId}/decision`,
+      headers: authHeader(ownerId),
+      payload: { decision: "approve" },
+    });
+    expect(approveRes.statusCode).toBe(200);
+    expect(approveRes.json().refund.amountPaise).toBe(50000);
+  });
 });

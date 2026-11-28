@@ -151,7 +151,6 @@ mock.module("@/api/commerce", () => ({
       accountNumber: "1234567890",
       ifscCode: "HDFC0001234",
       bankName: "HDFC Bank",
-      gatewayAccountId: "acc_123456",
       updatedAt: new Date().toISOString(),
     },
   })),

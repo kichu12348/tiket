@@ -1,5 +1,7 @@
 import type { OrganizerBankAccount } from "@/types/commerce";
 import { Landmark, ShieldCheck, AlertCircle, Plus, Edit2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import styles from "./BankAccountCard.module.css";
 
 export interface BankAccountCardProps {
@@ -23,12 +25,12 @@ export default function BankAccountCard({
   onOpenModal,
 }: BankAccountCardProps) {
   const account = bankAccount || initialAccount || null;
-  const isConnected = Boolean(
+  const isConfigured = Boolean(
     account?.accountHolderName &&
       (account?.configured || account?.accountNumber),
   );
 
-  if (!isConnected) {
+  if (!isConfigured) {
     return (
       <div className={styles.card} data-testid="bank-unconnected-card">
         <div className={styles.unconnectedWrapper}>
@@ -37,15 +39,21 @@ export default function BankAccountCard({
               <AlertCircle size={20} />
             </div>
             <div className={styles.unconnectedText}>
-              <h3 className={styles.unconnectedTitle}>Bank Account Required</h3>
+              <div className={styles.titleBadgeRow}>
+                <h3 className={styles.unconnectedTitle}>
+                  Bank Account Not Configured
+                </h3>
+                <Badge variant="secondary" className={styles.unconfiguredBadge}>
+                  Not Configured
+                </Badge>
+              </div>
               <p className={styles.unconnectedDesc}>
-                A verified bank account is required before launching paid ticket
-                tiers. Ticket earnings will automatically settle directly to this
-                account via Razorpay Route.
+                Add your bank account details to request withdrawals from your
+                net event earnings.
               </p>
             </div>
           </div>
-          <button
+          <Button
             type="button"
             className={styles.primaryBtn}
             onClick={onOpenModal}
@@ -53,7 +61,7 @@ export default function BankAccountCard({
           >
             <Plus size={15} />
             <span>Add Bank Account</span>
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -61,7 +69,9 @@ export default function BankAccountCard({
 
   const maskedNumber =
     account?.maskedAccountNumber ||
-    (account?.accountNumber ? maskAccountNumber(account.accountNumber) : "•••• •••• —");
+    (account?.accountNumber
+      ? maskAccountNumber(account.accountNumber)
+      : "•••• •••• —");
 
   return (
     <div className={styles.card} data-testid="bank-connected-card">
@@ -73,33 +83,28 @@ export default function BankAccountCard({
           <div className={styles.titleText}>
             <h3 className={styles.cardTitle}>Payout Bank Account</h3>
             <p className={styles.cardSubtitle}>
-              Direct settlements via Razorpay Route (T+2 cycle)
+              Destination account for organizer withdrawal requests
             </p>
           </div>
         </div>
 
         <div className={styles.headerActions}>
-          <div className={styles.statusBadge}>
+          <Badge variant="secondary" className={styles.statusBadge}>
             <span className={styles.statusDot} />
             <ShieldCheck size={13} />
-            <span>Connected · Automatic Razorpay Settlement</span>
-          </div>
+            <span>Configured</span>
+          </Badge>
 
-          {account?.gatewayAccountId && (
-            <span className={styles.accountIdBadge}>
-              {account.gatewayAccountId}
-            </span>
-          )}
-
-          <button
+          <Button
             type="button"
+            variant="secondary"
             className={styles.secondaryBtn}
             onClick={onOpenModal}
             data-testid="edit-bank-btn"
           >
             <Edit2 size={13} />
-            <span>Update Bank Details</span>
-          </button>
+            <span>Edit Bank Details</span>
+          </Button>
         </div>
       </div>
 
@@ -138,6 +143,15 @@ export default function BankAccountCard({
             {account?.ifscCode || "—"}
           </span>
         </div>
+
+        {account?.upiId && (
+          <div className={styles.detailItem}>
+            <span className={styles.detailLabel}>UPI ID</span>
+            <span className={`${styles.detailValue} ${styles.fontMono}`}>
+              {account.upiId}
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );

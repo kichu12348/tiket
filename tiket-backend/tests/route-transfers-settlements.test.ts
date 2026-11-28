@@ -202,13 +202,14 @@ describe("Standard Razorpay Gateway, Refunds & Custodial Ledger Guards", () => {
       ).rejects.toMatchObject({ statusCode: 409 });
     });
 
-    test("throws 400 if ticket tier allowRefunds is false", async () => {
+    test("allows organizer refund even when ticket tier allowRefunds is false or after event startDate", async () => {
       const order = {
-        id: "order_g1_test",
-        eventId: "event_g1_test",
+        id: "order_org_override",
+        eventId: "event_org_override",
         totalPaise: 50000,
-        paymentId: "pay_g1_test",
+        paymentId: "pay_org_override",
         currency: "INR",
+        registrationStatus: "confirmed",
       } as unknown as typeof orders.$inferSelect;
 
       let selectCallCount = 0;
@@ -217,92 +218,46 @@ describe("Standard Razorpay Gateway, Refunds & Custodial Ledger Guards", () => {
           from: () => ({
             where: () => {
               selectCallCount++;
+              if (selectCallCount === 2) {
+                return [{ amount: 0 }];
+              }
               if (selectCallCount === 3) {
-                return [{ id: "tkt_1", orderId: order.id }];
+                return [{ id: "tkt_override", orderId: order.id }];
               }
               return [];
             },
-            innerJoin: () => ({
-              where: () => [
-                {
-                  ticketId: "tkt_1",
-                  allowRefunds: false,
-                },
-              ],
+          }),
+        }),
+        insert: () => ({
+          values: (vals: Record<string, unknown>) => ({
+            returning: () => [{ id: "rfnd_override_1", ...vals }],
+          }),
+        }),
+        update: () => ({
+          set: () => ({
+            where: () => ({
+              returning: () => [{ version: 1 }],
             }),
           }),
         }),
       } as unknown as Transaction;
 
-      await expect(
-        queueRefund(
-          mockTx,
-          order,
-          "cmd_key_1",
-          {
-            amountPaise: 50000,
-            reason: "Attendee request",
-            voidTicketIds: ["tkt_1"],
-          },
-          "user_organizer_id",
-          order.paymentId,
-        ),
-      ).rejects.toThrow("Refunds are not enabled for this ticket tier");
-    });
-
-    test("throws 400 if event has already started", async () => {
-      const order = {
-        id: "order_g2_test",
-        eventId: "event_g2_test",
-        totalPaise: 50000,
-        paymentId: "pay_g2_test",
-        currency: "INR",
-      } as unknown as typeof orders.$inferSelect;
-
-      const pastStartDate = new Date(Date.now() - 3600000);
-
-      let selectCallCount = 0;
-      const mockTx = {
-        select: () => ({
-          from: () => ({
-            where: () => {
-              selectCallCount++;
-              if (selectCallCount === 3) {
-                return [{ id: "tkt_2", orderId: order.id }];
-              }
-              if (selectCallCount >= 4) {
-                return [{ startDate: pastStartDate }];
-              }
-              return [];
-            },
-            innerJoin: () => ({
-              where: () => [
-                {
-                  ticketId: "tkt_2",
-                  allowRefunds: true,
-                },
-              ],
-            }),
-          }),
-        }),
-      } as unknown as Transaction;
-
-      await expect(
-        queueRefund(
-          mockTx,
-          order,
-          "cmd_key_2",
-          {
-            amountPaise: 50000,
-            reason: "Attendee request",
-            voidTicketIds: ["tkt_2"],
-          },
-          "user_organizer_id",
-          order.paymentId,
-        ),
-      ).rejects.toThrow(
-        "Automated refunds are disabled once the event has started",
+      const result = await queueRefund(
+        mockTx,
+        order,
+        "cmd_org_override",
+        {
+          amountPaise: 50000,
+          reason: "Organizer discretion after event start",
+          voidTicketIds: ["tkt_override"],
+        },
+        "user_organizer_id",
+        order.paymentId,
       );
+
+      expect(result).toBeDefined();
+      expect(result.orderId).toBe(order.id);
+      expect(result.amountPaise).toBe(50000);
     });
 
     test("throws 400 when refund exceeds remaining captured amount on the order", async () => {

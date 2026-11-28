@@ -53,6 +53,7 @@ function BankAccountModalContent({
     initialAccount?.accountNumber || "",
   );
   const [ifscCode, setIfscCode] = useState(initialAccount?.ifscCode || "");
+  const [upiId, setUpiId] = useState(initialAccount?.upiId || "");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const isIfscValid = /^[A-Z]{4}0[A-Z0-9]{6}$/.test(
@@ -78,6 +79,7 @@ function BankAccountModalContent({
       accountNumber,
       confirmAccountNumber,
       ifscCode: ifscCode.trim().toUpperCase(),
+      upiId: upiId.trim(),
     };
 
     const result = bankAccountSchema.safeParse(payload);
@@ -111,11 +113,11 @@ function BankAccountModalContent({
           <div className={styles.headerTextGroup}>
             <h3 id="bank-account-modal-title" className={styles.modalTitle}>
               {initialAccount?.configured || initialAccount?.accountHolderName
-                ? "Update Bank Details"
-                : "Connect Bank Account"}
+                ? "Edit Bank Details"
+                : "Add Bank Account"}
             </h3>
             <p className={styles.modalSubtitle}>
-              Direct settlements for ticket payouts via Razorpay Route
+              Configure where event earnings withdrawals should be sent
             </p>
           </div>
           <button
@@ -135,9 +137,8 @@ function BankAccountModalContent({
             <div className={styles.securityNotice}>
               <ShieldCheck size={16} className={styles.securityIcon} />
               <p className={styles.securityText}>
-                <strong>Automated Payouts:</strong> Payouts are settled
-                automatically via Razorpay Route (T+2 settlement cycle) directly
-                to this bank account. No manual withdrawals required.
+                <strong>Payout Destination:</strong> Withdrawals requested from
+                your net event balance will be transferred to this bank account.
               </p>
             </div>
 
@@ -200,7 +201,7 @@ function BankAccountModalContent({
                 </span>
               ) : (
                 <p className={styles.helperText}>
-                  Required for Razorpay Linked Account verification
+                  Contact number for payout verification
                 </p>
               )}
             </div>
@@ -404,6 +405,33 @@ function BankAccountModalContent({
                 </span>
               ) : null}
             </div>
+
+            {/* UPI ID (Optional) */}
+            <div className={styles.formGroup}>
+              <label className={styles.label} htmlFor="bank-upi-input">
+                UPI ID (Optional)
+              </label>
+              <Input
+                id="bank-upi-input"
+                type="text"
+                placeholder="e.g. organizer@hdfcbank"
+                value={upiId}
+                onChange={(e) => {
+                  setUpiId(e.target.value);
+                  if (errors.upiId) {
+                    setErrors((prev) => ({ ...prev, upiId: "" }));
+                  }
+                }}
+                disabled={isSubmitting}
+                className={`${styles.fontMono} ${errors.upiId ? styles.inputError : ""}`}
+                data-testid="bank-upi-input"
+              />
+              {errors.upiId && (
+                <span className={styles.inlineError} role="alert">
+                  {errors.upiId}
+                </span>
+              )}
+            </div>
           </div>
 
           {/* Modal Footer */}
@@ -423,10 +451,10 @@ function BankAccountModalContent({
               data-testid="bank-modal-save-btn"
             >
               {isSubmitting
-                ? "Connecting..."
+                ? "Saving..."
                 : initialAccount?.configured || initialAccount?.accountHolderName
                   ? "Update Bank Details"
-                  : "Save & Connect Bank Account"}
+                  : "Save Bank Account"}
             </button>
           </div>
         </form>
@@ -445,8 +473,8 @@ export default function BankAccountModal({
   if (!isOpen) return null;
 
   const modalKey =
-    initialAccount?.gatewayAccountId ||
     initialAccount?.accountNumber ||
+    initialAccount?.ifscCode ||
     "new-bank-account";
 
   return typeof document !== "undefined"

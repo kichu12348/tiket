@@ -1,0 +1,269 @@
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.searchWrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 220px;
+  max-width: 340px;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 0.65rem;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.searchInput {
+  width: 100%;
+  padding-left: 2rem;
+  height: 36px;
+  font-size: 0.825rem;
+  background: var(--color-soft-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+}
+
+.statusSelectTrigger {
+  width: 180px;
+  height: 36px;
+  background: var(--color-soft-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  font-size: 0.825rem;
+  color: var(--text-primary);
+}
+
+.tableWrapper {
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+}
+
+.tableHeaderRow {
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--color-soft-bg-subtle);
+}
+
+.tableHead {
+  color: var(--text-secondary);
+  font-size: 0.775rem;
+  font-weight: 500;
+  padding: 0.75rem 0.85rem;
+  white-space: nowrap;
+}
+
+.tableHeadRight {
+  color: var(--text-secondary);
+  font-size: 0.775rem;
+  font-weight: 500;
+  padding: 0.75rem 0.85rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tableRow {
+  border-bottom: 1px solid var(--border-subtle);
+  transition: background 0.15s ease;
+}
+
+.tableRow:last-child {
+  border-bottom: none;
+}
+
+.tableRow:hover {
+  background: var(--surface-hover);
+}
+
+.buyerCell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.buyerName {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.buyerEmail {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.tierBadge {
+  background: var(--color-soft-bg);
+  color: var(--text-secondary);
+  border: none;
+  white-space: nowrap;
+}
+
+.amountCell {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.reasonCell {
+  font-size: 0.825rem;
+  color: var(--text-secondary);
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dateCell {
+  font-size: 0.775rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.actionCell {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.actionButtons {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.approveBtn {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border: none;
+  border-radius: var(--radius-sm);
+}
+
+.rejectBtn {
+  background: var(--status-danger-bg);
+  color: var(--status-danger);
+  border: none;
+  border-radius: var(--radius-sm);
+}
+
+.noAction {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.badgePending {
+  background: var(--status-warning-bg);
+  color: var(--status-warning);
+  border: none;
+}
+
+.badgeInfo {
+  background: var(--status-info-bg);
+  color: var(--status-info);
+  border: none;
+}
+
+.badgeSuccess {
+  background: var(--status-success-bg);
+  color: var(--status-success);
+  border: none;
+}
+
+.badgeDanger {
+  background: var(--status-danger-bg);
+  color: var(--status-danger);
+  border: none;
+}
+
+.emptyState {
+  padding: 3rem 1.5rem;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px dashed var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.emptyIcon {
+  color: var(--text-muted);
+}
+
+.confirmBody {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.confirmMessage {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.confirmMessage strong {
+  color: var(--text-primary);
+}
+
+.confirmField {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.confirmLabel {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.confirmFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.cancelBtn {
+  background: var(--color-soft-bg);
+  color: var(--text-secondary);
+  border: none;
+  border-radius: var(--radius-sm);
+}
+
+.confirmApproveBtn {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border: none;
+  border-radius: var(--radius-sm);
+}
+
+.confirmRejectBtn {
+  background: var(--status-danger-bg);
+  color: var(--status-danger);
+  border: none;
+  border-radius: var(--radius-sm);
+}
