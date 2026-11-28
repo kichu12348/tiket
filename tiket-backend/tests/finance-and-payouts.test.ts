@@ -281,6 +281,35 @@ describe("Finance & Payouts Backend Logic", () => {
       expect(summary.netEarningsPaise).toBe(80000);
       expect(summary.availableToWithdrawPaise).toBe(80000);
     });
+
+    test("tracks processed refunds in totalRefundedPaise while deducting in-flight refunds from availableToWithdrawPaise", async () => {
+      const mockData: MockData = {
+        orders: [
+          { id: "ord-1", eventId: "evt-1", paymentStatus: "success", totalPaise: 100000 },
+        ],
+        orderItems: [
+          {
+            orderId: "ord-1",
+            unitPricePaise: 100000,
+            discountPaise: 0,
+            platformFeePaise: 0,
+            ticketTaxPaise: 0,
+            feeTaxPaise: 0,
+          },
+        ],
+        refunds: [
+          { orderId: "ord-1", amountPaise: 25000, status: "processed" },
+          { orderId: "ord-1", amountPaise: 15000, status: "requested" },
+        ],
+        payoutRequests: [],
+      };
+
+      const summary = await calculateFinanceSummary(createMockExecutor(mockData), "evt-1");
+
+      expect(summary.totalRefundedPaise).toBe(25000);
+      expect(summary.netEarningsPaise).toBe(75000);
+      expect(summary.availableToWithdrawPaise).toBe(60000);
+    });
   });
 });
 

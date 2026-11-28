@@ -87,7 +87,7 @@ export const createTicketType = async (
         .where(eq(events.id, eventId));
       if (!event) throw new HttpError(404, "Event not found.");
 
-      if (!event.bankAccount?.gatewayAccountId) {
+      if (!event.bankAccount?.accountNumber) {
         throw new HttpError(
           400,
           "You must add a payout bank account in Finance settings before creating paid tickets.",
@@ -254,7 +254,7 @@ export const updateTicketType = async (
           .where(eq(events.id, eventId));
         if (!event) throw new HttpError(404, "Event not found.");
 
-        if (!event.bankAccount?.gatewayAccountId) {
+        if (!event.bankAccount?.accountNumber) {
           throw new HttpError(
             400,
             "You must add a payout bank account in Finance settings before creating paid tickets.",

@@ -1,44 +1,48 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
+import type { FastifyReply, FastifyRequest } from "fastify";
+import db from "../src/db";
+import {
+  events,
+  orderItems,
+  orders,
+  payoutRequests,
+  refunds,
+} from "../src/db/schema";
 import {
   gateway,
   platformGateway,
   setTestGateway,
+  setTestSdk,
   RazorpayGatewayAdapter,
-  type GatewayOrder,
   type PaymentGateway,
 } from "../src/services/gateway.service";
+import { initializeGatewayOrder } from "../src/services/checkout.service";
+import {
+  calculateFinanceSummary,
+  requestPayout,
+  updateBankAccount,
+} from "../src/controllers/commerce.controller";
+import type { Database } from "../src/db/types";
 
-describe("Automated Organizer Payouts & Order Splits", () => {
-  let originalRouteEnabled: string | undefined;
-  let originalRazorpayxAccount: string | undefined;
+describe("Custodial Ledger, Manual Withdrawals & Standard Razorpay Orders", () => {
   let originalKeyId: string | undefined;
   let originalKeySecret: string | undefined;
+  let originalWebhookSecret: string | undefined;
 
   beforeEach(() => {
-    originalRouteEnabled = process.env.RAZORPAY_ROUTE_ENABLED;
-    originalRazorpayxAccount = process.env.RAZORPAYX_ACCOUNT_NUMBER;
     originalKeyId = process.env.RAZORPAY_KEY_ID;
     originalKeySecret = process.env.RAZORPAY_KEY_SECRET;
+    originalWebhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
 
     process.env.RAZORPAY_KEY_ID = "rzp_test_fixture_key";
     process.env.RAZORPAY_KEY_SECRET = "rzp_test_fixture_secret";
+    process.env.RAZORPAY_WEBHOOK_SECRET = "rzp_test_webhook_secret";
   });
 
   afterEach(() => {
     setTestGateway(platformGateway);
-
-    if (originalRouteEnabled !== undefined) {
-      process.env.RAZORPAY_ROUTE_ENABLED = originalRouteEnabled;
-    } else {
-      delete process.env.RAZORPAY_ROUTE_ENABLED;
-    }
-
-    if (originalRazorpayxAccount !== undefined) {
-      process.env.RAZORPAYX_ACCOUNT_NUMBER = originalRazorpayxAccount;
-    } else {
-      delete process.env.RAZORPAYX_ACCOUNT_NUMBER;
-    }
+    setTestSdk(null);
 
     if (originalKeyId !== undefined) {
       process.env.RAZORPAY_KEY_ID = originalKeyId;
@@ -51,96 +55,26 @@ describe("Automated Organizer Payouts & Order Splits", () => {
     } else {
       delete process.env.RAZORPAY_KEY_SECRET;
     }
+
+    if (originalWebhookSecret !== undefined) {
+      process.env.RAZORPAY_WEBHOOK_SECRET = originalWebhookSecret;
+    } else {
+      delete process.env.RAZORPAY_WEBHOOK_SECRET;
+    }
   });
 
-  describe("Sub-Merchant Onboarding (`upsertSubMerchantAccount`)", () => {
-    test("automatically creates a Route sub-merchant account when no existing account is present", async () => {
-      let createdParams: Record<string, unknown> | null = null;
-      const testAdapter: PaymentGateway = {
+  describe("1. Standard Paid Order Creation (No Route Transfers, No Bank Required)", () => {
+    test("initializeGatewayOrder creates a standard Razorpay order without transfers even when bankAccount is null", async () => {
+      let capturedCreateArgs = null as {
+        amount: number;
+        receipt: string;
+      } | null;
+      const updatedPayloads: Record<string, unknown>[] = [];
+
+      const standardGateway: PaymentGateway = {
         providerName: "razorpay",
         getClientConfig: (order) => ({
           provider: "razorpay",
-          orderId: order.paymentIntentId,
-          amount: order.totalPaise,
-          currency: order.currency,
-        }),
-        verifyClientCallback: () => true,
-        verifyAndParseWebhook: () => ({
-          eventId: "evt_1",
-          normalizedEvent: { kind: "ignored" },
-        }),
-        async upsertSubMerchantAccount(params) {
-          createdParams = params;
-          return {
-            gatewayAccountId: `acc_${params.userId.slice(0, 8)}`,
-            status: "active",
-          };
-        },
-        async createOrder(amount, receipt) {
-          return { id: "order_1", amount, currency: "INR", receipt };
-        },
-        async findOrder() {
-          return undefined;
-        },
-        async fetchPayment() {
-          return {
-            id: "pay_1",
-            order_id: "order_1",
-            amount: 100,
-            currency: "INR",
-            status: "captured",
-            amount_refunded: 0,
-          };
-        },
-        async orderPayments() {
-          return [];
-        },
-        async createRefund() {
-          return {
-            id: "rfnd_1",
-            payment_id: "pay_1",
-            amount: 100,
-            status: "processed",
-            notes: {},
-          };
-        },
-        async refunds() {
-          return [];
-        },
-      };
-
-      setTestGateway(testAdapter);
-
-      const result = await gateway().upsertSubMerchantAccount({
-        userId: "user-12345-uuid",
-        email: "organizer@example.com",
-        phone: "9876543210",
-        accountHolderName: "Jane Doe Events",
-        accountNumber: "123456789012",
-        ifscCode: "HDFC0001234",
-        bankName: "HDFC Bank",
-        accountType: "saving",
-        upiId: "janedoe@okaxis",
-      });
-
-      expect(result.gatewayAccountId).toBe("acc_user-123");
-      expect(result.status).toBe("active");
-      expect(createdParams).toMatchObject({
-        userId: "user-12345-uuid",
-        email: "organizer@example.com",
-        accountHolderName: "Jane Doe Events",
-        accountNumber: "123456789012",
-        ifscCode: "HDFC0001234",
-        bankName: "HDFC Bank",
-        accountType: "saving",
-      });
-    });
-
-    test("falls back to deterministic mock ID if active gateway does not implement upsertSubMerchantAccount", async () => {
-      const basicGateway: PaymentGateway = {
-        providerName: "mock",
-        getClientConfig: (order) => ({
-          provider: "mock",
           orderId: order.paymentIntentId,
           amount: order.totalPaise,
           currency: order.currency,
@@ -151,172 +85,9 @@ describe("Automated Organizer Payouts & Order Splits", () => {
           normalizedEvent: { kind: "ignored" },
         }),
         async createOrder(amount, receipt) {
-          return { id: "order_1", amount, currency: "INR", receipt };
-        },
-        async findOrder() {
-          return undefined;
-        },
-        async fetchPayment() {
+          capturedCreateArgs = { amount, receipt };
           return {
-            id: "pay_1",
-            order_id: "order_1",
-            amount: 100,
-            currency: "INR",
-            status: "captured",
-            amount_refunded: 0,
-          };
-        },
-        async orderPayments() {
-          return [];
-        },
-        async createRefund() {
-          return {
-            id: "rfnd_1",
-            payment_id: "pay_1",
-            amount: 100,
-            status: "processed",
-            notes: {},
-          };
-        },
-        async refunds() {
-          return [];
-        },
-      };
-
-      setTestGateway(basicGateway);
-
-      const result = await gateway().upsertSubMerchantAccount({
-        userId: "fallback-organizer-id",
-        email: "fallback@example.com",
-        phone: "9876543210",
-        accountHolderName: "Fallback User",
-        accountNumber: "999988887777",
-        ifscCode: "SBIN0001234",
-        bankName: "State Bank of India",
-      });
-
-      expect(result.gatewayAccountId).toBe("acc_fallback-organizer-id");
-      expect(result.status).toBe("active");
-    });
-  });
-
-  describe("Order Split Transfers (`createOrder` with `splitTransfer`)", () => {
-    test("attaches split transfers with on_hold: true when Route is enabled and organizerNetPaise > 0", async () => {
-      process.env.RAZORPAY_ROUTE_ENABLED = "true";
-
-      let capturedSplit:
-        | {
-            gatewayAccountId: string;
-            organizerNetPaise: number;
-            onHold?: boolean;
-          }
-        | undefined;
-
-      const splitGateway: PaymentGateway = {
-        providerName: "razorpay",
-        getClientConfig: (order) => ({
-          provider: "razorpay",
-          orderId: order.paymentIntentId,
-          amount: order.totalPaise,
-          currency: order.currency,
-        }),
-        verifyClientCallback: () => true,
-        verifyAndParseWebhook: () => ({
-          eventId: "evt_1",
-          normalizedEvent: { kind: "ignored" },
-        }),
-        async createOrder(amount, receipt, splitTransfer) {
-          capturedSplit = splitTransfer;
-          const transfers = splitTransfer
-            ? [
-                {
-                  id: "trf_sample_123",
-                  account: splitTransfer.gatewayAccountId,
-                  amount: splitTransfer.organizerNetPaise,
-                },
-              ]
-            : undefined;
-
-          return {
-            id: `order_${randomUUID()}`,
-            amount,
-            currency: "INR",
-            receipt,
-            transfers,
-          };
-        },
-        async findOrder() {
-          return undefined;
-        },
-        async fetchPayment() {
-          return {
-            id: "pay_1",
-            order_id: "order_1",
-            amount: 100,
-            currency: "INR",
-            status: "captured",
-            amount_refunded: 0,
-          };
-        },
-        async orderPayments() {
-          return [];
-        },
-        async createRefund() {
-          return {
-            id: "rfnd_1",
-            payment_id: "pay_1",
-            amount: 100,
-            status: "processed",
-            notes: {},
-          };
-        },
-        async refunds() {
-          return [];
-        },
-      };
-
-      setTestGateway(splitGateway);
-
-      const order = await gateway().createOrder(50000, "ord_receipt_123", {
-        gatewayAccountId: "acc_organizer_linked_999",
-        organizerNetPaise: 46000,
-        onHold: true,
-      });
-
-      expect(order.amount).toBe(50000);
-      expect(order.transfers).toBeDefined();
-      expect(order.transfers).toHaveLength(1);
-      const firstTransfer = order.transfers?.[0];
-      expect(firstTransfer?.id).toBe("trf_sample_123");
-      expect(firstTransfer?.account).toBe("acc_organizer_linked_999");
-      expect(firstTransfer?.amount).toBe(46000);
-
-      expect(capturedSplit).toEqual({
-        gatewayAccountId: "acc_organizer_linked_999",
-        organizerNetPaise: 46000,
-        onHold: true,
-      });
-    });
-
-    test("does not attach transfers if organizerNetPaise is 0 or splitTransfer is omitted", async () => {
-      let capturedSplit: unknown = null;
-      const orderGateway: PaymentGateway = {
-        providerName: "razorpay",
-        getClientConfig: (order) => ({
-          provider: "razorpay",
-          orderId: order.paymentIntentId,
-          amount: order.totalPaise,
-          currency: order.currency,
-        }),
-        verifyClientCallback: () => true,
-        verifyAndParseWebhook: () => ({
-          eventId: "evt_1",
-          normalizedEvent: { kind: "ignored" },
-        }),
-        async createOrder(amount, receipt, splitTransfer) {
-          capturedSplit = splitTransfer;
-          return {
-            id: "order_zero_split",
+            id: "order_std_123",
             amount,
             currency: "INR",
             receipt,
@@ -328,8 +99,8 @@ describe("Automated Organizer Payouts & Order Splits", () => {
         async fetchPayment() {
           return {
             id: "pay_1",
-            order_id: "order_1",
-            amount: 0,
+            order_id: "order_std_123",
+            amount: 50000,
             currency: "INR",
             status: "captured",
             amount_refunded: 0,
@@ -338,13 +109,13 @@ describe("Automated Organizer Payouts & Order Splits", () => {
         async orderPayments() {
           return [];
         },
-        async createRefund() {
+        async createRefund(paymentId, amount, commandId) {
           return {
             id: "rfnd_1",
-            payment_id: "pay_1",
-            amount: 0,
+            payment_id: paymentId,
+            amount,
             status: "processed",
-            notes: {},
+            notes: { commandId },
           };
         },
         async refunds() {
@@ -352,243 +123,571 @@ describe("Automated Organizer Payouts & Order Splits", () => {
         },
       };
 
-      setTestGateway(orderGateway);
+      setTestGateway(standardGateway);
 
-      const res = await gateway().createOrder(0, "ord_free_123");
-      expect(res.id).toBe("order_zero_split");
-      expect(capturedSplit).toBeUndefined();
-    });
-  });
-
-  describe("Automated Withdrawal Execution (`executeAutomatedWithdrawal`)", () => {
-    test("releases held Route transfers when heldTransferIds are present", async () => {
-      let releasedTransfers: string[] = [];
-
-      const withdrawalGateway: PaymentGateway = {
-        providerName: "razorpay",
-        getClientConfig: (order) => ({
-          provider: "razorpay",
-          orderId: order.paymentIntentId,
-          amount: order.totalPaise,
-          currency: order.currency,
-        }),
-        verifyClientCallback: () => true,
-        verifyAndParseWebhook: () => ({
-          eventId: "evt_1",
-          normalizedEvent: { kind: "ignored" },
-        }),
-        async executeAutomatedWithdrawal(params) {
-          releasedTransfers = [...params.heldTransferIds];
+      let updateCall = 0;
+      const updateSpy = spyOn(db, "update").mockImplementation((() => ({
+        set: (vals: Record<string, unknown>) => {
+          updatedPayloads.push(vals);
           return {
-            gatewayPayoutId: `rel_${params.payoutRequestId}`,
-            status: "paid",
-            referenceNumber: `REL-UTR-999`,
+            where: () => {
+              updateCall++;
+              if (updateCall === 1) {
+                return {
+                  returning: () =>
+                    Promise.resolve([
+                      {
+                        id: "ord_no_bank_1",
+                        eventId: "evt_no_bank_1",
+                        totalPaise: 50000,
+                        currency: "INR",
+                        initializationState: "creating",
+                      },
+                    ]),
+                };
+              }
+              return Promise.resolve([]);
+            },
           };
         },
-        async createOrder(amount, receipt) {
-          return { id: "order_1", amount, currency: "INR", receipt };
-        },
-        async findOrder() {
-          return undefined;
-        },
-        async fetchPayment() {
-          return {
-            id: "pay_1",
-            order_id: "order_1",
-            amount: 100,
-            currency: "INR",
-            status: "captured",
-            amount_refunded: 0,
-          };
-        },
-        async orderPayments() {
-          return [];
-        },
-        async createRefund() {
-          return {
-            id: "rfnd_1",
-            payment_id: "pay_1",
-            amount: 100,
-            status: "processed",
-            notes: {},
-          };
-        },
-        async refunds() {
-          return [];
-        },
-      };
-
-      setTestGateway(withdrawalGateway);
-
-      const withdrawal = await gateway().executeAutomatedWithdrawal({
-        payoutRequestId: "payout-req-uuid-1",
-        amountPaise: 75000,
-        bankAccount: {
-          gatewayAccountId: "acc_organizer_99",
-          accountHolderName: "Organizer LLC",
-          accountNumber: "987654321098",
-          ifscCode: "ICIC0000001",
-          bankName: "ICICI Bank",
-        },
-        heldTransferIds: ["trf_101", "trf_102", "trf_103"],
-      });
-
-      expect(withdrawal.status).toBe("paid");
-      expect(withdrawal.gatewayPayoutId).toBe("rel_payout-req-uuid-1");
-      expect(withdrawal.referenceNumber).toBe("REL-UTR-999");
-      expect(releasedTransfers).toEqual(["trf_101", "trf_102", "trf_103"]);
-    });
-
-    test("triggers RazorpayX automated bank payout when RAZORPAYX_ACCOUNT_NUMBER is configured and no held transfers exist", async () => {
-      process.env.RAZORPAYX_ACCOUNT_NUMBER = "2323230055443322";
-      const adapter = new RazorpayGatewayAdapter();
-
-      const fetchSpy = spyOn(globalThis, "fetch").mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            id: "pout_x_123456",
-            status: "processed",
-            utr: "CMS1234567890",
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } },
-        ),
-      );
+      })) as unknown as typeof db.update);
 
       try {
-        const withdrawal = await adapter.executeAutomatedWithdrawal({
-          payoutRequestId: "payout-req-x-1",
-          amountPaise: 150000,
-          bankAccount: {
-            accountHolderName: "Direct Payee",
-            accountNumber: "112233445566",
-            ifscCode: "KKBK0001234",
-            bankName: "Kotak Mahindra Bank",
-          },
-          heldTransferIds: [],
+        await initializeGatewayOrder("ord_no_bank_1");
+
+        expect(capturedCreateArgs).toEqual({
+          amount: 50000,
+          receipt: "ord_no_bank_1",
         });
-
-        expect(withdrawal.gatewayPayoutId).toBe("pout_x_123456");
-        expect(withdrawal.status).toBe("paid");
-        expect(withdrawal.referenceNumber).toBe("CMS1234567890");
-
-        expect(fetchSpy).toHaveBeenCalledTimes(1);
-        const call = fetchSpy.mock.calls[0];
-        expect(call).toBeDefined();
-        if (!call) throw new Error("Expected fetch call");
-        expect(call[0]).toBe("https://api.razorpay.com/v1/payouts");
-        const body = JSON.parse(String(call[1]?.body)) as {
-          account_number: string;
-          amount: number;
-          fund_account: {
-            bank_account: { account_number: string; ifsc: string };
-          };
-        };
-        expect(body.account_number).toBe("2323230055443322");
-        expect(body.amount).toBe(150000);
-        expect(body.fund_account.bank_account.account_number).toBe(
-          "112233445566",
-        );
-        expect(body.fund_account.bank_account.ifsc).toBe("KKBK0001234");
+        expect(updatedPayloads).toHaveLength(2);
+        expect(updatedPayloads[1]).toMatchObject({
+          paymentIntentId: "order_std_123",
+          initializationState: "ready",
+        });
       } finally {
-        fetchSpy.mockRestore();
+        updateSpy.mockRestore();
+      }
+    });
+
+    test("RazorpayGatewayAdapter.createOrder never sends transfers in the Orders API payload", async () => {
+      let capturedOptions = null as Record<string, unknown> | null;
+      setTestSdk({
+        orders: {
+          create: async (options: Record<string, unknown>) => {
+            capturedOptions = options;
+            return {
+              id: `order_${randomUUID()}`,
+              amount: options.amount,
+              currency: options.currency,
+              receipt: options.receipt,
+            };
+          },
+        },
+      });
+
+      const order = await gateway().createOrder(75000, "ord_rcpt_std_1");
+      expect(order.amount).toBe(75000);
+      expect(order.receipt).toBe("ord_rcpt_std_1");
+      expect(capturedOptions).toEqual({
+        amount: 75000,
+        currency: "INR",
+        receipt: "ord_rcpt_std_1",
+        notes: { orderId: "ord_rcpt_std_1" },
+      });
+      expect(
+        (capturedOptions as Record<string, unknown> | null)?.transfers,
+      ).toBeUndefined();
+    });
+  });
+
+  describe("2. Direct Bank Account Persistence (`updateBankAccount`)", () => {
+    test("persists bank details directly to events.bankAccount without calling Razorpay", async () => {
+      let updatedSet: Record<string, unknown> | null = null;
+      let sdkCalled = false;
+
+      setTestSdk({
+        accounts: {
+          create: async () => {
+            sdkCalled = true;
+            return { id: "acc_should_not_happen" };
+          },
+        },
+      });
+
+      const selectSpy = spyOn(db, "select").mockImplementation((() => ({
+        from: () => ({
+          where: () =>
+            Promise.resolve([
+              {
+                id: "evt_bank_1",
+                organizationId: "owner_1",
+                bankAccount: null,
+              },
+            ]),
+        }),
+      })) as unknown as typeof db.select);
+
+      const updateSpy = spyOn(db, "update").mockImplementation((() => ({
+        set: (vals: Record<string, unknown>) => {
+          updatedSet = vals;
+          return {
+            where: () => Promise.resolve([]),
+          };
+        },
+      })) as unknown as typeof db.update);
+
+      try {
+        const req = {
+          params: { eventId: "evt_bank_1" },
+          user: { id: "owner_1" },
+          jwtVerify: async () => ({ id: "owner_1" }),
+          body: {
+            accountHolderName: "Jane Doe Events",
+            phone: "9876543210",
+            accountNumber: "123456789012",
+            ifscCode: "hdfc0001234",
+            bankName: "HDFC Bank",
+            accountType: "saving" as const,
+            upiId: "janedoe@okaxis",
+          },
+        } as unknown as FastifyRequest<{
+          Params: { eventId: string };
+          Body: {
+            accountHolderName: string;
+            phone: string;
+            accountNumber: string;
+            ifscCode: string;
+            bankName: string;
+            accountType?: "current" | "saving";
+            upiId?: string | null;
+          };
+        }>;
+
+        const res = await updateBankAccount(req);
+
+        expect(sdkCalled).toBe(false);
+        expect(res.success).toBe(true);
+        expect(res.bankAccount).toMatchObject({
+          accountHolderName: "Jane Doe Events",
+          phone: "9876543210",
+          accountNumber: "123456789012",
+          ifscCode: "HDFC0001234",
+          bankName: "HDFC Bank",
+          accountType: "saving",
+          upiId: "janedoe@okaxis",
+        });
+        expect(res.bankAccount.updatedAt).toBeDefined();
+        expect(
+          (res.bankAccount as unknown as Record<string, unknown>)
+            .gatewayAccountId,
+        ).toBeUndefined();
+        expect(updatedSet).not.toBeNull();
+      } finally {
+        selectSpy.mockRestore();
+        updateSpy.mockRestore();
       }
     });
   });
 
-  describe("Webhook Lifecycle Parsing (`verifyAndParseWebhook`)", () => {
+  describe("3. Manual Withdrawal Requests (`requestPayout`)", () => {
+    function buildPayoutTxMock(options: {
+      eventRow: {
+        id: string;
+        organizationId: string;
+        bankAccount: {
+          accountHolderName: string;
+          phone: string;
+          accountNumber: string;
+          ifscCode: string;
+          bankName: string;
+          accountType?: "current" | "saving";
+          upiId?: string | null;
+        } | null;
+      };
+      netEarningsPaise: number;
+      existingPayouts: {
+        eventId: string;
+        amountPaise: number;
+        status: string;
+      }[];
+    }) {
+      const insertedRows: Record<string, unknown>[] = [];
+      const mockTx = {
+        select: () => ({
+          from: (table: unknown) => ({
+            where: () => {
+              if (table === events) {
+                return {
+                  for: () => Promise.resolve([options.eventRow]),
+                };
+              }
+              if (table === orders) {
+                return Promise.resolve([
+                  {
+                    id: "ord_1",
+                    eventId: options.eventRow.id,
+                    paymentStatus: "success",
+                    totalPaise: options.netEarningsPaise,
+                  },
+                ]);
+              }
+              if (table === orderItems) {
+                return Promise.resolve([
+                  {
+                    orderId: "ord_1",
+                    unitPricePaise: options.netEarningsPaise,
+                    discountPaise: 0,
+                    platformFeePaise: 0,
+                    ticketTaxPaise: 0,
+                    feeTaxPaise: 0,
+                    organizerNetPaise: options.netEarningsPaise,
+                  },
+                ]);
+              }
+              if (table === refunds) {
+                return Promise.resolve([]);
+              }
+              if (table === payoutRequests) {
+                return Promise.resolve(
+                  options.existingPayouts.filter((p) =>
+                    ["requested", "processing", "paid"].includes(p.status),
+                  ),
+                );
+              }
+              return Promise.resolve([]);
+            },
+          }),
+        }),
+        insert: (table: unknown) => ({
+          values: (vals: Record<string, unknown>) => {
+            if (table === payoutRequests) {
+              const row = {
+                id: "payout_req_1",
+                createdAt: new Date(),
+                updatedAt: new Date(),
+                ...vals,
+              };
+              insertedRows.push(row);
+              return {
+                returning: () => Promise.resolve([row]),
+              };
+            }
+            return {
+              returning: () => Promise.resolve([vals]),
+            };
+          },
+        }),
+      };
+      return { mockTx, insertedRows };
+    }
+
+    test("creates a 'requested' payout_requests row and deducts from availableToWithdrawPaise", async () => {
+      const existingPayouts: {
+        eventId: string;
+        amountPaise: number;
+        status: string;
+      }[] = [];
+
+      const { mockTx, insertedRows } = buildPayoutTxMock({
+        eventRow: {
+          id: "evt_payout_1",
+          organizationId: "owner_1",
+          bankAccount: {
+            accountHolderName: "Organizer LLC",
+            phone: "9876543210",
+            accountNumber: "987654321098",
+            ifscCode: "ICIC0000001",
+            bankName: "ICICI Bank",
+          },
+        },
+        netEarningsPaise: 100000,
+        existingPayouts,
+      });
+
+      const txSpy = spyOn(db, "transaction").mockImplementation((async (
+        fn: (tx: unknown) => Promise<unknown>,
+      ) => fn(mockTx)) as unknown as typeof db.transaction);
+
+      let statusCode = 0;
+      let sentBody: unknown = null;
+      const reply = {
+        code: (c: number) => {
+          statusCode = c;
+          return reply;
+        },
+        send: (b: unknown) => {
+          sentBody = b;
+          return b;
+        },
+      } as unknown as FastifyReply;
+
+      try {
+        const req = {
+          params: { eventId: "evt_payout_1" },
+          user: { id: "owner_1" },
+          jwtVerify: async () => ({ id: "owner_1" }),
+          body: { amountPaise: 60000, notes: "First batch" },
+        } as unknown as FastifyRequest<{
+          Params: { eventId: string };
+          Body: { amountPaise: number; notes?: string | null };
+        }>;
+
+        await requestPayout(req, reply);
+
+        expect(statusCode).toBe(201);
+        expect(insertedRows).toHaveLength(1);
+        expect(sentBody).toMatchObject({
+          id: "payout_req_1",
+          eventId: "evt_payout_1",
+          requestedBy: "owner_1",
+          amountPaise: 60000,
+          status: "requested",
+          notes: "First batch",
+          bankSnapshot: {
+            accountHolderName: "Organizer LLC",
+            maskedAccountNumber: "••••••••1098",
+            ifscCode: "ICIC0000001",
+            bankName: "ICICI Bank",
+            upiId: null,
+          },
+        });
+
+        existingPayouts.push({
+          eventId: "evt_payout_1",
+          amountPaise: 60000,
+          status: "requested",
+        });
+
+        const summaryAfter = await calculateFinanceSummary(
+          mockTx as unknown as Database,
+          "evt_payout_1",
+        );
+        expect(summaryAfter.withdrawnOrPendingPaise).toBe(60000);
+        expect(summaryAfter.availableToWithdrawPaise).toBe(40000);
+      } finally {
+        txSpy.mockRestore();
+      }
+    });
+
+    test("rejects over-withdrawal and missing bank account with 400", async () => {
+      const { mockTx } = buildPayoutTxMock({
+        eventRow: {
+          id: "evt_payout_2",
+          organizationId: "owner_1",
+          bankAccount: {
+            accountHolderName: "Organizer LLC",
+            phone: "9876543210",
+            accountNumber: "987654321098",
+            ifscCode: "ICIC0000001",
+            bankName: "ICICI Bank",
+          },
+        },
+        netEarningsPaise: 50000,
+        existingPayouts: [
+          { eventId: "evt_payout_2", amountPaise: 30000, status: "paid" },
+        ],
+      });
+
+      const txSpy = spyOn(db, "transaction").mockImplementation((async (
+        fn: (tx: unknown) => Promise<unknown>,
+      ) => fn(mockTx)) as unknown as typeof db.transaction);
+
+      const reply = {
+        code: () => reply,
+        send: (b: unknown) => b,
+      } as unknown as FastifyReply;
+
+      try {
+        const reqOver = {
+          params: { eventId: "evt_payout_2" },
+          user: { id: "owner_1" },
+          jwtVerify: async () => ({ id: "owner_1" }),
+          body: { amountPaise: 20001 },
+        } as unknown as FastifyRequest<{
+          Params: { eventId: string };
+          Body: { amountPaise: number; notes?: string | null };
+        }>;
+
+        await expect(requestPayout(reqOver, reply)).rejects.toMatchObject({
+          statusCode: 400,
+        });
+
+        const { mockTx: noBankTx } = buildPayoutTxMock({
+          eventRow: {
+            id: "evt_payout_3",
+            organizationId: "owner_1",
+            bankAccount: null,
+          },
+          netEarningsPaise: 50000,
+          existingPayouts: [],
+        });
+        txSpy.mockImplementation((async (
+          fn: (tx: unknown) => Promise<unknown>,
+        ) => fn(noBankTx)) as unknown as typeof db.transaction);
+
+        const reqNoBank = {
+          params: { eventId: "evt_payout_3" },
+          user: { id: "owner_1" },
+          jwtVerify: async () => ({ id: "owner_1" }),
+          body: { amountPaise: 10000 },
+        } as unknown as FastifyRequest<{
+          Params: { eventId: string };
+          Body: { amountPaise: number; notes?: string | null };
+        }>;
+
+        await expect(requestPayout(reqNoBank, reply)).rejects.toMatchObject({
+          statusCode: 400,
+        });
+      } finally {
+        txSpy.mockRestore();
+      }
+    });
+  });
+
+  describe("4. Webhook Signature & Standard Event Parsing (`verifyAndParseWebhook`)", () => {
     const adapter = new RazorpayGatewayAdapter();
 
-    test("normalizes payout.processed webhook into payout kind with UTR", () => {
-      const payload = {
-        event: "payout.processed",
-        payload: {
-          payout: {
-            entity: {
-              id: "pout_webhook_777",
-              status: "processed",
-              utr: "UTR-BANK-PROCESSED-001",
-              amount: 25000,
+    function sign(body: Buffer): string {
+      return createHmac("sha256", process.env.RAZORPAY_WEBHOOK_SECRET!)
+        .update(body)
+        .digest("hex");
+    }
+
+    test("rejects a 1-byte tampered payload and ignores x-skip-signature-verify header", () => {
+      const payload = Buffer.from(
+        JSON.stringify({
+          event: "payment.captured",
+          payload: {
+            payment: {
+              entity: {
+                id: "pay_sig_1",
+                order_id: "order_sig_1",
+                amount: 50000,
+                currency: "INR",
+                status: "captured",
+              },
             },
           },
-        },
-      };
+        }),
+      );
+      const validSig = sign(payload);
+      const tampered = Buffer.from(payload);
+      const lastIdx = tampered.length - 2;
+      tampered[lastIdx] = tampered[lastIdx] === 0x20 ? 0x0a : 0x20;
 
-      const buffer = Buffer.from(JSON.stringify(payload));
-      const parsed = adapter.verifyAndParseWebhook(buffer, {
-        "x-skip-signature-verify": "true",
-        "x-razorpay-event-id": "evt_pout_proc_1",
-      });
+      expect(() =>
+        adapter.verifyAndParseWebhook(tampered, {
+          "x-razorpay-signature": validSig,
+          "x-razorpay-event-id": "evt_tamper_1",
+        }),
+      ).toThrow("Invalid webhook signature.");
 
-      expect(parsed.eventId).toBe("evt_pout_proc_1");
-      expect(parsed.normalizedEvent.kind).toBe("payout");
-      if (parsed.normalizedEvent.kind === "payout") {
-        expect(parsed.normalizedEvent.payout.id).toBe("pout_webhook_777");
-        expect(parsed.normalizedEvent.payout.status).toBe("processed");
-        expect(parsed.normalizedEvent.payout.referenceNumber).toBe(
-          "UTR-BANK-PROCESSED-001",
-        );
-      }
+      expect(() =>
+        adapter.verifyAndParseWebhook(payload, {
+          "x-skip-signature-verify": "true",
+          "x-razorpay-event-id": "evt_bypass_attempt",
+        }),
+      ).toThrow("Missing webhook headers.");
     });
 
-    test("normalizes payout.failed webhook with failureReason", () => {
-      const payload = {
-        event: "payout.failed",
-        payload: {
-          payout: {
-            entity: {
-              id: "pout_webhook_fail_999",
-              status: "failed",
-              failure_reason: "Beneficiary bank account inactive or invalid IFSC",
+    test("processes payment.captured, order.paid, and refund.processed while ignoring legacy Route/payout events", () => {
+      const capturedBuf = Buffer.from(
+        JSON.stringify({
+          event: "payment.captured",
+          payload: {
+            payment: {
+              entity: {
+                id: "pay_cap_1",
+                order_id: "order_cap_1",
+                amount: 40000,
+                currency: "INR",
+                status: "captured",
+              },
             },
           },
+        }),
+      );
+      const capturedParsed = adapter.verifyAndParseWebhook(capturedBuf, {
+        "x-razorpay-signature": sign(capturedBuf),
+        "x-razorpay-event-id": "evt_cap_1",
+      });
+      expect(capturedParsed.normalizedEvent).toEqual({
+        kind: "payment",
+        payment: {
+          id: "pay_cap_1",
+          order_id: "order_cap_1",
+          amount: 40000,
+          currency: "INR",
+          status: "captured",
+          amount_refunded: 0,
         },
-      };
-
-      const buffer = Buffer.from(JSON.stringify(payload));
-      const parsed = adapter.verifyAndParseWebhook(buffer, {
-        "x-skip-signature-verify": "true",
-        "x-razorpay-event-id": "evt_pout_fail_1",
       });
 
-      expect(parsed.normalizedEvent.kind).toBe("payout");
-      if (parsed.normalizedEvent.kind === "payout") {
-        expect(parsed.normalizedEvent.payout.id).toBe("pout_webhook_fail_999");
-        expect(parsed.normalizedEvent.payout.status).toBe("failed");
-        expect(parsed.normalizedEvent.payout.failureReason).toBe(
-          "Beneficiary bank account inactive or invalid IFSC",
-        );
-      }
-    });
-
-    test("normalizes transfer.settled webhook into transfer kind", () => {
-      const payload = {
-        event: "transfer.settled",
-        payload: {
-          transfer: {
-            entity: {
-              id: "trf_route_settled_55",
-              status: "settled",
-              recipient_settlement_id: "setl_123456",
+      const orderPaidBuf = Buffer.from(
+        JSON.stringify({
+          event: "order.paid",
+          payload: {
+            payment: {
+              entity: {
+                id: "pay_op_1",
+                order_id: "order_op_1",
+                amount: 60000,
+                currency: "INR",
+                status: "captured",
+              },
             },
           },
-        },
-      };
+        }),
+      );
+      const orderPaidParsed = adapter.verifyAndParseWebhook(orderPaidBuf, {
+        "x-razorpay-signature": sign(orderPaidBuf),
+        "x-razorpay-event-id": "evt_op_1",
+      });
+      expect(orderPaidParsed.normalizedEvent.kind).toBe("payment");
 
-      const buffer = Buffer.from(JSON.stringify(payload));
-      const parsed = adapter.verifyAndParseWebhook(buffer, {
-        "x-skip-signature-verify": "true",
-        "x-razorpay-event-id": "evt_trf_setl_1",
+      const refundBuf = Buffer.from(
+        JSON.stringify({
+          event: "refund.processed",
+          payload: {
+            refund: {
+              entity: {
+                id: "rfnd_proc_1",
+                payment_id: "pay_cap_1",
+                amount: 40000,
+                status: "processed",
+                notes: { commandId: "cmd_1" },
+              },
+            },
+          },
+        }),
+      );
+      const refundParsed = adapter.verifyAndParseWebhook(refundBuf, {
+        "x-razorpay-signature": sign(refundBuf),
+        "x-razorpay-event-id": "evt_rfnd_1",
+      });
+      expect(refundParsed.normalizedEvent).toEqual({
+        kind: "refund",
+        refund: {
+          id: "rfnd_proc_1",
+          payment_id: "pay_cap_1",
+          amount: 40000,
+          status: "processed",
+          notes: { commandId: "cmd_1" },
+        },
       });
 
-      expect(parsed.normalizedEvent.kind).toBe("transfer");
-      if (parsed.normalizedEvent.kind === "transfer") {
-        expect(parsed.normalizedEvent.transfer.id).toBe("trf_route_settled_55");
-        expect(parsed.normalizedEvent.transfer.status).toBe("settled");
-        expect(parsed.normalizedEvent.transfer.recipientSettlementId).toBe(
-          "setl_123456",
-        );
+      for (const ignoredEvent of [
+        "payout.processed",
+        "transfer.settled",
+        "settlement.processed",
+      ]) {
+        const buf = Buffer.from(JSON.stringify({ event: ignoredEvent }));
+        const parsed = adapter.verifyAndParseWebhook(buf, {
+          "x-razorpay-signature": sign(buf),
+          "x-razorpay-event-id": `evt_${ignoredEvent.replaceAll(".", "_")}`,
+        });
+        expect(parsed.normalizedEvent).toEqual({ kind: "ignored" });
       }
     });
   });
 });
-

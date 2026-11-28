@@ -1,6 +1,6 @@
 import db from "@db";
 import {
-  events,
+  type events,
   eventTeamMembers,
   orderItems,
   orders,
@@ -243,7 +243,11 @@ async function cart(
               or(
                 and(
                   eq(orders.reservationState, "confirmed"),
-                  inArray(tickets.status, ["active", "used", "pending_approval"]),
+                  inArray(tickets.status, [
+                    "active",
+                    "used",
+                    "pending_approval",
+                  ]),
                 ),
                 and(
                   eq(orders.reservationState, "held"),
@@ -323,10 +327,7 @@ async function cart(
     ...pricing,
   };
 }
-export async function quoteCheckout(
-  body: CheckoutBody,
-  userId: string | null,
-) {
+export async function quoteCheckout(body: CheckoutBody, userId: string | null) {
   return db.transaction(async (tx) => {
     const result = await cart(tx, body, userId, false, true);
     return {
@@ -364,143 +365,147 @@ export async function createCheckout(
         async () => {
           const hash = fingerprint({ ...body, complimentary });
           return db.transaction(async (tx) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${userId + ":" + key}, 0))`,
-    );
-    await lockEvent(tx, body.eventId);
-    const [previous] = await tx
-      .select()
-      .from(orders)
-      .where(and(eq(orders.userId, userId), eq(orders.idempotencyKey, key)));
-    if (previous) {
-      if (previous.requestHash !== hash)
-        throw new HttpError(
-          409,
-          "Idempotency key was already used for a different checkout.",
-        );
-      return previous;
-    }
-    const result = await cart(tx, body, userId, complimentary);
-    if (!complimentary && result.totalPaise > 0) {
-      const [held] = await tx
-        .select({ id: orders.id })
-        .from(orders)
-        .where(
-          and(
-            eq(orders.eventId, body.eventId),
-            eq(orders.userId, userId),
-            eq(orders.reservationState, "held"),
-            gt(orders.expiresAt, sql`now()`),
-          ),
-        )
-        .limit(1);
-      if (held)
-        throw new HttpError(
-          409,
-          "You already have an active checkout for this event. Resume or cancel that reservation first.",
-        );
-    }
-    const isFree = result.totalPaise === 0;
-    if (
-      !isFree &&
-      process.env.NODE_ENV !== "test" &&
-      (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET)
-    )
-      throw new HttpError(500, "Payment gateway failed to initialize");
-    const needsApproval =
-      Boolean(result.event.requireApproval) &&
-      !complimentary &&
-      result.totalPaise === 0;
-    const [order] = await tx
-      .insert(orders)
-      .values({
-        eventId: body.eventId,
-        userId,
-        totalPaise: result.totalPaise,
-        totalAmount: fromPaise(result.totalPaise),
-        currency: "INR",
-        paymentStatus: isFree ? "success" : "pending",
-        paymentProvider: complimentary
-          ? "complimentary"
-          : isFree
-            ? "free"
-            : gateway().providerName,
-        reservationState: isFree ? "confirmed" : "held",
-        registrationStatus: isFree
-          ? needsApproval
-            ? "pending_approval"
-            : "confirmed"
-          : "checkout",
-        requireApproval: needsApproval,
-        idempotencyKey: key,
-        requestHash: hash,
-        couponId: result.coupon?.id,
-        pricingPolicy: result.policy,
-        expiresAt: isFree ? null : sql`now() + interval '12 minutes'`,
-        initializationState: isFree ? "ready" : "new",
-      })
-      .returning();
-    if (!order) throw new Error("Order creation failed.");
-    const reservedCodesInOrder = new Set<string>();
-    for (const [index, purchase] of body.purchases.entries()) {
-      const tier = result.tiers.find((t) => t.id === purchase.ticketTypeId)!;
-      const line = result.lines[index]!;
-      const qrCode = await generateUniqueTicketCode(
-        tx,
-        { prefix: tier.codePrefix, digits: tier.codeLength },
-        reservedCodesInOrder,
-      );
-      const [ticket] = await tx
-        .insert(tickets)
-        .values({
-          orderId: order.id,
-          eventId: order.eventId,
-          ticketTypeId: tier.id,
-          userId,
-          qrCode,
-          status: isFree
-            ? needsApproval
-              ? "pending_approval"
-              : "active"
-            : "pending",
-        })
-        .returning();
-      if (result.registrationFormId) {
-        await tx.insert(formResponses).values({
-          formId: result.registrationFormId,
-          eventId: order.eventId,
-          type: "registration",
-          userId,
-          ticketId: ticket!.id,
-          responses: purchase.formResponses ?? [],
-        });
-      }
-      await tx.insert(orderItems).values({
-        ...line,
-        orderId: order.id,
-        ticketId: ticket!.id,
-        name: tier.name,
-        policy: {
-          isRefundable: tier.isRefundable,
-          refundableUntil: tier.refundableUntil?.toISOString() ?? null,
-          isTransferable: tier.isTransferable,
-          maxTransfers: tier.maxTransfers,
-          passFeeToCustomer: tier.passFeeToCustomer,
-        },
-      });
-    }
-    if (isFree)
-      await enqueueOrderEmail(
-        tx,
-        order.id,
-        needsApproval ? "pending" : "confirmation",
-      );
-    const newVersion = await emitEvent(
-      tx,
-      order.eventId,
-      isFree ? "registration.changed" : "availability.changed",
-    );
-    return { order, version: newVersion };
+            await tx.execute(
+              sql`select pg_advisory_xact_lock(hashtextextended(${userId + ":" + key}, 0))`,
+            );
+            await lockEvent(tx, body.eventId);
+            const [previous] = await tx
+              .select()
+              .from(orders)
+              .where(
+                and(eq(orders.userId, userId), eq(orders.idempotencyKey, key)),
+              );
+            if (previous) {
+              if (previous.requestHash !== hash)
+                throw new HttpError(
+                  409,
+                  "Idempotency key was already used for a different checkout.",
+                );
+              return previous;
+            }
+            const result = await cart(tx, body, userId, complimentary);
+            if (!complimentary && result.totalPaise > 0) {
+              const [held] = await tx
+                .select({ id: orders.id })
+                .from(orders)
+                .where(
+                  and(
+                    eq(orders.eventId, body.eventId),
+                    eq(orders.userId, userId),
+                    eq(orders.reservationState, "held"),
+                    gt(orders.expiresAt, sql`now()`),
+                  ),
+                )
+                .limit(1);
+              if (held)
+                throw new HttpError(
+                  409,
+                  "You already have an active checkout for this event. Resume or cancel that reservation first.",
+                );
+            }
+            const isFree = result.totalPaise === 0;
+            if (
+              !isFree &&
+              process.env.NODE_ENV !== "test" &&
+              (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET)
+            )
+              throw new HttpError(500, "Payment gateway failed to initialize");
+            const needsApproval =
+              Boolean(result.event.requireApproval) &&
+              !complimentary &&
+              result.totalPaise === 0;
+            const [order] = await tx
+              .insert(orders)
+              .values({
+                eventId: body.eventId,
+                userId,
+                totalPaise: result.totalPaise,
+                totalAmount: fromPaise(result.totalPaise),
+                currency: "INR",
+                paymentStatus: isFree ? "success" : "pending",
+                paymentProvider: complimentary
+                  ? "complimentary"
+                  : isFree
+                    ? "free"
+                    : gateway().providerName,
+                reservationState: isFree ? "confirmed" : "held",
+                registrationStatus: isFree
+                  ? needsApproval
+                    ? "pending_approval"
+                    : "confirmed"
+                  : "checkout",
+                requireApproval: needsApproval,
+                idempotencyKey: key,
+                requestHash: hash,
+                couponId: result.coupon?.id,
+                pricingPolicy: result.policy,
+                expiresAt: isFree ? null : sql`now() + interval '12 minutes'`,
+                initializationState: isFree ? "ready" : "new",
+              })
+              .returning();
+            if (!order) throw new Error("Order creation failed.");
+            const reservedCodesInOrder = new Set<string>();
+            for (const [index, purchase] of body.purchases.entries()) {
+              const tier = result.tiers.find(
+                (t) => t.id === purchase.ticketTypeId,
+              )!;
+              const line = result.lines[index]!;
+              const qrCode = await generateUniqueTicketCode(
+                tx,
+                { prefix: tier.codePrefix, digits: tier.codeLength },
+                reservedCodesInOrder,
+              );
+              const [ticket] = await tx
+                .insert(tickets)
+                .values({
+                  orderId: order.id,
+                  eventId: order.eventId,
+                  ticketTypeId: tier.id,
+                  userId,
+                  qrCode,
+                  status: isFree
+                    ? needsApproval
+                      ? "pending_approval"
+                      : "active"
+                    : "pending",
+                })
+                .returning();
+              if (result.registrationFormId) {
+                await tx.insert(formResponses).values({
+                  formId: result.registrationFormId,
+                  eventId: order.eventId,
+                  type: "registration",
+                  userId,
+                  ticketId: ticket!.id,
+                  responses: purchase.formResponses ?? [],
+                });
+              }
+              await tx.insert(orderItems).values({
+                ...line,
+                orderId: order.id,
+                ticketId: ticket!.id,
+                name: tier.name,
+                policy: {
+                  isRefundable: tier.isRefundable,
+                  refundableUntil: tier.refundableUntil?.toISOString() ?? null,
+                  isTransferable: tier.isTransferable,
+                  maxTransfers: tier.maxTransfers,
+                  passFeeToCustomer: tier.passFeeToCustomer,
+                },
+              });
+            }
+            if (isFree)
+              await enqueueOrderEmail(
+                tx,
+                order.id,
+                needsApproval ? "pending" : "confirmation",
+              );
+            const newVersion = await emitEvent(
+              tx,
+              order.eventId,
+              isFree ? "registration.changed" : "availability.changed",
+            );
+            return { order, version: newVersion };
           });
         },
         {
@@ -546,69 +551,17 @@ export async function initializeGatewayOrder(orderId: string) {
     .returning();
   if (!claimed) return;
   try {
-    const [eventRow] = await db
-      .select({ bankAccount: events.bankAccount })
-      .from(events)
-      .where(eq(events.id, claimed.eventId));
-
-    let splitTransfer:
-      | {
-          gatewayAccountId: string;
-          organizerNetPaise: number;
-          onHold: boolean;
-        }
-      | undefined;
-    let linkedAccountId: string | null = null;
-
-    if (eventRow) {
-      const bankAccount = eventRow.bankAccount;
-
-      if (claimed.totalPaise > 0 && !bankAccount?.gatewayAccountId) {
-        throw new Error("Organizer bank account is not configured for paid order.");
-      }
-
-      if (bankAccount?.gatewayAccountId) {
-        linkedAccountId = bankAccount.gatewayAccountId;
-        const items = await db
-          .select({ organizerNetPaise: orderItems.organizerNetPaise })
-          .from(orderItems)
-          .where(eq(orderItems.orderId, claimed.id));
-        const totalNetPaise = items.reduce(
-          (sum, item) => sum + (item.organizerNetPaise || 0),
-          0,
-        );
-
-        if (totalNetPaise > 0) {
-          splitTransfer = {
-            gatewayAccountId: bankAccount.gatewayAccountId,
-            organizerNetPaise: totalNetPaise,
-            onHold: false,
-          };
-        }
-      }
-    }
-
-    const remote = await gateway().createOrder(
-      claimed.totalPaise,
-      claimed.id,
-      splitTransfer,
-    );
+    const remote = await gateway().createOrder(claimed.totalPaise, claimed.id);
     if (
       remote.amount !== claimed.totalPaise ||
       remote.currency !== claimed.currency
     )
       throw new Error("Gateway order does not match the quote.");
 
-    const transferId = remote.transfers?.[0]?.id ?? null;
-
     await db
       .update(orders)
       .set({
         paymentIntentId: remote.id,
-        linkedAccountId,
-        gatewayTransferId: transferId,
-        transferReleased: false,
-        transferStatus: splitTransfer ? "pending" : "none",
         initializationState: "ready",
         updatedAt: new Date(),
       })

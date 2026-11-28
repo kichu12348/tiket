@@ -1,9 +1,7 @@
 import db from "@db";
 import {
-  events,
   orders,
   paymentAttempts,
-  payoutRequests,
   tickets,
   webhookInbox,
 } from "@db/schema";
@@ -13,6 +11,7 @@ import { HttpError } from "../utils/errors";
 import { emitEvent, lockEvent, releaseHold } from "./inventory.service";
 import {
   gateway,
+  normalizeRazorpayWebhookPayload,
   type GatewayPayment,
   type NormalizedWebhookEvent,
 } from "./gateway.service";
@@ -235,19 +234,12 @@ export async function processInbox() {
           "kind" in payloadObj &&
           (payloadObj.kind === "payment" ||
             payloadObj.kind === "refund" ||
-            payloadObj.kind === "payout" ||
-            payloadObj.kind === "transfer" ||
             payloadObj.kind === "ignored")
         ) {
           normalized = payloadObj as unknown as NormalizedWebhookEvent;
         } else {
-          // Direct test fixture insertion or legacy row: parse and normalize via gateway
-          const rawBuffer = Buffer.from(JSON.stringify(entry.payload));
-          const parsed = gateway().verifyAndParseWebhook(rawBuffer, {
-            "x-skip-signature-verify": "true",
-            "x-razorpay-event-id": entry.id,
-          });
-          normalized = parsed.normalizedEvent;
+          // Direct test fixture insertion or legacy row: normalize payload directly
+          normalized = normalizeRazorpayWebhookPayload(payloadObj);
         }
 
         if (normalized.kind === "payment") {
@@ -269,115 +261,6 @@ export async function processInbox() {
             .where(eq(orders.id, mapped.orderId));
           await lockEvent(tx, order!.eventId);
           await applyRefund(tx, remote);
-        } else if (normalized.kind === "payout") {
-          const remote = normalized.payout;
-          const [payout] = await tx
-            .select()
-            .from(payoutRequests)
-            .where(eq(payoutRequests.gatewayPayoutId, remote.id));
-          if (payout) {
-            const isSuccess =
-              remote.status === "paid" || remote.status === "processed";
-            const isFailed =
-              remote.status === "failed" ||
-              remote.status === "reversed" ||
-              remote.status === "rejected";
-            if (isSuccess) {
-              await tx
-                .update(payoutRequests)
-                .set({
-                  status: "paid",
-                  referenceNumber:
-                    remote.referenceNumber || payout.referenceNumber,
-                  updatedAt: new Date(),
-                })
-                .where(eq(payoutRequests.id, payout.id));
-            } else if (isFailed) {
-              await tx
-                .update(payoutRequests)
-                .set({
-                  status: "rejected",
-                  failureReason:
-                    remote.failureReason || "Payout rejected by gateway/bank",
-                  updatedAt: new Date(),
-                })
-                .where(eq(payoutRequests.id, payout.id));
-            }
-          }
-        } else if (normalized.kind === "transfer") {
-          const remote = normalized.transfer;
-          if (remote.status === "settled" || remote.status === "processed") {
-            await tx
-              .update(orders)
-              .set({
-                transferReleased: true,
-                transferStatus:
-                  remote.status === "settled" ? "settled" : "processed",
-                updatedAt: new Date(),
-              })
-              .where(eq(orders.gatewayTransferId, remote.id));
-          } else if (remote.status === "failed") {
-            await tx
-              .update(orders)
-              .set({
-                transferStatus: "failed",
-                updatedAt: new Date(),
-              })
-              .where(eq(orders.gatewayTransferId, remote.id));
-          }
-        } else if (normalized.kind === "settlement") {
-          const remote = normalized.settlement;
-          const [targetEvent] = await tx
-            .select({
-              id: events.id,
-              organizationId: events.organizationId,
-              bankAccount: events.bankAccount,
-            })
-            .from(events)
-            .where(
-              sql`${events.bankAccount}->>'gatewayAccountId' = ${remote.accountId}`,
-            )
-            .limit(1);
-
-          if (targetEvent && targetEvent.bankAccount) {
-            const bankAccount = targetEvent.bankAccount;
-            const maskedAccountNumber =
-              bankAccount.accountNumber.length > 4
-                ? `••••${bankAccount.accountNumber.slice(-4)}`
-                : bankAccount.accountNumber;
-
-            await tx.insert(payoutRequests).values({
-              eventId: targetEvent.id,
-              requestedBy: targetEvent.organizationId,
-              amountPaise: remote.amount,
-              status: "paid",
-              gatewaySettlementId: remote.id,
-              referenceNumber: remote.utr ?? null,
-              bankSnapshot: {
-                accountHolderName: bankAccount.accountHolderName,
-                maskedAccountNumber,
-                ifscCode: bankAccount.ifscCode,
-                bankName: bankAccount.bankName,
-                upiId: bankAccount.upiId || null,
-              },
-              processedAt: new Date(),
-              notes: "Automatic Razorpay settlement cycle",
-            });
-
-            await tx
-              .update(orders)
-              .set({
-                transferStatus: "settled",
-                gatewaySettlementId: remote.id,
-                updatedAt: new Date(),
-              })
-              .where(
-                and(
-                  eq(orders.linkedAccountId, remote.accountId),
-                  inArray(orders.transferStatus, ["pending", "processed"]),
-                ),
-              );
-          }
         }
 
         await tx

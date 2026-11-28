@@ -31,12 +31,10 @@ import {
 } from "../services/inventory.service";
 import { commandKey } from "../services/checkout.service";
 import {
-  getOrganizerUnsettledBalancePaise,
   requestRefund,
   type RefundCommand,
 } from "../services/refund.service";
 import { enqueueOrderEmail } from "../services/notifications.service";
-import { gateway } from "../services/gateway.service";
 import { fromPaise, toPaise } from "../utils/money";
 
 type EventRequest = FastifyRequest<{ Params: { eventId: string } }>;
@@ -182,10 +180,15 @@ export async function calculateFinanceSummary(
   }
 
   let totalRefundedPaise = 0;
+  let activeRefundsPaise = 0;
   let refundedOrdersCount = 0;
   if (paidOrderIds.length > 0) {
     const activeRefunds = await executor
-      .select({ amountPaise: refunds.amountPaise, orderId: refunds.orderId })
+      .select({
+        amountPaise: refunds.amountPaise,
+        orderId: refunds.orderId,
+        status: refunds.status,
+      })
       .from(refunds)
       .where(
         and(
@@ -198,10 +201,12 @@ export async function calculateFinanceSummary(
           ]),
         ),
       );
-    totalRefundedPaise = activeRefunds.reduce(
-      (sum, r) => sum + r.amountPaise,
-      0,
-    );
+    for (const r of activeRefunds) {
+      activeRefundsPaise += r.amountPaise;
+      if (r.status === "processed") {
+        totalRefundedPaise += r.amountPaise;
+      }
+    }
     refundedOrdersCount = new Set(activeRefunds.map((r) => r.orderId)).size;
   }
 
@@ -223,9 +228,10 @@ export async function calculateFinanceSummary(
     0,
     totalOrganizerNetPaise - totalRefundedPaise,
   );
+  // Deduct both processed and in-flight refunds so concurrent refund/withdrawal requests cannot overdraw.
   const availableToWithdrawPaise = Math.max(
     0,
-    netEarningsPaise - withdrawnOrPendingPaise,
+    totalOrganizerNetPaise - activeRefundsPaise - withdrawnOrPendingPaise,
   );
 
   return {
@@ -271,10 +277,6 @@ export async function getFinance(request: EventRequest) {
     : [];
 
   const summary = await calculateFinanceSummary(db, request.params.eventId);
-  const unsettledBalancePaise = await getOrganizerUnsettledBalancePaise(
-    request.params.eventId,
-    db,
-  );
 
   const bankRecord = event.bankAccount || null;
   const isOwner = event.organizationId === actor;
@@ -308,16 +310,6 @@ export async function getFinance(request: EventRequest) {
     .from(ticketTypes)
     .where(eq(ticketTypes.eventId, request.params.eventId))
     .orderBy(ticketTypes.sortOrder);
-
-  // Coupons for transfer labeling
-  const eventCoupons = await db
-    .select({
-      id: coupons.id,
-      code: coupons.code,
-    })
-    .from(coupons)
-    .where(eq(coupons.eventId, request.params.eventId));
-  const couponMap = new Map(eventCoupons.map((c) => [c.id, c.code]));
 
   // Settled balance from paid payouts
   const settledBalancePaise = payouts
@@ -448,88 +440,6 @@ export async function getFinance(request: EventRequest) {
 
   const revenueByTier = Array.from(tierStatsMap.values());
 
-  // Transfers ledger
-  const transfers = list.map((row) => {
-    const o = row.order;
-    const ordItems = items.filter((it) => it.orderId === o.id);
-    const ticketTypeName =
-      ordItems.map((it) => it.name).filter(Boolean).join(", ") ||
-      "Standard Ticket";
-    const grossPaise = ordItems.length
-      ? ordItems.reduce((sum, it) => sum + it.unitPricePaise, 0)
-      : o.totalPaise;
-    const discountPaise = ordItems.reduce(
-      (sum, it) => sum + (it.discountPaise || 0),
-      0,
-    );
-    const feePaise = ordItems.reduce(
-      (sum, it) =>
-        sum + (it.platformFeePaise || 0) + (it.feeTaxPaise || 0),
-      0,
-    );
-    const netPaise = ordItems.length
-      ? ordItems.reduce(
-          (sum, it) =>
-            sum +
-            (it.organizerNetPaise !== undefined && !Number.isNaN(it.organizerNetPaise)
-              ? it.organizerNetPaise
-              : it.unitPricePaise - it.discountPaise),
-          0,
-        )
-      : o.totalPaise;
-
-    let status: "pending" | "in_cycle" | "settled" | "reversed" = "pending";
-    if (
-      o.paymentStatus === "refunded" ||
-      o.paymentStatus === "partially_refunded" ||
-      o.transferStatus === "reversed"
-    ) {
-      status = "reversed";
-    } else if (o.transferStatus === "settled" || o.transferReleased) {
-      status = "settled";
-    } else if (o.transferStatus === "processed") {
-      status = "in_cycle";
-    } else {
-      status = "pending";
-    }
-
-    return {
-      orderId: o.id,
-      buyerName: row.attendee.name || "Guest",
-      buyerEmail: row.attendee.email || "—",
-      ticketTypeName,
-      couponCode: o.couponId ? couponMap.get(o.couponId) || null : null,
-      grossPaise,
-      discountPaise,
-      feePaise,
-      netPaise,
-      transferId: o.gatewayTransferId || null,
-      status,
-      createdAt: o.createdAt.toISOString(),
-    };
-  });
-
-  // Settlements ledger
-  const settlements = payouts.map((p) => {
-    let status: "settled" | "processing" | "failed" = "processing";
-    if (p.status === "paid") status = "settled";
-    else if (p.status === "rejected") status = "failed";
-    else status = "processing";
-
-    const settlementId =
-      p.gatewaySettlementId || p.gatewayPayoutId || p.id;
-
-    return {
-      id: p.id,
-      settlementId,
-      utr: p.referenceNumber || null,
-      referenceNumber: p.referenceNumber || null,
-      amountPaise: p.amountPaise,
-      status,
-      settledAt: (p.processedAt || p.createdAt).toISOString(),
-    };
-  });
-
   // Bank account summary
   const bankAccount = bankRecord
     ? {
@@ -545,13 +455,7 @@ export async function getFinance(request: EventRequest) {
           : maskAccountNumber(bankRecord.accountNumber),
         ifscCode: bankRecord.ifscCode,
         phone: bankRecord.phone,
-        gatewayAccountId: bankRecord.gatewayAccountId || undefined,
-        status:
-          bankRecord.onboardingStatus === "active"
-            ? ("active" as const)
-            : bankRecord.onboardingStatus === "needs_clarification"
-              ? ("needs_clarification" as const)
-              : ("under_review" as const),
+        upiId: bankRecord.upiId ?? null,
       }
     : null;
 
@@ -564,22 +468,18 @@ export async function getFinance(request: EventRequest) {
     items,
     summary: {
       ...summary,
-      unsettledBalancePaise,
       settledBalancePaise,
     },
     grossRevenuePaise: summary.grossRevenuePaise,
     totalDiscountsPaise: summary.totalDiscountsPaise,
     platformFeesPaise: summary.platformFeesPaise,
     netOrganizerRevenuePaise: summary.netOrganizerRevenuePaise,
-    unsettledBalancePaise,
     settledBalancePaise,
     totalRefundedPaise: summary.totalRefundedPaise,
     refundedOrdersCount: summary.refundedOrdersCount,
     paidOrdersCount: summary.paidOrdersCount,
     dailyRevenueSeries,
     revenueByTier,
-    transfers,
-    settlements,
     bankAccount,
     payouts,
   };
@@ -662,34 +562,6 @@ export async function updateBankAccount(
   const accountType: "current" | "saving" =
     request.body.accountType === "saving" ? "saving" : "current";
 
-  const [user] = await db
-    .select({ email: users.email })
-    .from(users)
-    .where(eq(users.id, actor));
-
-  let gatewayAccountId: string | null =
-    event.bankAccount?.gatewayAccountId || null;
-  let onboardingStatus = "active";
-
-  try {
-    const subAccount = await gateway().upsertSubMerchantAccount({
-      userId: actor,
-      email: user?.email || "",
-      phone,
-      accountHolderName: request.body.accountHolderName.trim(),
-      accountNumber,
-      ifscCode: ifsc,
-      bankName: request.body.bankName.trim(),
-      accountType,
-      upiId: request.body.upiId?.trim() || null,
-      existingAccountId: event.bankAccount?.gatewayAccountId || null,
-    });
-    gatewayAccountId = subAccount.gatewayAccountId;
-    onboardingStatus = subAccount.status || "active";
-  } catch (err) {
-    request.log.error(err, "Sub-merchant onboarding warning");
-  }
-
   const bankAccountData: EventBankAccount = {
     accountHolderName: request.body.accountHolderName.trim(),
     phone,
@@ -698,8 +570,6 @@ export async function updateBankAccount(
     bankName: request.body.bankName.trim(),
     accountType,
     upiId: request.body.upiId?.trim() || null,
-    gatewayAccountId,
-    onboardingStatus,
     updatedAt: new Date().toISOString(),
   };
 
@@ -779,73 +649,7 @@ export async function requestPayout(
       throw new HttpError(500, "Failed to create payout request.");
     }
 
-    // Collect held transfers for this event to release
-    const heldOrders = await tx
-      .select({
-        gatewayTransferId: orders.gatewayTransferId,
-      })
-      .from(orders)
-      .where(
-        and(
-          eq(orders.eventId, event.id),
-          eq(orders.transferReleased, false),
-          sql`${orders.gatewayTransferId} IS NOT NULL`,
-        ),
-      );
-
-    const heldTransferIds = heldOrders
-      .map((o) => o.gatewayTransferId)
-      .filter((id): id is string => Boolean(id));
-
-    let withdrawalStatus: "requested" | "processing" | "paid" = "paid";
-    let gatewayPayoutId: string | null = null;
-    let referenceNumber: string | null = null;
-    let failureReason: string | null = null;
-
-    try {
-      const withdrawal = await gateway().executeAutomatedWithdrawal({
-        payoutRequestId: created.id,
-        amountPaise: request.body.amountPaise,
-        bankAccount: {
-          gatewayAccountId: bankAccount.gatewayAccountId,
-          accountHolderName: bankAccount.accountHolderName,
-          accountNumber: bankAccount.accountNumber,
-          ifscCode: bankAccount.ifscCode,
-          bankName: bankAccount.bankName,
-          upiId: bankAccount.upiId,
-        },
-        heldTransferIds,
-      });
-
-      withdrawalStatus = withdrawal.status;
-      gatewayPayoutId = withdrawal.gatewayPayoutId;
-      referenceNumber = withdrawal.referenceNumber ?? null;
-
-      if (heldTransferIds.length > 0) {
-        await tx
-          .update(orders)
-          .set({ transferReleased: true, updatedAt: new Date() })
-          .where(inArray(orders.gatewayTransferId, heldTransferIds));
-      }
-    } catch (err) {
-      withdrawalStatus = "requested";
-      failureReason =
-        err instanceof Error ? err.message : "Gateway withdrawal failed";
-    }
-
-    const [updatedPayout] = await tx
-      .update(payoutRequests)
-      .set({
-        status: failureReason ? "rejected" : withdrawalStatus,
-        gatewayPayoutId,
-        referenceNumber,
-        failureReason,
-        updatedAt: new Date(),
-      })
-      .where(eq(payoutRequests.id, created.id))
-      .returning();
-
-    return updatedPayout;
+    return created;
   });
 
   return reply.code(201).send(result);

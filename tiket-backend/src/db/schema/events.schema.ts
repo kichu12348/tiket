@@ -40,8 +40,6 @@ export interface EventBankAccount {
   ifscCode: string;
   bankName: string;
   upiId?: string | null;
-  gatewayAccountId?: string | null;
-  onboardingStatus?: string;
   updatedAt?: string;
 }
 

@@ -16,7 +16,6 @@ export interface GatewayOrder {
   amount: number;
   currency: string;
   receipt: string | null;
-  transfers?: { id: string; account: string; amount: number }[];
 }
 
 export interface GatewayRefund {
@@ -30,34 +29,6 @@ export interface GatewayRefund {
 export type NormalizedWebhookEvent =
   | { kind: "payment"; payment: GatewayPayment }
   | { kind: "refund"; refund: GatewayRefund }
-  | {
-      kind: "payout";
-      payout: {
-        id: string;
-        status: string;
-        referenceNumber?: string;
-        failureReason?: string;
-      };
-    }
-  | {
-      kind: "transfer";
-      transfer: {
-        id: string;
-        status: string;
-        recipientSettlementId?: string;
-        failureReason?: string;
-      };
-    }
-  | {
-      kind: "settlement";
-      settlement: {
-        id: string;
-        accountId: string;
-        amount: number;
-        status: string;
-        utr?: string;
-      };
-    }
   | { kind: "ignored" };
 
 export interface GatewayClientConfig {
@@ -87,27 +58,7 @@ export interface PaymentGateway {
     eventId: string;
     normalizedEvent: NormalizedWebhookEvent;
   };
-  upsertSubMerchantAccount?(params: {
-    userId: string;
-    email: string;
-    phone: string;
-    accountHolderName: string;
-    accountNumber: string;
-    ifscCode: string;
-    bankName: string;
-    accountType?: "current" | "saving" | string;
-    upiId?: string | null;
-    existingAccountId?: string | null;
-  }): Promise<{ gatewayAccountId: string; status: string }>;
-  createOrder(
-    amount: number,
-    receipt: string,
-    splitTransfer?: {
-      gatewayAccountId: string;
-      organizerNetPaise: number;
-      onHold?: boolean;
-    },
-  ): Promise<GatewayOrder>;
+  createOrder(amount: number, receipt: string): Promise<GatewayOrder>;
   findOrder(receipt: string): Promise<GatewayOrder | undefined>;
   fetchPayment(id: string): Promise<GatewayPayment>;
   orderPayments(id: string): Promise<GatewayPayment[]>;
@@ -115,26 +66,8 @@ export interface PaymentGateway {
     paymentId: string,
     amount: number,
     commandId: string,
-    options?: { reverseAll?: boolean },
   ): Promise<GatewayRefund>;
   refunds(paymentId: string): Promise<GatewayRefund[]>;
-  executeAutomatedWithdrawal?(params: {
-    payoutRequestId: string;
-    amountPaise: number;
-    bankAccount: {
-      gatewayAccountId?: string | null;
-      accountHolderName: string;
-      accountNumber: string;
-      ifscCode: string;
-      bankName: string;
-      upiId?: string | null;
-    };
-    heldTransferIds: string[];
-  }): Promise<{
-    gatewayPayoutId: string;
-    status: "processing" | "paid";
-    referenceNumber?: string;
-  }>;
 }
 
 let testSdk: unknown = null;
@@ -186,6 +119,53 @@ const normalRefund = (value: {
         )
       : {},
 });
+
+export function normalizeRazorpayWebhookPayload(
+  payload: Record<string, unknown>,
+): NormalizedWebhookEvent {
+  const eventName = typeof payload.event === "string" ? payload.event : "";
+  if (["payment.captured", "payment.failed", "order.paid"].includes(eventName)) {
+    const pl = payload.payload as Record<string, unknown> | undefined;
+    const p = pl?.payment as Record<string, unknown> | undefined;
+    const entity = (p?.entity ?? {}) as Record<string, unknown>;
+    const paymentData: GatewayPayment = {
+      id: String(entity.id || ""),
+      order_id: String(entity.order_id || ""),
+      amount: Number(entity.amount || 0),
+      currency: String(entity.currency || "INR"),
+      status: String(entity.status || ""),
+      amount_refunded: Number(entity.amount_refunded || 0),
+    };
+    return { kind: "payment", payment: paymentData };
+  }
+
+  if (
+    ["refund.created", "refund.processed", "refund.failed"].includes(eventName)
+  ) {
+    const pl = payload.payload as Record<string, unknown> | undefined;
+    const r = pl?.refund as Record<string, unknown> | undefined;
+    const entity = (r?.entity ?? {}) as Record<string, unknown>;
+    const refundData: GatewayRefund = {
+      id: String(entity.id || ""),
+      payment_id: String(entity.payment_id || ""),
+      amount: Number(entity.amount || 0),
+      status: String(entity.status || ""),
+      notes:
+        entity.notes &&
+        !Array.isArray(entity.notes) &&
+        typeof entity.notes === "object"
+          ? Object.fromEntries(
+              Object.entries(entity.notes as Record<string, unknown>).map(
+                ([k, v]) => [k, String(v)],
+              ),
+            )
+          : {},
+    };
+    return { kind: "refund", refund: refundData };
+  }
+
+  return { kind: "ignored" };
+}
 
 export class RazorpayGatewayAdapter implements PaymentGateway {
   readonly providerName = "razorpay";
@@ -245,16 +225,13 @@ export class RazorpayGatewayAdapter implements PaymentGateway {
 
     const signature = getHeader("x-razorpay-signature");
     const eventIdHeader = getHeader("x-razorpay-event-id");
-    const skipVerify = getHeader("x-skip-signature-verify") === "true";
 
-    if (!skipVerify) {
-      if (typeof signature !== "string" || !signature)
-        throw new HttpError(400, "Missing webhook headers.");
-      if (typeof eventIdHeader !== "string" || !eventIdHeader)
-        throw new HttpError(400, "Missing webhook headers.");
-      if (!validHmac(rawBody, signature, process.env.RAZORPAY_WEBHOOK_SECRET))
-        throw new HttpError(400, "Invalid webhook signature.");
-    }
+    if (typeof signature !== "string" || !signature)
+      throw new HttpError(400, "Missing webhook headers.");
+    if (typeof eventIdHeader !== "string" || !eventIdHeader)
+      throw new HttpError(400, "Missing webhook headers.");
+    if (!validHmac(rawBody, signature, process.env.RAZORPAY_WEBHOOK_SECRET))
+      throw new HttpError(400, "Invalid webhook signature.");
 
     let parsed: unknown;
     try {
@@ -269,7 +246,7 @@ export class RazorpayGatewayAdapter implements PaymentGateway {
     const payload = parsed as Record<string, unknown>;
 
     const finalEventId =
-      (typeof eventIdHeader === "string" && eventIdHeader) ||
+      eventIdHeader ||
       (typeof payload.id === "string" && payload.id) ||
       (typeof payload.event_id === "string" && payload.event_id) ||
       "";
@@ -278,7 +255,6 @@ export class RazorpayGatewayAdapter implements PaymentGateway {
       throw new HttpError(400, "Missing gateway event ID.");
 
     if (
-      !skipVerify &&
       process.env.RAZORPAY_ACCOUNT_ID &&
       payload.account_id &&
       payload.account_id !== process.env.RAZORPAY_ACCOUNT_ID
@@ -286,199 +262,13 @@ export class RazorpayGatewayAdapter implements PaymentGateway {
       throw new HttpError(400, "Unexpected Razorpay account.");
     }
 
-    const eventName = typeof payload.event === "string" ? payload.event : "";
-    if (
-      [
-        "payment.captured",
-        "payment.failed",
-        "payment.authorized",
-        "order.paid",
-      ].includes(eventName)
-    ) {
-      const pl = payload.payload as Record<string, unknown> | undefined;
-      const p = pl?.payment as Record<string, unknown> | undefined;
-      const entity = (p?.entity ?? {}) as Record<string, unknown>;
-      const paymentData: GatewayPayment = {
-        id: String(entity.id || ""),
-        order_id: String(entity.order_id || ""),
-        amount: Number(entity.amount || 0),
-        currency: String(entity.currency || "INR"),
-        status: String(entity.status || ""),
-        amount_refunded: Number(entity.amount_refunded || 0),
-      };
-      return {
-        eventId: finalEventId,
-        normalizedEvent: { kind: "payment", payment: paymentData },
-      };
-    }
-
-    if (
-      ["refund.created", "refund.processed", "refund.failed"].includes(
-        eventName,
-      )
-    ) {
-      const pl = payload.payload as Record<string, unknown> | undefined;
-      const r = pl?.refund as Record<string, unknown> | undefined;
-      const entity = (r?.entity ?? {}) as Record<string, unknown>;
-      const refundData: GatewayRefund = {
-        id: String(entity.id || ""),
-        payment_id: String(entity.payment_id || ""),
-        amount: Number(entity.amount || 0),
-        status: String(entity.status || ""),
-        notes:
-          entity.notes &&
-          !Array.isArray(entity.notes) &&
-          typeof entity.notes === "object"
-            ? Object.fromEntries(
-                Object.entries(entity.notes as Record<string, unknown>).map(
-                  ([k, v]) => [k, String(v)],
-                ),
-              )
-            : {},
-      };
-      return {
-        eventId: finalEventId,
-        normalizedEvent: { kind: "refund", refund: refundData },
-      };
-    }
-
-    if (
-      [
-        "payout.processed",
-        "payout.updated",
-        "payout.failed",
-        "payout.reversed",
-      ].includes(eventName)
-    ) {
-      const pl = payload.payload as Record<string, unknown> | undefined;
-      const p = pl?.payout as Record<string, unknown> | undefined;
-      const entity = (p?.entity ?? {}) as Record<string, unknown>;
-      return {
-        eventId: finalEventId,
-        normalizedEvent: {
-          kind: "payout",
-          payout: {
-            id: String(entity.id || ""),
-            status: String(entity.status || ""),
-            referenceNumber: entity.utr ? String(entity.utr) : undefined,
-            failureReason: entity.failure_reason
-              ? String(entity.failure_reason)
-              : undefined,
-          },
-        },
-      };
-    }
-
-    if (
-      ["transfer.processed", "transfer.settled", "transfer.failed"].includes(
-        eventName,
-      )
-    ) {
-      const pl = payload.payload as Record<string, unknown> | undefined;
-      const t = pl?.transfer as Record<string, unknown> | undefined;
-      const entity = (t?.entity ?? {}) as Record<string, unknown>;
-      return {
-        eventId: finalEventId,
-        normalizedEvent: {
-          kind: "transfer",
-          transfer: {
-            id: String(entity.id || ""),
-            status: String(entity.status || ""),
-            recipientSettlementId: entity.recipient_settlement_id
-              ? String(entity.recipient_settlement_id)
-              : undefined,
-            failureReason: entity.error ? String(entity.error) : undefined,
-          },
-        },
-      };
-    }
-
-    if (["settlement.processed"].includes(eventName)) {
-      const pl = payload.payload as Record<string, unknown> | undefined;
-      const s = pl?.settlement as Record<string, unknown> | undefined;
-      const entity = (s?.entity ?? {}) as Record<string, unknown>;
-      const accountId = String(payload.account_id || entity.account_id || "");
-      return {
-        eventId: finalEventId,
-        normalizedEvent: {
-          kind: "settlement",
-          settlement: {
-            id: String(entity.id || ""),
-            accountId,
-            amount: Number(entity.amount || 0),
-            status: String(entity.status || "processed"),
-            utr: entity.utr ? String(entity.utr) : undefined,
-          },
-        },
-      };
-    }
-
     return {
       eventId: finalEventId,
-      normalizedEvent: { kind: "ignored" },
+      normalizedEvent: normalizeRazorpayWebhookPayload(payload),
     };
   }
 
-  async upsertSubMerchantAccount(params: {
-    userId: string;
-    email: string;
-    phone: string;
-    accountHolderName: string;
-    accountNumber: string;
-    ifscCode: string;
-    bankName: string;
-    accountType?: "current" | "saving" | string;
-    upiId?: string | null;
-    existingAccountId?: string | null;
-  }): Promise<{ gatewayAccountId: string; status: string }> {
-    if (params.existingAccountId) {
-      try {
-        const fetched = await (
-          sdk().accounts.fetch as unknown as (
-            id: string,
-          ) => Promise<{ id: string; status?: string }>
-        )(params.existingAccountId);
-        return {
-          gatewayAccountId: fetched.id,
-          status: fetched.status || "active",
-        };
-      } catch {
-        // Fall back to creating a new account if existing is not found on gateway
-      }
-    }
-
-    const created = await (
-      sdk().accounts.create as unknown as (
-        params: Record<string, unknown>,
-      ) => Promise<{ id: string; status?: string }>
-    )({
-      email: params.email,
-      phone: params.phone || "9999999999",
-      type: "route",
-      legal_business_name: params.accountHolderName,
-      business_type: "individual",
-      contact_name: params.accountHolderName,
-      profile: {
-        category: "events",
-        subcategory: "ticketing",
-      },
-    });
-
-    return {
-      gatewayAccountId: created.id,
-      status: created.status || "active",
-    };
-  }
-
-  async createOrder(
-    amount: number,
-    receipt: string,
-    splitTransfer?: {
-      gatewayAccountId: string;
-      organizerNetPaise: number;
-      onHold?: boolean;
-    },
-  ): Promise<GatewayOrder> {
+  async createOrder(amount: number, receipt: string): Promise<GatewayOrder> {
     const orderOptions: Record<string, unknown> = {
       amount,
       currency: "INR",
@@ -486,32 +276,11 @@ export class RazorpayGatewayAdapter implements PaymentGateway {
       notes: { orderId: receipt },
     };
 
-    if (
-      process.env.RAZORPAY_ROUTE_ENABLED === "true" &&
-      splitTransfer &&
-      splitTransfer.organizerNetPaise > 0
-    ) {
-      orderOptions.transfers = [
-        {
-          account: splitTransfer.gatewayAccountId,
-          amount: splitTransfer.organizerNetPaise,
-          currency: "INR",
-          on_hold: Boolean(splitTransfer.onHold) ? 1 : 0,
-        },
-      ];
-    }
-
     let order: {
       id: string;
       amount: number | string;
       currency: string;
       receipt?: string | null;
-      transfers?: {
-        id: string;
-        recipient?: string;
-        account?: string;
-        amount: number | string;
-      }[];
     };
 
     try {
@@ -523,12 +292,6 @@ export class RazorpayGatewayAdapter implements PaymentGateway {
           amount: number | string;
           currency: string;
           receipt?: string | null;
-          transfers?: {
-            id: string;
-            recipient?: string;
-            account?: string;
-            amount: number | string;
-          }[];
         }>
       )(orderOptions);
     } catch (err) {
@@ -536,20 +299,11 @@ export class RazorpayGatewayAdapter implements PaymentGateway {
       throw new HttpError(500, "Payment gateway failed to initialize");
     }
 
-    const transfers = Array.isArray(order.transfers)
-      ? order.transfers.map((t) => ({
-          id: t.id,
-          account: t.recipient || t.account || "",
-          amount: Number(t.amount),
-        }))
-      : undefined;
-
     return {
       id: order.id,
       amount: Number(order.amount),
       currency: order.currency,
       receipt: order.receipt ?? null,
-      transfers,
     };
   }
 
@@ -580,16 +334,12 @@ export class RazorpayGatewayAdapter implements PaymentGateway {
     paymentId: string,
     amount: number,
     commandId: string,
-    options?: { reverseAll?: boolean },
   ): Promise<GatewayRefund> {
     const refundPayload: Record<string, unknown> = {
       amount,
       notes: { commandId },
       receipt: commandId,
     };
-    if (options?.reverseAll) {
-      refundPayload.reverse_all = 1;
-    }
     return normalRefund(
       await (
         sdk().payments.refund as unknown as (
@@ -618,104 +368,6 @@ export class RazorpayGatewayAdapter implements PaymentGateway {
     }
     return result;
   }
-
-  async executeAutomatedWithdrawal(params: {
-    payoutRequestId: string;
-    amountPaise: number;
-    bankAccount: {
-      gatewayAccountId?: string | null;
-      accountHolderName: string;
-      accountNumber: string;
-      ifscCode: string;
-      bankName: string;
-      upiId?: string | null;
-    };
-    heldTransferIds: string[];
-  }): Promise<{
-    gatewayPayoutId: string;
-    status: "processing" | "paid";
-    referenceNumber?: string;
-  }> {
-    if (params.heldTransferIds.length > 0) {
-      for (const transferId of params.heldTransferIds) {
-        try {
-          await (
-            sdk().transfers.edit as unknown as (
-              id: string,
-              params: Record<string, unknown>,
-            ) => Promise<unknown>
-          )(transferId, { on_hold: false });
-        } catch {
-          // Continue attempting to release remaining holds
-        }
-      }
-      return {
-        gatewayPayoutId: `rel_${params.payoutRequestId}`,
-        status: "paid",
-        referenceNumber: `REL-${Date.now()}`,
-      };
-    }
-
-    if (process.env.RAZORPAYX_ACCOUNT_NUMBER) {
-      const authHeader = `Basic ${Buffer.from(
-        `${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`,
-      ).toString("base64")}`;
-      const res = await fetch("https://api.razorpay.com/v1/payouts", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: authHeader,
-        },
-        body: JSON.stringify({
-          account_number: process.env.RAZORPAYX_ACCOUNT_NUMBER,
-          amount: params.amountPaise,
-          currency: "INR",
-          mode: "IMPS",
-          purpose: "payout",
-          fund_account: {
-            account_type: "bank_account",
-            bank_account: {
-              name: params.bankAccount.accountHolderName,
-              ifsc: params.bankAccount.ifscCode,
-              account_number: params.bankAccount.accountNumber,
-            },
-            contact: {
-              name: params.bankAccount.accountHolderName,
-              type: "vendor",
-            },
-          },
-          notes: { payoutRequestId: params.payoutRequestId },
-        }),
-      });
-
-      if (!res.ok) {
-        const errData = (await res.json().catch(() => ({}))) as {
-          error?: { description?: string };
-        };
-        throw new Error(
-          errData?.error?.description ||
-            `RazorpayX payout failed with status ${res.status}`,
-        );
-      }
-
-      const payout = (await res.json()) as {
-        id: string;
-        status: string;
-        utr?: string;
-      };
-      return {
-        gatewayPayoutId: payout.id,
-        status: payout.status === "processed" ? "paid" : "processing",
-        referenceNumber: payout.utr,
-      };
-    }
-
-    return {
-      gatewayPayoutId: `pout_${params.payoutRequestId}`,
-      status: "paid",
-      referenceNumber: `TXN-${Date.now()}`,
-    };
-  }
 }
 
 export const platformGateway: PaymentGateway = new RazorpayGatewayAdapter();
@@ -736,45 +388,7 @@ function bounded<T>(request: Promise<T>): Promise<T> {
   return Promise.race([request, expiry]).finally(() => clearTimeout(timer));
 }
 
-export interface ActiveGateway extends PaymentGateway {
-  upsertSubMerchantAccount(params: {
-    userId: string;
-    email: string;
-    phone: string;
-    accountHolderName: string;
-    accountNumber: string;
-    ifscCode: string;
-    bankName: string;
-    accountType?: "current" | "saving" | string;
-    upiId?: string | null;
-    existingAccountId?: string | null;
-  }): Promise<{ gatewayAccountId: string; status: string }>;
-  createRefund(
-    paymentId: string,
-    amount: number,
-    commandId: string,
-    options?: { reverseAll?: boolean },
-  ): Promise<GatewayRefund>;
-  executeAutomatedWithdrawal(params: {
-    payoutRequestId: string;
-    amountPaise: number;
-    bankAccount: {
-      gatewayAccountId?: string | null;
-      accountHolderName: string;
-      accountNumber: string;
-      ifscCode: string;
-      bankName: string;
-      upiId?: string | null;
-    };
-    heldTransferIds: string[];
-  }): Promise<{
-    gatewayPayoutId: string;
-    status: "processing" | "paid";
-    referenceNumber?: string;
-  }>;
-}
-
-export const gateway = (): ActiveGateway => ({
+export const gateway = (): PaymentGateway => ({
   get providerName() {
     return currentGateway.providerName;
   },
@@ -782,33 +396,14 @@ export const gateway = (): ActiveGateway => ({
   verifyClientCallback: (params) => currentGateway.verifyClientCallback(params),
   verifyAndParseWebhook: (rawBody, headers) =>
     currentGateway.verifyAndParseWebhook(rawBody, headers),
-  upsertSubMerchantAccount: (params) =>
-    bounded(
-      currentGateway.upsertSubMerchantAccount
-        ? currentGateway.upsertSubMerchantAccount(params)
-        : Promise.resolve({
-            gatewayAccountId: `acc_${params.userId}`,
-            status: "active",
-          }),
-    ),
-  createOrder: (amount, receipt, splitTransfer) =>
-    bounded(currentGateway.createOrder(amount, receipt, splitTransfer)),
+  createOrder: (amount, receipt) =>
+    bounded(currentGateway.createOrder(amount, receipt)),
   findOrder: (receipt) => bounded(currentGateway.findOrder(receipt)),
   fetchPayment: (id) => bounded(currentGateway.fetchPayment(id)),
   orderPayments: (id) => bounded(currentGateway.orderPayments(id)),
-  createRefund: (id, amount, command, options) =>
-    bounded(currentGateway.createRefund(id, amount, command, options)),
+  createRefund: (id, amount, command) =>
+    bounded(currentGateway.createRefund(id, amount, command)),
   refunds: (id) => bounded(currentGateway.refunds(id)),
-  executeAutomatedWithdrawal: (params) =>
-    bounded(
-      currentGateway.executeAutomatedWithdrawal
-        ? currentGateway.executeAutomatedWithdrawal(params)
-        : Promise.resolve({
-            gatewayPayoutId: `pout_${params.payoutRequestId}`,
-            status: "paid" as const,
-            referenceNumber: `REF-${Date.now()}`,
-          }),
-    ),
 });
 
 export function setTestGateway(replacement: PaymentGateway) {

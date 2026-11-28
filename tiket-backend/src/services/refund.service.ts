@@ -1,14 +1,13 @@
 import db from "@db";
 import {
   events,
-  orderItems,
   orders,
   refunds,
   tickets,
   ticketTypes,
 } from "@db/schema";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import type { Database, Transaction } from "../db/types";
+import type { Transaction } from "../db/types";
 import { HttpError } from "../utils/errors";
 import { fingerprint } from "./checkout.service";
 import { emitEvent, lockEvent } from "./inventory.service";
@@ -19,63 +18,6 @@ export interface RefundCommand {
   amountPaise: number;
   reason: string;
   voidTicketIds?: string[];
-}
-
-export async function getOrganizerUnsettledBalancePaise(
-  eventId: string,
-  client: Database | Transaction = db,
-): Promise<number> {
-  const eligibleOrders = await client
-    .select({
-      id: orders.id,
-    })
-    .from(orders)
-    .where(
-      and(
-        eq(orders.eventId, eventId),
-        inArray(orders.paymentStatus, ["success", "partially_refunded"]),
-        inArray(orders.transferStatus, ["pending", "processed"]),
-      ),
-    );
-
-  const orderIds = eligibleOrders.map((o) => o.id);
-  if (orderIds.length === 0) return 0;
-
-  const items = await client
-    .select({
-      organizerNetPaise: orderItems.organizerNetPaise,
-    })
-    .from(orderItems)
-    .where(inArray(orderItems.orderId, orderIds));
-
-  const totalUnsettledPaise = items.reduce(
-    (sum, item) => sum + (item.organizerNetPaise || 0),
-    0,
-  );
-
-  const activeRefunds = await client
-    .select({
-      amountPaise: refunds.amountPaise,
-    })
-    .from(refunds)
-    .where(
-      and(
-        inArray(refunds.orderId, orderIds),
-        inArray(refunds.status, [
-          "requested",
-          "processing",
-          "uncertain",
-          "processed",
-        ]),
-      ),
-    );
-
-  const totalRefundedPaise = activeRefunds.reduce(
-    (sum, r) => sum + r.amountPaise,
-    0,
-  );
-
-  return Math.max(0, totalUnsettledPaise - totalRefundedPaise);
 }
 
 export async function queueRefund(
@@ -105,6 +47,7 @@ export async function queueRefund(
     .from(refunds)
     .where(
       and(
+        eq(refunds.orderId, order.id),
         eq(refunds.paymentId, paymentId),
         inArray(refunds.status, [
           "requested",
@@ -166,18 +109,6 @@ export async function queueRefund(
       throw new HttpError(
         400,
         "Automated refunds are disabled once the event has started. Please handle any refund directly with the attendee.",
-      );
-    }
-
-    // Gate 3: Verify organizer has sufficient unsettled balance
-    const unsettledPaise = await getOrganizerUnsettledBalancePaise(
-      order.eventId,
-      tx,
-    );
-    if (unsettledPaise < command.amountPaise) {
-      throw new HttpError(
-        400,
-        "Insufficient unsettled balance in the Razorpay settlement cycle to issue this refund. Please refund the attendee directly.",
       );
     }
   }
@@ -323,7 +254,6 @@ export async function applyRefund(tx: Transaction, remote: GatewayRefund) {
                 order.registrationStatus === "declined"
                   ? ("declined" as const)
                   : ("cancelled" as const),
-              transferStatus: "reversed" as const,
             }
           : {}),
         updatedAt: new Date(),
@@ -369,7 +299,6 @@ export async function processRefunds() {
         refund.paymentId,
         refund.amountPaise,
         refund.id,
-        { reverseAll: true },
       );
       await applyRemote(refund.orderId, remote);
     } catch (error) {
