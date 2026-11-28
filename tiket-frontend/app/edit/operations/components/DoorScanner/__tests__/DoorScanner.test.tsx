@@ -39,18 +39,24 @@ try {
 }
 
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import DoorScanner from "../index";
-import ScanResultCard from "../ScanResultCard";
 import type { ScanResultItem } from "../types";
 
-// Mock API layer
+// Mock API layer & jsQR fallback before importing components under test
 const mockScanTicketCode = mock();
 const mockToggleManualCheckIn = mock();
+const mockJsQR = mock((): { data: string } | null => null);
 
 mock.module("@/api/operations", () => ({
   scanTicketCode: mockScanTicketCode,
   toggleManualCheckIn: mockToggleManualCheckIn,
 }));
+
+mock.module("jsqr", () => ({
+  default: mockJsQR,
+}));
+
+const { default: DoorScanner } = await import("../index");
+const { default: ScanResultCard } = await import("../ScanResultCard");
 
 describe("DoorScanner Component", () => {
   const eventId = "evt-12345";
@@ -59,6 +65,8 @@ describe("DoorScanner Component", () => {
   beforeEach(() => {
     mockScanTicketCode.mockClear();
     mockToggleManualCheckIn.mockClear();
+    mockJsQR.mockClear();
+    mockJsQR.mockReturnValue(null);
     onScanChange.mockClear();
   });
 
@@ -226,6 +234,144 @@ describe("DoorScanner Component", () => {
 
     // Still only 1 call
     expect(mockScanTicketCode).toHaveBeenCalledTimes(1);
+  });
+
+  test("7. Enables camera mode and decodes QR via jsQR canvas fallback when BarcodeDetector is undefined, then cleans up tracks", async () => {
+    const win = window as unknown as { BarcodeDetector?: unknown };
+    const origBarcodeDetector = win.BarcodeDetector;
+    win.BarcodeDetector = undefined;
+
+    const origMediaDevices = navigator.mediaDevices;
+    const stopTrack = mock();
+    const mockStream = Object.assign(
+      typeof MediaStream !== "undefined" ? new MediaStream() : {},
+      { getTracks: () => [{ stop: stopTrack }] },
+    ) as unknown as MediaStream;
+
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        enumerateDevices: mock(async () => [
+          {
+            deviceId: "cam-back",
+            kind: "videoinput",
+            label: "Back Camera",
+            groupId: "g1",
+            toJSON: () => ({}),
+          },
+        ]),
+        getUserMedia: mock(async () => mockStream),
+      },
+    });
+
+    const origPlay = HTMLVideoElement.prototype.play;
+    HTMLVideoElement.prototype.play = mock(async () => {});
+
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    const mockDrawImage = mock();
+    const mockGetImageData = mock(() => ({
+      data: new Uint8ClampedArray(100 * 100 * 4),
+      width: 100,
+      height: 100,
+    }));
+    HTMLCanvasElement.prototype.getContext = mock(() => ({
+      drawImage: mockDrawImage,
+      getImageData: mockGetImageData,
+    })) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+
+    const origRaf = window.requestAnimationFrame;
+    const origCaf = window.cancelAnimationFrame;
+    let rafCount = 0;
+    window.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+      rafCount += 1;
+      if (rafCount === 1) {
+        setTimeout(() => cb(performance.now()), 0);
+      }
+      return rafCount;
+    }) as typeof window.requestAnimationFrame;
+    window.cancelAnimationFrame = mock();
+
+    mockJsQR.mockReturnValueOnce({ data: "EXO-JSQR-999" });
+    mockScanTicketCode.mockResolvedValueOnce({
+      status: "used",
+      message: "Attendee checked in successfully.",
+      checkInDate: "2026-11-14",
+      todayCheckInCount: 1,
+      totalCheckIns: 1,
+      checkedInAt: "2026-11-14T10:00:00.000Z",
+      ticket: {
+        id: "tkt-jsqr-1",
+        ticketName: "VIP Pass",
+        user: { name: "Safari Guest", email: "safari@example.com" },
+      },
+    });
+
+    try {
+      const { container } = render(
+        <DoorScanner eventId={eventId} onScanChange={onScanChange} />,
+      );
+
+      fireEvent.click(screen.getByText("Camera QR Scanner"));
+
+      expect(
+        screen.queryByText(/Native QR barcode detection is not supported/i),
+      ).toBeNull();
+
+      const video = container.querySelector("video") as HTMLVideoElement;
+      Object.defineProperty(video, "readyState", { configurable: true, value: 4 });
+      Object.defineProperty(video, "videoWidth", { configurable: true, value: 100 });
+      Object.defineProperty(video, "videoHeight", { configurable: true, value: 100 });
+
+      fireEvent.click(screen.getByRole("button", { name: /Start Camera/i }));
+
+      await waitFor(() => {
+        expect(mockScanTicketCode).toHaveBeenCalledWith(eventId, "EXO-JSQR-999");
+        expect(screen.getByText("Safari Guest")).toBeInTheDocument();
+        expect(screen.getByText("Undo Check-In")).toBeInTheDocument();
+      });
+
+      expect(mockJsQR).toHaveBeenCalled();
+
+      // Switching back to manual mode stops active camera tracks
+      fireEvent.click(screen.getByText("Manual Code Entry"));
+      expect(stopTrack).toHaveBeenCalled();
+    } finally {
+      win.BarcodeDetector = origBarcodeDetector;
+      Object.defineProperty(navigator, "mediaDevices", {
+        configurable: true,
+        value: origMediaDevices,
+      });
+      HTMLVideoElement.prototype.play = origPlay;
+      HTMLCanvasElement.prototype.getContext = origGetContext;
+      window.requestAnimationFrame = origRaf;
+      window.cancelAnimationFrame = origCaf;
+    }
+  });
+
+  test("8. Shows camera unavailable error only when getUserMedia is missing", async () => {
+    const origMediaDevices = navigator.mediaDevices;
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: undefined,
+    });
+
+    try {
+      render(<DoorScanner eventId={eventId} onScanChange={onScanChange} />);
+
+      fireEvent.click(screen.getByText("Camera QR Scanner"));
+      fireEvent.click(screen.getByRole("button", { name: /Start Camera/i }));
+
+      await waitFor(() => {
+        expect(
+          screen.getByText("Camera access is not supported in this environment."),
+        ).toBeInTheDocument();
+      });
+    } finally {
+      Object.defineProperty(navigator, "mediaDevices", {
+        configurable: true,
+        value: origMediaDevices,
+      });
+    }
   });
 });
 

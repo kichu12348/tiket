@@ -1,4 +1,4 @@
-﻿
+
 import {
   useState,
   useRef,
@@ -28,21 +28,12 @@ import {
 import { scanTicketCode, toggleManualCheckIn } from "@/api/operations";
 import ScanResultCard from "./ScanResultCard";
 import { playAudioFeedback } from "./functions/audio";
+import { createQrFrameDecoder } from "./functions/qrDecoder";
 import type {
   ScanResultItem,
-  BarcodeDetectorConstructor,
-  BarcodeDetectorInstance,
   DoorScannerProps,
 } from "./types";
 import styles from "./DoorScanner.module.css";
-
-const getBarcodeDetector = (): BarcodeDetectorConstructor | null => {
-  if (typeof window === "undefined") return null;
-  const win = window as unknown as {
-    BarcodeDetector?: BarcodeDetectorConstructor;
-  };
-  return win.BarcodeDetector ?? null;
-};
 
 export default function DoorScanner({
   eventId = "",
@@ -73,7 +64,6 @@ export default function DoorScanner({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const animationFrameRef = useRef<number | null>(null);
-  const detectorRef = useRef<BarcodeDetectorInstance | null>(null);
   const lastScanRef = useRef<{ code: string; timestamp: number } | null>(null);
 
   // Populate available video input devices safely
@@ -137,6 +127,13 @@ export default function DoorScanner({
       stopCamera();
     };
   }, [stopCamera]);
+
+  // Ensure camera stream stops when leaving camera mode
+  useEffect(() => {
+    if (mode !== "camera") {
+      stopCamera();
+    }
+  }, [mode, stopCamera]);
 
   // Start camera media stream
   const startCamera = useCallback(async () => {
@@ -346,55 +343,29 @@ export default function DoorScanner({
     [disabled, isSubmitting, scan, eventId, onScanChange],
   );
 
-  // 3-second duplicate-scan debounce guard for camera detection
+  // Delegate camera detection to executeScan (which enforces the 3s duplicate-scan debounce)
   const handleScannedCodeFromCamera = useCallback(
     (detectedCode: string) => {
-      const trimmed = detectedCode.trim().toUpperCase();
-      if (!trimmed || isSubmitting) return;
-
-      const now = Date.now();
-      if (
-        lastScanRef.current &&
-        lastScanRef.current.code === trimmed &&
-        now - lastScanRef.current.timestamp < 3000
-      ) {
-        // Debounce: ignore identical scan within 3 seconds
-        return;
-      }
-
-      lastScanRef.current = { code: trimmed, timestamp: now };
-      void executeScan(trimmed);
+      void executeScan(detectedCode);
     },
-    [isSubmitting, executeScan],
+    [executeScan],
   );
 
-  // Camera barcode detection loop using native BarcodeDetector
+  // Camera barcode detection loop (native BarcodeDetector with jsQR canvas fallback)
   useEffect(() => {
     if (!isCameraActive) return;
 
-    const DetectorClass = getBarcodeDetector();
-    if (DetectorClass && !detectorRef.current) {
-      try {
-        detectorRef.current = new DetectorClass({ formats: ["qr_code"] });
-      } catch {
-        detectorRef.current = null;
-      }
-    }
-
+    const decoder = createQrFrameDecoder();
     let isScanningFrame = true;
 
     const detectFrame = async () => {
       if (!isScanningFrame) return;
 
-      if (
-        videoRef.current &&
-        videoRef.current.readyState >= 2 &&
-        detectorRef.current
-      ) {
+      if (videoRef.current && videoRef.current.readyState >= 2) {
         try {
-          const barcodes = await detectorRef.current.detect(videoRef.current);
-          if (barcodes.length > 0 && barcodes[0]?.rawValue) {
-            handleScannedCodeFromCamera(barcodes[0].rawValue);
+          const decoded = await decoder.decodeFrame(videoRef.current);
+          if (decoded) {
+            handleScannedCodeFromCamera(decoded);
           }
         } catch {
           // Ignore per-frame detection hiccups
@@ -414,6 +385,7 @@ export default function DoorScanner({
         cancelAnimationFrame(animationFrameRef.current);
         animationFrameRef.current = null;
       }
+      decoder.reset();
     };
   }, [isCameraActive, handleScannedCodeFromCamera]);
 
@@ -453,8 +425,6 @@ export default function DoorScanner({
       setIsUndoing(false);
     }
   };
-
-  const hasBarcodeDetector = typeof window !== "undefined" && Boolean(getBarcodeDetector());
 
   return (
     <section className={styles.card}>
@@ -584,12 +554,6 @@ export default function DoorScanner({
               </div>
             )}
           </div>
-
-          {!hasBarcodeDetector && (
-            <p className={styles.detectorNote}>
-              Native QR barcode detection is not supported in this browser. Use Chrome, Edge, or Android Chrome for live camera QR decoding.
-            </p>
-          )}
         </div>
       )}
 

@@ -1,4 +1,4 @@
-﻿
+
 import { useState, useEffect, useMemo } from "react";
 import type {
   OperationsAttendee,
@@ -114,7 +114,7 @@ export default function ApprovalsPanel({
 
   const handleDecision = async (
     attendee: OperationsAttendee,
-    decision: "approve" | "reject",
+    decision: "approve" | "decline",
   ) => {
     const orderId = attendee.order?.id;
     if (!orderId) {
@@ -126,10 +126,10 @@ export default function ApprovalsPanel({
     try {
       const response = await decideApproval(eventId, orderId, decision);
       toast.success(
-        response.message ||
+        response?.message ||
           (decision === "approve"
             ? "Registration approved successfully."
-            : "Registration rejected and refunded."),
+            : "Registration declined."),
       );
 
       // Optimistic list update
@@ -210,8 +210,7 @@ export default function ApprovalsPanel({
                 </CardTitle>
                 <CardDescription className={styles.cardDescription}>
                   Registrations that require host confirmation before tickets
-                  are activated. Rejecting automatically initiates a full
-                  refund.
+                  are activated. Declining cancels the pending registration.
                 </CardDescription>
               </div>
             </div>
@@ -345,14 +344,14 @@ export default function ApprovalsPanel({
                             size="sm"
                             className={styles.rejectBtn}
                             disabled={isProcessing}
-                            onClick={() => handleDecision(attendee, "reject")}
+                            onClick={() => handleDecision(attendee, "decline")}
                           >
                             {isProcessing ? (
                               <Loader2 size={13} className="animate-spin" />
                             ) : (
                               <X size={13} />
                             )}
-                            <span>Reject</span>
+                            <span>Decline</span>
                           </Button>
 
                           <Button
@@ -487,14 +486,14 @@ export default function ApprovalsPanel({
                   processingOrderId === selectedAttendee.order?.id ||
                   !selectedAttendee.order?.id
                 }
-                onClick={() => handleDecision(selectedAttendee, "reject")}
+                onClick={() => handleDecision(selectedAttendee, "decline")}
               >
                 {processingOrderId === selectedAttendee.order?.id ? (
                   <Loader2 size={15} className="animate-spin" />
                 ) : (
                   <X size={15} />
                 )}
-                <span>Reject & Refund</span>
+                <span>Decline Registration</span>
               </Button>
 
               <Button

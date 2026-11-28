@@ -172,7 +172,7 @@ const mockToggleManualCheckIn = mock(
 );
 
 const mockDecideApproval = mock(
-  async (_eventId: string, _orderId: string, decision: "approve" | "reject") => ({
+  async (_eventId: string, _orderId: string, decision: "approve" | "decline") => ({
     orderId: _orderId,
     decision,
     status: decision === "approve" ? "confirmed" : "declined",
@@ -258,7 +258,7 @@ describe("OperationsPage Integration", () => {
       expect(screen.getAllByText("Pending Approvals").length).toBeGreaterThan(0);
       expect(screen.getByText("Pending Guest")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /^Approve$/i })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /^Reject$/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /^Decline$/i })).toBeInTheDocument();
     });
   });
 

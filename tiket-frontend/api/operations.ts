@@ -65,13 +65,11 @@ export async function fetchOperationsAttendees(
 export async function decideApproval(
   eventId: string,
   orderId: string,
-  decision: "approve" | "reject",
-): Promise<{ message: string }> {
-  // Map "reject" to "decline" for Fastify JSON schema validation compatibility
-  const backendDecision = decision === "reject" ? "decline" : "approve";
-  const response = await api.post(
+  decision: "approve" | "decline",
+): Promise<{ message?: string }> {
+  const response = await api.post<{ message?: string }>(
     API_ENDPOINTS.COMMERCE.DECISION(eventId, orderId),
-    { decision: backendDecision },
+    { decision },
   );
   return response.data;
 }

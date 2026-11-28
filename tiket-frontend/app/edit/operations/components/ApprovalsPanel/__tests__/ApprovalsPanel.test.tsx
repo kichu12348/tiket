@@ -111,11 +111,11 @@ const mockFetchOperationsAttendees = mock(async () => ({
 }));
 
 const mockDecideApproval = mock(
-  async (_eventId: string, _orderId: string, decision: "approve" | "reject") => ({
+  async (_eventId: string, _orderId: string, decision: "approve" | "decline") => ({
     message:
       decision === "approve"
         ? "Registration approved successfully."
-        : "Registration rejected and refunded.",
+        : "Registration declined.",
   }),
 );
 
@@ -233,7 +233,7 @@ describe("ApprovalsPanel Component", () => {
     });
   });
 
-  test("4. Rejects registration from table button", async () => {
+  test("4. Declines registration from table button", async () => {
     const onComplete = mock();
     render(
       <ApprovalsPanel
@@ -247,19 +247,63 @@ describe("ApprovalsPanel Component", () => {
       expect(screen.getByText("Devon Vance")).toBeInTheDocument();
     });
 
-    const rejectButtons = screen.getAllByRole("button", {
-      name: /^Reject$/i,
+    const declineButtons = screen.getAllByRole("button", {
+      name: /^Decline$/i,
     });
-    fireEvent.click(rejectButtons[0]);
+    fireEvent.click(declineButtons[0]);
 
     await waitFor(() => {
       expect(mockDecideApproval).toHaveBeenCalledWith(
         "evt-test-101",
         "ord-approval-101",
+        "decline",
+      );
+      expect(mockDecideApproval).not.toHaveBeenCalledWith(
+        "evt-test-101",
+        "ord-approval-101",
         "reject",
       );
       expect(mockToast.success).toHaveBeenCalledWith(
-        "Registration rejected and refunded.",
+        "Registration declined.",
+      );
+      expect(onComplete).toHaveBeenCalled();
+    });
+  });
+
+  test("5. Declines registration from detail sheet", async () => {
+    const onComplete = mock();
+    render(
+      <ApprovalsPanel
+        eventId="evt-test-101"
+        refreshKey={0}
+        onDecisionComplete={onComplete}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Devon Vance")).toBeInTheDocument();
+    });
+
+    const viewAnswersButtons = screen.getAllByRole("button", {
+      name: /View Answers/i,
+    });
+    fireEvent.click(viewAnswersButtons[0]);
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: /Decline Registration/i }),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Decline Registration/i }),
+    );
+
+    await waitFor(() => {
+      expect(mockDecideApproval).toHaveBeenCalledWith(
+        "evt-test-101",
+        "ord-approval-101",
+        "decline",
       );
       expect(onComplete).toHaveBeenCalled();
     });
