@@ -23,14 +23,10 @@ export default function TicketPassPage() {
 
   const ticketRef = React.useRef<HTMLDivElement>(null);
 
-  const hasPerTicketDesign = Boolean(
-    (ticket?.ticketType?.templateConfig?.layers &&
-      ticket.ticketType.templateConfig.layers.length > 0) ||
-    ticket?.ticketType?.templateImageUrl,
-  );
   const hasCustomDesign = Boolean(
-    hasPerTicketDesign ||
-    (ticket?.template && ticket?.template?.backgroundImageUrl),
+    ticket?.ticketType?.templateImageUrl ||
+      (ticket?.ticketType?.templateConfig?.layers &&
+        ticket.ticketType.templateConfig.layers.length > 0),
   );
 
   return (
@@ -76,10 +72,7 @@ export default function TicketPassPage() {
               >
                 {hasCustomDesign ? (
                   <div className={styles.customPassWrapper}>
-                    <CustomTicketCanvas
-                      pass={ticket}
-                      template={ticket.template ?? undefined}
-                    />
+                    <CustomTicketCanvas pass={ticket} />
                     <div className={styles.customPassDetailsCard}>
                       <PassDetails
                         attendee={ticket.attendee}
@@ -154,12 +147,7 @@ export default function TicketPassPage() {
         {!isLoading && ticket && (
           <PassActions
             handleDownload={() => {
-              downloadImg(
-                ticketRef.current,
-                ticket.event.title,
-                ticket.template,
-                ticket,
-              );
+              downloadImg(ticketRef.current, ticket.event.title, ticket);
             }}
             ticketId={ticket.id}
             isTransferable={ticket.ticketType?.isTransferable}

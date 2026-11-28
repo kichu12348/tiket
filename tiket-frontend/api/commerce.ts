@@ -106,10 +106,6 @@ export async function getCoupons(eventId: string): Promise<Coupon[]> {
   return (await api.get(API_ENDPOINTS.COMMERCE.COUPONS(eventId))).data;
 }
 
-export async function putCoupon(eventId: string, coupon: Coupon): Promise<Coupon> {
-  return (await api.put(API_ENDPOINTS.COMMERCE.COUPONS(eventId), coupon)).data;
-}
-
 export async function createCoupon(
   eventId: string,
   data: Coupon,
@@ -165,7 +161,6 @@ export async function deleteMailConnection(
 ): Promise<{ success: boolean }> {
   return (await api.delete(API_ENDPOINTS.CONNECTIONS.MAIL(eventId))).data;
 }
-export const resetMailConnection = deleteMailConnection;
 
 export async function beginUpload(payload: {
   eventId: string;
@@ -185,22 +180,6 @@ export async function getUpload(
   id: string,
 ): Promise<{ url: string; filename: string }> {
   return (await api.get(API_ENDPOINTS.CONNECTIONS.FILE(id))).data;
-}
-
-export async function getPermissions(
-  eventId: string,
-): Promise<{ owner: boolean; permissions: string[] }> {
-  return (await api.get(API_ENDPOINTS.COMMERCE.PERMISSIONS(eventId))).data;
-}
-
-export async function getPendingApprovals(
-  eventId: string,
-): Promise<{ id: string; name: string; email: string }[]> {
-  return (await api.get(API_ENDPOINTS.COMMERCE.APPROVALS(eventId))).data;
-}
-
-export async function scanTicket(eventId: string, qrCode: string) {
-  return (await api.post(API_ENDPOINTS.CHECK_IN, { eventId, qrCode })).data;
 }
 
 export async function getBlacklist(eventId: string): Promise<BlacklistEntry[]> {

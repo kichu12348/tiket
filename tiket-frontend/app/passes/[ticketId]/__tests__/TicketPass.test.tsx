@@ -51,12 +51,8 @@ import { PassQRCode } from "../components/PassQRCode";
 import { PassDetails } from "../components/PassDetails";
 import { PassActions } from "../components/PassActions";
 import { PassError } from "../components/PassError";
-import {
-  CustomTicketCanvas,
-  resolveTicketLayer,
-  getElementText,
-} from "../components/CustomTicketCanvas";
-import type { TicketCanvasElement } from "@/app/edit/tickets/components/TicketDesignStudio/types";
+import { CustomTicketCanvas } from "../components/CustomTicketCanvas";
+import { interpolatePassToken } from "../utils/interpolatePassToken";
 import { testRouterState } from "@/testing-library";
 import TicketPassPage from "@/app/passes/[ticketId]/page";
 
@@ -127,6 +123,8 @@ const mockActiveTicket: TicketPassData = {
     description: "Includes keynote and workshop access",
     isTransferable: true,
     isRefundable: true,
+    templateImageUrl: null,
+    templateConfig: null,
   },
   attendee: {
     id: "user-1",
@@ -140,8 +138,18 @@ const mockActiveTicket: TicketPassData = {
     createdAt: "2026-11-01T10:00:00Z",
   },
   responses: [
-    { label: "Company", value: "Antigravity Labs" },
-    { label: "T-Shirt Size", value: "Large" },
+    {
+      fieldId: "field-company",
+      name: "company",
+      label: "Company",
+      value: "Antigravity Labs",
+    },
+    {
+      fieldId: "field-tshirt",
+      name: "tshirt_size",
+      label: "T-Shirt Size",
+      value: "Large",
+    },
   ],
 };
 
@@ -156,74 +164,96 @@ const mockPendingApprovalTicket: TicketPassData = {
   },
 };
 
-const mockCustomTemplate = {
-  id: "template-figma-1",
-  name: "Figma VIP Gold Badge",
-  backgroundImageUrl: "https://cdn.example.com/tickets/figma-badge-bg.png",
-  elementsJson: {
-    canvasWidth: 600,
-    canvasHeight: 300,
-    elements: [
-      {
-        id: "el-attendee-name",
-        type: "variable" as const,
-        x: 48,
-        y: 110,
-        width: 240,
-        height: 36,
-        rotation: 12,
-        variableKey: "attendee.name",
-        content: "{{attendee.name}}",
-        style: {
-          fontSize: 22,
-          fontWeight: 700,
-          color: "#ffffff",
-          autoFitText: true,
-        },
-      },
-      {
-        id: "el-ticket-type",
-        type: "text" as const,
-        x: 48,
-        y: 160,
-        width: 180,
-        height: 28,
-        rotation: 0,
-        variableKey: "ticket.type",
-        content: "TIER: {{ticket.type}}",
-        style: {
-          fontSize: 16,
-          fontWeight: 600,
-          color: "#28a745",
-        },
-      },
-      {
-        id: "el-qr-code",
-        type: "qr" as const,
-        x: 420,
-        y: 80,
-        width: 140,
-        height: 140,
-        rotation: 45,
-        style: {
-          qrFgColor: "#000000",
-          qrBgColor: "#ffffff",
-        },
-      },
-    ],
-  },
+const mockPerTierTemplateConfig = {
+  canvasWidth: 600,
+  canvasHeight: 300,
+  layers: [
+    {
+      id: "el-attendee-name",
+      type: "text" as const,
+      name: "Delegate Name",
+      tokenOrText: "{{name}}",
+      x: 48,
+      y: 110,
+      width: 240,
+      height: 36,
+      rotation: 12,
+      fontSize: 22,
+      fontWeight: "700",
+      fontColor: "#ffffff",
+      maxLines: 1,
+      lineSpacing: 0,
+    },
+    {
+      id: "el-ticket-type",
+      type: "text" as const,
+      name: "Ticket Title",
+      tokenOrText: "TIER: {{ticket_type}}",
+      x: 48,
+      y: 160,
+      width: 220,
+      height: 28,
+      rotation: 0,
+      fontSize: 16,
+      fontWeight: "600",
+      fontColor: "#28a745",
+      maxLines: 1,
+      lineSpacing: 0,
+    },
+    {
+      id: "el-form-company",
+      type: "text" as const,
+      name: "Company",
+      tokenOrText: "{{form.company}}",
+      x: 48,
+      y: 200,
+      width: 220,
+      height: 28,
+      rotation: 0,
+      fontSize: 14,
+      fontWeight: "500",
+      fontColor: "#cbd5e1",
+      maxLines: 1,
+      lineSpacing: 0,
+    },
+    {
+      id: "el-qr-code",
+      type: "qr" as const,
+      name: "QR Code",
+      tokenOrText: "{{ticket_code}}",
+      x: 420,
+      y: 80,
+      width: 140,
+      height: 140,
+      rotation: 45,
+      fontSize: 14,
+      fontColor: "#000000",
+      qrColor: "#000000",
+      qrBgColor: "#ffffff",
+      maxLines: 1,
+      lineSpacing: 0,
+    },
+  ],
 };
 
 const mockCustomActiveTicket: TicketPassData = {
   ...mockActiveTicket,
   id: "ticket-custom-active-1",
-  template: mockCustomTemplate,
+  ticketType: {
+    ...mockActiveTicket.ticketType,
+    templateImageUrl: "https://cdn.example.com/tickets/figma-badge-bg.png",
+    templateConfig: mockPerTierTemplateConfig,
+  },
 };
 
 const mockCustomPendingTicket: TicketPassData = {
   ...mockPendingApprovalTicket,
   id: "ticket-custom-pending-1",
-  template: mockCustomTemplate,
+  ticketType: {
+    ...mockPendingApprovalTicket.ticketType,
+    templateImageUrl: "https://cdn.example.com/tickets/figma-badge-bg.png",
+    templateConfig: mockPerTierTemplateConfig,
+  },
 };
 
 describe("formatLocation utility", () => {
@@ -470,7 +500,7 @@ describe("TicketPassPage Integration", () => {
     mockGetTicketPass.mockReset();
   });
 
-  test("renders active ticket pass with QR code, attendee details, location, and responses", async () => {
+  test("renders default pass card when templateImageUrl and templateConfig are both null", async () => {
     mockParams = { ticketId: "ticket-active-1" };
     mockGetTicketPass.mockResolvedValueOnce(mockActiveTicket);
 
@@ -487,6 +517,8 @@ describe("TicketPassPage Integration", () => {
       ).toBeInTheDocument();
       expect(screen.getByText("Antigravity Labs")).toBeInTheDocument();
     });
+
+    expect(screen.queryByTestId("custom-ticket-artboard")).toBeNull();
 
     // QR container should be present for active ticket
     expect(screen.getByTestId("qr-container")).toBeInTheDocument();
@@ -515,7 +547,7 @@ describe("TicketPassPage Integration", () => {
     expect(screen.queryByTestId("transfer-ticket-btn")).toBeNull();
   });
 
-  test("renders custom ticket canvas when pass.template is present on the ticket payload", async () => {
+  test("renders custom ticket canvas when ticketType has templateConfig and templateImageUrl", async () => {
     mockParams = { ticketId: "ticket-custom-active-1" };
     mockGetTicketPass.mockResolvedValueOnce(mockCustomActiveTicket);
 
@@ -525,12 +557,17 @@ describe("TicketPassPage Integration", () => {
       expect(screen.getByTestId("custom-ticket-artboard")).toBeInTheDocument();
       expect(screen.getByTestId("custom-ticket-bg")).toHaveAttribute(
         "src",
-        mockCustomTemplate.backgroundImageUrl,
+        "https://cdn.example.com/tickets/figma-badge-bg.png",
       );
       expect(
         screen.getByTestId("custom-element-el-attendee-name"),
       ).toHaveTextContent("Alex Morgan");
-      expect(screen.getByText("TIER: VIP All-Access")).toBeInTheDocument();
+      expect(
+        screen.getByTestId("custom-element-el-ticket-type"),
+      ).toHaveTextContent("TIER: VIP All-Access");
+      expect(
+        screen.getByTestId("custom-element-el-form-company"),
+      ).toHaveTextContent("Antigravity Labs");
     });
 
     expect(screen.getByTestId("qr-container")).toBeInTheDocument();
@@ -554,57 +591,10 @@ describe("TicketPassPage Integration", () => {
     expect(screen.queryByText("TIKET_ENTRY_QR_PENDING")).toBeNull();
   });
 
-  test("renders custom ticket canvas when ticketType has templateConfig and templateImageUrl", async () => {
-    const mockPerTicket: TicketPassData = {
-      ...mockActiveTicket,
-      id: "ticket-per-type-1",
-      template: null,
-      ticketType: {
-        ...mockActiveTicket.ticketType,
-        templateImageUrl: "https://cdn.example.com/tickets/custom-bg.png",
-        templateConfig: {
-          canvasWidth: 2082,
-          canvasHeight: 576,
-          layers: [
-            {
-              id: "layer-qr-1",
-              type: "qr",
-              name: "QR Code",
-              tokenOrText: "{{ticket_code}}",
-              x: 1600,
-              y: 100,
-              width: 300,
-              height: 300,
-              fontSize: 14,
-              fontColor: "#000000",
-              maxLines: 1,
-              lineSpacing: 0,
-            },
-          ],
-        },
-      },
-    };
-
-    mockParams = { ticketId: "ticket-per-type-1" };
-    mockGetTicketPass.mockResolvedValueOnce(mockPerTicket);
-
-    render(<TicketPassPage />);
-
-    await waitFor(() => {
-      expect(screen.getByTestId("custom-ticket-artboard")).toBeInTheDocument();
-      expect(screen.getByTestId("custom-ticket-bg")).toHaveAttribute(
-        "src",
-        "https://cdn.example.com/tickets/custom-bg.png",
-      );
-    });
-    expect(screen.getByTestId("qr-container")).toBeInTheDocument();
-  });
-
   test("renders custom ticket canvas with neutral background when ticketType has templateConfig but no background image", async () => {
     const mockPerTicketNoBg: TicketPassData = {
       ...mockActiveTicket,
       id: "ticket-per-type-2",
-      template: null,
       ticketType: {
         ...mockActiveTicket.ticketType,
         templateImageUrl: null,
@@ -648,12 +638,7 @@ describe("TicketPassPage Integration", () => {
 
 describe("CustomTicketCanvas component", () => {
   test("renders background image, canonical artboard dimensions and container", () => {
-    render(
-      <CustomTicketCanvas
-        pass={mockCustomActiveTicket}
-        template={mockCustomTemplate}
-      />,
-    );
+    render(<CustomTicketCanvas pass={mockCustomActiveTicket} />);
 
     const bg = screen.getByTestId("custom-ticket-bg");
     expect(bg).toBeInTheDocument();
@@ -668,13 +653,8 @@ describe("CustomTicketCanvas component", () => {
     expect(artboard.style.height).toBe("300px");
   });
 
-  test("interpolates {{attendee.name}} and {{ticket.type}} at exact canonical x, y, rotation coordinates", () => {
-    render(
-      <CustomTicketCanvas
-        pass={mockCustomActiveTicket}
-        template={mockCustomTemplate}
-      />,
-    );
+  test("interpolates {{name}}, {{ticket_type}}, and {{form.company}} at exact canonical x, y, rotation coordinates", () => {
+    render(<CustomTicketCanvas pass={mockCustomActiveTicket} />);
 
     const nameEl = screen.getByTestId("custom-element-el-attendee-name");
     expect(nameEl).toBeInTheDocument();
@@ -690,18 +670,16 @@ describe("CustomTicketCanvas component", () => {
     expect(typeEl).toHaveTextContent("TIER: VIP All-Access");
     expect(typeEl.style.left).toBe("48px");
     expect(typeEl.style.top).toBe("160px");
-    expect(typeEl.style.width).toBe("180px");
+    expect(typeEl.style.width).toBe("220px");
     expect(typeEl.style.height).toBe("28px");
     expect(typeEl.style.transform).toBe("rotate(0deg)");
+
+    const companyEl = screen.getByTestId("custom-element-el-form-company");
+    expect(companyEl).toHaveTextContent("Antigravity Labs");
   });
 
   test("renders live scannable QR code at exact canonical coordinates and rotation when status is active", () => {
-    render(
-      <CustomTicketCanvas
-        pass={mockCustomActiveTicket}
-        template={mockCustomTemplate}
-      />,
-    );
+    render(<CustomTicketCanvas pass={mockCustomActiveTicket} />);
 
     const qrContainer = screen.getByTestId("qr-container");
     expect(qrContainer).toBeInTheDocument();
@@ -714,308 +692,68 @@ describe("CustomTicketCanvas component", () => {
     expect(screen.queryByTestId("locked-qr-badge")).toBeNull();
   });
 
-  test("hides live QR code and renders locked placeholder badge when status is pending_approval", () => {
-    render(
-      <CustomTicketCanvas
-        pass={mockCustomPendingTicket}
-        template={mockCustomTemplate}
-      />,
-    );
+  test("hides live QR code and renders locked status badge for pending_approval, cancelled, and refunded passes", () => {
+    const statuses: Array<{ status: TicketPassData["status"]; label: string }> = [
+      { status: "pending_approval", label: "PENDING APPROVAL" },
+      { status: "cancelled", label: "CANCELLED" },
+      { status: "refunded", label: "REFUNDED" },
+    ];
 
-    // Live QR container must NOT exist
-    expect(screen.queryByTestId("qr-container")).toBeNull();
+    for (const { status, label } of statuses) {
+      const { unmount } = render(
+        <CustomTicketCanvas
+          pass={{ ...mockCustomActiveTicket, status }}
+        />,
+      );
 
-    // Locked badge must exist
-    const lockedBadge = screen.getByTestId("locked-qr-badge");
-    expect(lockedBadge).toBeInTheDocument();
-    expect(lockedBadge).toHaveTextContent("PENDING APPROVAL");
-    expect(lockedBadge.style.left).toBe("420px");
-    expect(lockedBadge.style.top).toBe("80px");
-    expect(lockedBadge.style.width).toBe("140px");
-    expect(lockedBadge.style.height).toBe("140px");
-    expect(lockedBadge.style.transform).toBe("rotate(45deg)");
-
-    // Raw QR text must not be exposed
-    expect(screen.queryByText("TIKET_ENTRY_QR_PENDING")).toBeNull();
+      expect(screen.queryByTestId("qr-container")).toBeNull();
+      const lockedBadge = screen.getByTestId("locked-qr-badge");
+      expect(lockedBadge).toBeInTheDocument();
+      expect(lockedBadge).toHaveTextContent(label);
+      expect(lockedBadge.style.left).toBe("420px");
+      expect(lockedBadge.style.top).toBe("80px");
+      expect(lockedBadge.style.width).toBe("140px");
+      expect(lockedBadge.style.height).toBe("140px");
+      expect(lockedBadge.style.transform).toBe("rotate(45deg)");
+      expect(screen.queryByText("TIKET_ENTRY_QR_ABC123")).toBeNull();
+      unmount();
+    }
   });
 });
 
-describe("resolveTicketLayer condition evaluator & form field bindings", () => {
-  const vipPass: TicketPassData = {
-    ...mockActiveTicket,
-    ticketType: {
-      id: "tt-early-bird",
-      name: "Early Bird VIP",
-      price: "12000",
-      isTransferable: true,
-      isRefundable: true,
-    },
-    responses: [
-      { label: "Food", value: "Veg" },
-      { label: "Track", value: "AI & Systems" },
-    ],
-  };
-
-  const regularPass: TicketPassData = {
-    ...mockActiveTicket,
-    ticketType: {
-      id: "tt-regular",
-      name: "General Admission",
-      price: "5000",
-      isTransferable: true,
-      isRefundable: false,
-    },
-    responses: [
-      { label: "Food", value: "Non-Veg" },
-      { label: "Track", value: "Product Design" },
-    ],
-  };
-
-  test("IF ticketType == 'Early Bird VIP' THEN show 'EARLY BIRD VIP' in Gold ELSE show 'REGULAR'", () => {
-    const layerElement: TicketCanvasElement = {
-      id: "el-tier-banner",
-      type: "variable",
-      label: "Tier Banner",
-      variableKey: "{{ticket.type}}",
-      x: 20,
-      y: 20,
-      width: 200,
-      height: 40,
-      rotation: 0,
-      zIndex: 1,
-      style: {
-        color: "#ffffff",
-      },
-      conditionalRules: [
-        {
-          id: "r1",
-          sourceType: "ticketType",
-          sourceKey: "ticketType.name",
-          operator: "equals",
-          value: "Early Bird VIP",
-          thenEffect: {
-            visible: true,
-            textOverride: "EARLY BIRD VIP",
-            colorOverride: "#FFD700", // Gold
-          },
-        },
-      ],
-      elseBehavior: {
-        visible: true,
-        textOverride: "REGULAR",
-        colorOverride: "#CCCCCC",
-      },
-    };
-
-    // When pass is Early Bird VIP
-    const vipResult = resolveTicketLayer(layerElement, vipPass);
-    expect(vipResult.visible).toBe(true);
-    expect(vipResult.text).toBe("EARLY BIRD VIP");
-    expect(vipResult.color).toBe("#FFD700");
-
-    // When pass is General Admission (fallback to ELSE)
-    const regularResult = resolveTicketLayer(layerElement, regularPass);
-    expect(regularResult.visible).toBe(true);
-    expect(regularResult.text).toBe("REGULAR");
-    expect(regularResult.color).toBe("#CCCCCC");
-  });
-
-  test("IF form.Food == 'Veg' THEN show green badge ELSE hide", () => {
-    const vegBadgeElement: TicketCanvasElement = {
-      id: "el-veg-badge",
-      type: "badge",
-      label: "Dietary Badge",
-      customText: "VEG GUEST",
-      x: 100,
-      y: 100,
-      width: 120,
-      height: 32,
-      rotation: 0,
-      zIndex: 2,
-      style: {
-        color: "#ffffff",
-        backgroundColor: "#28a745",
-      },
-      conditionalRules: [
-        {
-          id: "r-veg",
-          sourceType: "formField",
-          sourceKey: "Food",
-          operator: "equals",
-          value: "Veg",
-          thenEffect: {
-            visible: true,
-            bgColorOverride: "#28a745", // Green
-            colorOverride: "#ffffff",
-          },
-        },
-      ],
-      elseBehavior: {
-        visible: false,
-      },
-    };
-
-    // When Food == Veg -> Show green badge
-    const vegResult = resolveTicketLayer(vegBadgeElement, vipPass);
-    expect(vegResult.visible).toBe(true);
-    expect(vegResult.bgColor).toBe("#28a745");
-
-    // When Food == Non-Veg -> Hide
-    const nonVegResult = resolveTicketLayer(vegBadgeElement, regularPass);
-    expect(nonVegResult.visible).toBe(false);
-  });
-
-  test("evaluates 'contains' and 'not_equals' operators accurately", () => {
-    const trackElement: TicketCanvasElement = {
-      id: "el-track-cond",
-      type: "text",
-      label: "Track Notice",
-      customText: "Standard Track",
-      x: 10,
-      y: 10,
-      width: 150,
-      height: 30,
-      rotation: 0,
-      zIndex: 1,
-      style: {},
-      conditionalRules: [
-        {
-          id: "r-contains",
-          sourceType: "formField",
-          sourceKey: "Track",
-          operator: "contains",
-          value: "Systems",
-          thenEffect: {
-            visible: true,
-            textOverride: "SYSTEMS ENGINEER PASS",
-          },
-        },
-      ],
-    };
-
-    const result = resolveTicketLayer(trackElement, vipPass);
-    expect(result.visible).toBe(true);
-    expect(result.text).toBe("SYSTEMS ENGINEER PASS");
-
-    const notEqualsElement: TicketCanvasElement = {
-      ...trackElement,
-      conditionalRules: [
-        {
-          id: "r-not-equals",
-          sourceType: "formField",
-          sourceKey: "Track",
-          operator: "not_equals",
-          value: "Product Design",
-          thenEffect: {
-            visible: true,
-            textOverride: "NON-DESIGN TRACK",
-          },
-        },
-      ],
-    };
-
-    expect(resolveTicketLayer(notEqualsElement, vipPass).text).toBe(
-      "NON-DESIGN TRACK",
-    );
-    expect(resolveTicketLayer(notEqualsElement, regularPass).text).toBe(
-      "Standard Track",
-    );
-  });
-
-  test("resolves form_field element with fallbackText when response is empty", () => {
-    const blankResponsePass: TicketPassData = {
-      ...mockActiveTicket,
-      responses: [],
-    };
-
-    const formFieldElement: TicketCanvasElement = {
-      id: "el-dietary-field",
-      type: "form_field",
-      label: "Dietary Preference",
-      fieldLabel: "Dietary Preference",
-      fallbackText: "No dietary restrictions",
-      x: 50,
-      y: 50,
-      width: 250,
-      height: 35,
-      rotation: 0,
-      zIndex: 1,
-      style: {},
-    };
-
-    expect(getElementText(formFieldElement, blankResponsePass)).toBe(
-      "No dietary restrictions",
-    );
-
-    const answeredPass: TicketPassData = {
-      ...mockActiveTicket,
-      responses: [{ label: "Dietary Preference", value: "Gluten-Free" }],
-    };
-
-    expect(getElementText(formFieldElement, answeredPass)).toBe("Gluten-Free");
-  });
-
-  test("CustomTicketCanvas suppresses elements that resolve to visible: false", () => {
-    const templateWithConditionalLayer = {
-      id: "tpl-cond-1",
-      name: "Conditional Template",
-      backgroundImageUrl: "https://cdn.example.com/bg.png",
-      elementsJson: {
-        canvasWidth: 600,
-        canvasHeight: 300,
-        elements: [
-          {
-            id: "vip-exclusive-badge",
-            type: "badge" as const,
-            label: "VIP Badge",
-            customText: "VIP ACCESS ONLY",
-            x: 50,
-            y: 50,
-            width: 160,
-            height: 36,
-            rotation: 0,
-            zIndex: 1,
-            style: { color: "#FFD700" },
-            conditionalRules: [
-              {
-                id: "r1",
-                sourceType: "ticketType" as const,
-                sourceKey: "ticketType.name",
-                operator: "contains" as const,
-                value: "VIP",
-                thenEffect: { visible: true },
-              },
-            ],
-            elseBehavior: { visible: false },
-          },
-        ],
-      },
-    };
-
-    // Render with VIP pass -> Element should be present
-    const { unmount } = render(
-      <CustomTicketCanvas
-        pass={vipPass}
-        template={templateWithConditionalLayer}
-      />,
+describe("interpolatePassToken utility", () => {
+  test("interpolates attendee, event, ticket, and form tokens by name, fieldId, and label", () => {
+    expect(interpolatePassToken("{{name}} <{{email}}>", mockActiveTicket)).toBe(
+      "Alex Morgan <alex.morgan@example.com>",
     );
     expect(
-      screen.getByTestId("custom-element-vip-exclusive-badge"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("VIP ACCESS ONLY")).toBeInTheDocument();
-    unmount();
-
-    // Render with Regular pass -> Element should NOT be rendered
-    render(
-      <CustomTicketCanvas
-        pass={regularPass}
-        template={templateWithConditionalLayer}
-      />,
+      interpolatePassToken(
+        "{{event_title}} | {{ticket_type}} | {{ticket_code}} | {{ticket_id}}",
+        mockActiveTicket,
+      ),
+    ).toBe(
+      "Global Tech Summit 2026 | VIP All-Access | TIKET_ENTRY_QR_ABC123 | ticket-active-1",
     );
     expect(
-      screen.queryByTestId("custom-element-vip-exclusive-badge"),
-    ).toBeNull();
-    expect(screen.queryByText("VIP ACCESS ONLY")).toBeNull();
+      interpolatePassToken("{{event_location}}", mockActiveTicket),
+    ).toBe("Grand Ballroom, San Francisco, CA");
+    expect(
+      interpolatePassToken("{{event_date}}", mockActiveTicket),
+    ).not.toBe("");
+
+    // Match form field by name, fieldId, and label
+    expect(interpolatePassToken("{{form.tshirt_size}}", mockActiveTicket)).toBe(
+      "Large",
+    );
+    expect(interpolatePassToken("{{form.field-tshirt}}", mockActiveTicket)).toBe(
+      "Large",
+    );
+    expect(interpolatePassToken("{{form.T-Shirt Size}}", mockActiveTicket)).toBe(
+      "Large",
+    );
+    expect(interpolatePassToken("{{form.unknown_field}}", mockActiveTicket)).toBe(
+      "",
+    );
   });
 });
 

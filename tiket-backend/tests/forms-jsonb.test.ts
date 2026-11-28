@@ -735,8 +735,12 @@ describe("Forms JSONB Schema & Validation", () => {
                     description: null,
                     isTransferable: false,
                     isRefundable: false,
-                    templateImageUrl: null,
-                    templateConfig: null,
+                    templateImageUrl: "https://cdn.example.com/tier-bg.png",
+                    templateConfig: {
+                      canvasWidth: 2082,
+                      canvasHeight: 576,
+                      layers: [],
+                    },
                   },
                   attendee: {
                     id: "buyer-1",
@@ -756,7 +760,13 @@ describe("Forms JSONB Schema & Validation", () => {
             if (call === 3) {
               return Promise.resolve([
                 {
-                  fields: [{ id: "f-org", label: "Organization" }],
+                  fields: [
+                    {
+                      id: "f-org",
+                      name: "organization",
+                      label: "Organization",
+                    },
+                  ],
                 },
               ]);
             }
@@ -844,8 +854,31 @@ describe("Forms JSONB Schema & Validation", () => {
       );
 
       expect(passReply.statusCode).toBe(200);
-      expect((passReply.body as { responses: unknown[] }).responses).toEqual([
-        { label: "Organization", value: "Tiket Corp" },
+      const passBody = passReply.body as {
+        responses: unknown[];
+        ticketType: {
+          templateImageUrl: string | null;
+          templateConfig: unknown;
+        };
+      };
+      expect("template" in (passReply.body as Record<string, unknown>)).toBe(
+        false,
+      );
+      expect(passBody.ticketType.templateImageUrl).toBe(
+        "https://cdn.example.com/tier-bg.png",
+      );
+      expect(passBody.ticketType.templateConfig).toEqual({
+        canvasWidth: 2082,
+        canvasHeight: 576,
+        layers: [],
+      });
+      expect(passBody.responses).toEqual([
+        {
+          fieldId: "f-org",
+          name: "organization",
+          label: "Organization",
+          value: "Tiket Corp",
+        },
       ]);
     } finally {
       db.select = origSelect;

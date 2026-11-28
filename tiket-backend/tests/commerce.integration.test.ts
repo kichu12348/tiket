@@ -180,6 +180,8 @@ integration("commerce against PostgreSQL", () => {
         name: "General",
         price,
         quantityLimit: capacity,
+        isRefundable: true,
+        refundableUntil: new Date(Date.now() + 7 * 86400000),
       })
       .returning();
     return {

@@ -73,18 +73,11 @@ const ticketPassResponseSchema = {
       items: {
         type: "object",
         properties: {
+          fieldId: { type: "string" },
+          name: { type: "string" },
           label: { type: "string" },
           value: { type: ["string", "null"] },
         },
-      },
-    },
-    template: {
-      type: ["object", "null"],
-      properties: {
-        id: { type: "string" },
-        name: { type: "string" },
-        backgroundImageUrl: { type: ["string", "null"] },
-        elementsJson: { type: ["array", "object", "null"] },
       },
     },
     refundRequest: {

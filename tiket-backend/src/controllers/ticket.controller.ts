@@ -10,7 +10,6 @@ import {
   ticketTypes,
   users,
   orders,
-  documentTemplates,
   ticketTransfers,
   forms,
   formResponses,
@@ -101,34 +100,27 @@ export const getTicketPass = async (
       .limit(1);
 
     const formFieldsMap = new Map(
-      (formRow?.fields || []).map((f) => [f.id, f.label]),
+      (formRow?.fields || []).map((f) => [
+        f.id,
+        {
+          label: f.label,
+          name: "name" in f && typeof f.name === "string" ? f.name : "",
+        },
+      ]),
     );
     const responses = (responseRow?.responses || [])
       .filter((r) => formFieldsMap.has(r.fieldId))
-      .map((r) => ({
-        label: formFieldsMap.get(r.fieldId) || "",
-        value: r.responseValue,
-      }));
+      .map((r) => {
+        const field = formFieldsMap.get(r.fieldId)!;
+        return {
+          fieldId: r.fieldId,
+          name: field.name,
+          label: field.label,
+          value: r.responseValue,
+        };
+      });
 
-    // 5. Fetch active ticket template (if configured for this event)
-    const [template] = await db
-      .select({
-        id: documentTemplates.id,
-        name: documentTemplates.name,
-        backgroundImageUrl: documentTemplates.backgroundImageUrl,
-        elementsJson: documentTemplates.elementsJson,
-      })
-      .from(documentTemplates)
-      .where(
-        and(
-          eq(documentTemplates.eventId, row.event.id),
-          eq(documentTemplates.type, "ticket"),
-        ),
-      )
-      .orderBy(desc(documentTemplates.updatedAt))
-      .limit(1);
-
-    // 6. Fetch latest refund request for this ticket
+    // 5. Fetch latest refund request for this ticket
     const [latestRefundRequest] = await db
       .select({
         id: refundRequests.id,
@@ -187,17 +179,11 @@ export const getTicketPass = async (
         createdAt: row.order.createdAt.toISOString(),
       },
       responses: responses.map((r) => ({
+        fieldId: r.fieldId,
+        name: r.name,
         label: r.label,
         value: r.value,
       })),
-      template: template
-        ? {
-            id: template.id,
-            name: template.name,
-            backgroundImageUrl: template.backgroundImageUrl,
-            elementsJson: template.elementsJson,
-          }
-        : null,
       refundRequest: latestRefundRequest
         ? {
             id: latestRefundRequest.id,

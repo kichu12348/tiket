@@ -516,7 +516,7 @@ export async function createCheckout(
       );
     },
     {
-      waitTimeoutMs: 0,
+      waitTimeoutMs: 5000,
       conflictMessage:
         "Another checkout request is currently in progress for your account. Please wait.",
     },
