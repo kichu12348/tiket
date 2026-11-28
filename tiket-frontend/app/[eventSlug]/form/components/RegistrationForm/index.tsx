@@ -2,18 +2,17 @@ import { useState, useMemo, useEffect, useCallback } from "react";
 import { Link, useSearch } from "@tanstack/react-router";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  FiCheckCircle,
-  FiArrowRight,
-} from "react-icons/fi";
+import { FiCheckCircle, FiArrowRight } from "react-icons/fi";
 import { Ticket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 import { useCheckout } from "@/hooks/useCheckout";
 import { useAvailability } from "@/hooks/useAvailability";
+import { useOrderQuote } from "@/hooks/useOrderQuote";
 import { validateRegistrationResponses } from "@/lib/validators/registration.validator";
 import CheckoutReview from "../CheckoutReview";
-import type { RegistrationFormProps } from "./types";
+import GuestOtpModal from "../GuestOtpModal";
+import type { RegistrationFormProps, RegistrationUser } from "./types";
 import {
   isTicketActive,
   buildZodSchema,
@@ -26,6 +25,7 @@ import ApprovalBanner from "./ApprovalBanner";
 import { TicketSelector } from "./TicketSelector";
 import FormFieldsSection from "./FormFieldsSection";
 import AttendeePreview from "./AttendeePreview";
+import EmptyState from "./EmptyState";
 
 import styles from "./RegistrationForm.module.css";
 
@@ -33,10 +33,8 @@ type FlowStep = "tickets" | "form" | "checkout";
 
 /**
  * Orchestrator component.
- * Implements 3-step registration flow:
- * Step 1: Ticket Selection (auto-skipped when ?t=<ticket_type> is valid)
- * Step 2: Form Questions & Attendee Details (debounced localStorage persistence)
- * Step 3: Checkout Review & Payment (immediate ready state via react-razorpay)
+ * Supports guest-first registration with single-ticket auto-skip,
+ * server-driven quote review, and inline email OTP on final submit.
  */
 export default function RegistrationForm({
   event,
@@ -44,7 +42,12 @@ export default function RegistrationForm({
   ticketTypes,
   formFields,
 }: RegistrationFormProps) {
-  const checkout = useCheckout(event.id, user);
+  const [currentUser, setCurrentUser] = useState<RegistrationUser | null>(user);
+  useEffect(() => {
+    setCurrentUser(user);
+  }, [user]);
+
+  const checkout = useCheckout(event.id, currentUser);
   const { availability, refreshAvailability } = useAvailability(event.id);
 
   const search = useSearch({ strict: false }) as Record<
@@ -53,25 +56,30 @@ export default function RegistrationForm({
   >;
   const ticketParam = search.t || search.ticketTypeId || search.ticket_id;
 
-  const storageKey = `${user?.id || "guest"}_${event.id}`;
-
-  const [currentStep, setCurrentStep] = useState<FlowStep>("tickets");
-  const [selectedTicketTypeId, setSelectedTicketTypeId] = useState<
-    string | null
-  >(null);
-  const [couponCode, setCouponCode] = useState("");
-  const [couponApplied, setCouponApplied] = useState(false);
-  const [couponError, setCouponError] = useState("");
-  const [isApplyingCoupon, setIsApplyingCoupon] = useState(false);
-  const [validationErrors, setValidationErrors] = useState<
-    Record<string, string>
-  >({});
-  const [currentPage, setCurrentPage] = useState(1);
+  const storageKey = `${currentUser?.id || "guest"}_${event.id}`;
 
   // ── Ticket filtering ───────────────────────────────────────────────────────
   const activeTicketTypes = useMemo(() => {
     return (availability?.tiers ?? ticketTypes).filter(isTicketActive);
   }, [ticketTypes, availability]);
+
+  const isSingleTicket = activeTicketTypes.length === 1;
+
+  const [currentStep, setCurrentStep] = useState<FlowStep>(() =>
+    activeTicketTypes.length === 1 ? "form" : "tickets",
+  );
+  const [selectedTicketTypeId, setSelectedTicketTypeId] = useState<
+    string | null
+  >(() =>
+    activeTicketTypes.length === 1 && !activeTicketTypes[0]?.isSoldOut
+      ? activeTicketTypes[0]!.id
+      : null,
+  );
+  const [validationErrors, setValidationErrors] = useState<
+    Record<string, string>
+  >({});
+  const [currentPage, setCurrentPage] = useState(1);
+  const [isOtpModalOpen, setIsOtpModalOpen] = useState(false);
 
   // ── Normalize 0-indexed page numbers & sort fields ─────────────────────────
   const normalizedFormFields = useMemo(() => {
@@ -98,21 +106,20 @@ export default function RegistrationForm({
     const defaults: Record<string, string> = {};
     for (const f of normalizedFormFields) {
       if (f.name === "email" || f.fieldType === "email") {
-        defaults[f.id] = user.email || "";
+        defaults[f.id] = currentUser?.email || "";
       } else if (f.name === "name") {
-        defaults[f.id] = user.name || "";
-      } else if (
-        f.name === "phone" ||
-        f.fieldType === "phone"
-      ) {
+        defaults[f.id] = currentUser?.name || "";
+      } else if (f.name === "phone" || f.fieldType === "phone") {
         defaults[f.id] =
-          "phone" in user && typeof user.phone === "string"
-            ? user.phone
+          currentUser &&
+          "phone" in currentUser &&
+          typeof currentUser.phone === "string"
+            ? currentUser.phone
             : "";
       }
     }
     return defaults;
-  }, [normalizedFormFields, user]);
+  }, [normalizedFormFields, currentUser]);
 
   const schema = useMemo(
     () => buildZodSchema(normalizedFormFields, selectedTicketTypeId || undefined),
@@ -169,7 +176,25 @@ export default function RegistrationForm({
     return map;
   }, [visibleFormFields]);
 
-  // ── Initial Hydration from localStorage & ?t=<ticket_type> Shortcut ───────
+  const builtFormResponses = useMemo(() => {
+    if (!selectedTicketTypeId) return [];
+    return buildFormResponses(
+      normalizedFormFields,
+      formValues,
+      selectedTicketTypeId,
+    );
+  }, [normalizedFormFields, formValues, selectedTicketTypeId]);
+
+  const orderQuote = useOrderQuote({
+    enabled: currentStep === "checkout" && Boolean(selectedTicketTypeId),
+    eventId: event.id,
+    ticketTypeId: selectedTicketTypeId,
+    formResponses: builtFormResponses,
+  });
+
+  const { setCouponCode: setQuoteCouponCode } = orderQuote;
+
+  // ── Initial Hydration from localStorage & ?t=<ticket_type> / single-ticket ─
   useEffect(() => {
     let savedTicketId: string | null = null;
     let savedResponses: Record<string, unknown> | null = null;
@@ -193,11 +218,17 @@ export default function RegistrationForm({
     } catch {}
 
     if (savedCode) {
-      setCouponCode(savedCode);
+      setQuoteCouponCode(savedCode);
     }
 
     if (savedResponses) {
       reset({ ...defaultValues, ...savedResponses });
+    }
+
+    if (activeTicketTypes.length === 1 && !activeTicketTypes[0]!.isSoldOut) {
+      setSelectedTicketTypeId(activeTicketTypes[0]!.id);
+      setCurrentStep((prev) => (prev === "tickets" ? "form" : prev));
+      return;
     }
 
     // Step 1 shortcut: ?t=<ticket_type>
@@ -219,10 +250,15 @@ export default function RegistrationForm({
       activeTicketTypes.some((t) => t.id === savedTicketId && !t.isSoldOut)
     ) {
       setSelectedTicketTypeId(savedTicketId);
-    } else if (activeTicketTypes.length === 1 && !activeTicketTypes[0].isSoldOut) {
-      setSelectedTicketTypeId(activeTicketTypes[0].id);
     }
-  }, [storageKey, ticketParam, activeTicketTypes, defaultValues, reset]);
+  }, [
+    storageKey,
+    ticketParam,
+    activeTicketTypes,
+    defaultValues,
+    reset,
+    setQuoteCouponCode,
+  ]);
 
   // ── Debounced (400ms) writes to localStorage ──────────────────────────────
   useEffect(() => {
@@ -234,7 +270,7 @@ export default function RegistrationForm({
           JSON.stringify({
             ticketTypeId: selectedTicketTypeId,
             formResponses: formValues,
-            couponCode,
+            couponCode: orderQuote.couponCode,
             updatedAt: Date.now(),
           }),
         );
@@ -242,7 +278,7 @@ export default function RegistrationForm({
     }, 400);
 
     return () => clearTimeout(timer);
-  }, [storageKey, selectedTicketTypeId, formValues, couponCode]);
+  }, [storageKey, selectedTicketTypeId, formValues, orderQuote.couponCode]);
 
   // ── Effective Selected Ticket ─────────────────────────────────────────────
   const selectedTicket = useMemo(() => {
@@ -254,6 +290,41 @@ export default function RegistrationForm({
       selectedTicket &&
       Number(selectedTicket.price) === 0,
   );
+
+  // Extract attendee name/email/phone from form fields + authenticated user
+  const attendeeDetails = useMemo(() => {
+    const findValue = (matcher: (name: string, type: string) => boolean) => {
+      for (const field of normalizedFormFields) {
+        if (matcher(field.name.toLowerCase(), field.fieldType)) {
+          const val = formValues?.[field.id];
+          if (typeof val === "string" && val.trim()) {
+            return val.trim();
+          }
+        }
+      }
+      return "";
+    };
+
+    const formName = findValue((name) => name === "name");
+    const formEmail = findValue(
+      (name, type) => name === "email" || type === "email",
+    );
+    const formPhone = findValue(
+      (name, type) => name === "phone" || type === "phone",
+    );
+
+    return {
+      name: formName || currentUser?.name || "",
+      email: formEmail || currentUser?.email || "",
+      phone:
+        formPhone ||
+        (currentUser &&
+        "phone" in currentUser &&
+        typeof currentUser.phone === "string"
+          ? currentUser.phone
+          : ""),
+    };
+  }, [normalizedFormFields, formValues, currentUser]);
 
   // ── Pagination handlers ───────────────────────────────────────────────────
   const handleNextPage = async () => {
@@ -276,7 +347,6 @@ export default function RegistrationForm({
   };
 
   const handleContinueToReview = () => {
-    // Client-side pure validation via validateRegistrationResponses
     const result = validateRegistrationResponses(
       visibleFormFields,
       formValues,
@@ -289,45 +359,50 @@ export default function RegistrationForm({
     setCurrentStep("checkout");
   };
 
-  const handleApplyCoupon = useCallback(
-    async (codeToApply: string) => {
-      setIsApplyingCoupon(true);
-      setCouponError("");
-      setCouponApplied(false);
-      try {
-        const data = await refreshAvailability(codeToApply);
-        if (data) {
-          setCouponApplied(true);
-        } else {
-          setCouponError("Invalid or expired coupon code.");
-        }
-      } catch {
-        setCouponError("Could not apply coupon code.");
-      } finally {
-        setIsApplyingCoupon(false);
-      }
+  const executeCheckout = useCallback(
+    async (authenticatedUser: RegistrationUser) => {
+      if (!selectedTicketTypeId) return;
+      await checkout.submitCheckout(
+        {
+          eventId: event.id,
+          code: orderQuote.appliedCode || undefined,
+          purchases: [
+            {
+              ticketTypeId: selectedTicketTypeId,
+              formResponses: buildFormResponses(
+                normalizedFormFields,
+                formValues,
+                selectedTicketTypeId,
+              ),
+            },
+          ],
+        },
+        authenticatedUser,
+      );
     },
-    [refreshAvailability],
+    [
+      selectedTicketTypeId,
+      checkout,
+      event.id,
+      orderQuote.appliedCode,
+      normalizedFormFields,
+      formValues,
+    ],
   );
 
   const handleFinalSubmit = async () => {
     if (!selectedTicketTypeId) return;
-    const purchases = [
-      {
-        ticketTypeId: selectedTicketTypeId,
-        formResponses: buildFormResponses(
-          normalizedFormFields,
-          formValues,
-          selectedTicketTypeId,
-        ),
-      },
-    ];
+    if (!currentUser) {
+      setIsOtpModalOpen(true);
+      return;
+    }
+    await executeCheckout(currentUser);
+  };
 
-    await checkout.submitCheckout({
-      eventId: event.id,
-      code: couponCode.trim() || undefined,
-      purchases,
-    });
+  const handleOtpVerified = async (verifiedUser: RegistrationUser) => {
+    setCurrentUser(verifiedUser);
+    setIsOtpModalOpen(false);
+    await executeCheckout(verifiedUser);
   };
 
   // ── If registration already completed ──────────────────────────────────────
@@ -376,23 +451,31 @@ export default function RegistrationForm({
     );
   }
 
+  if (activeTicketTypes.length === 0) {
+    return <EmptyState slug={event.slug} />;
+  }
+
   // ── Render Form ────────────────────────────────────────────────────────────
   return (
     <div className={styles.form}>
-      {/* 3-Step Breadcrumbs */}
+      {/* Step Breadcrumbs */}
       <div className={styles.stepBar} role="navigation" aria-label="Registration Steps">
-        <div
-          className={`${styles.stepItem} ${currentStep === "tickets" ? styles.stepItemActive : styles.stepItemDone}`}
-          onClick={() => setCurrentStep("tickets")}
-        >
-          <span
-            className={`${styles.stepNumber} ${currentStep === "tickets" ? styles.stepNumberActive : ""}`}
-          >
-            1
-          </span>
-          <span>Pass</span>
-        </div>
-        <span className={styles.stepDivider}>/</span>
+        {!isSingleTicket && (
+          <>
+            <div
+              className={`${styles.stepItem} ${currentStep === "tickets" ? styles.stepItemActive : styles.stepItemDone}`}
+              onClick={() => setCurrentStep("tickets")}
+            >
+              <span
+                className={`${styles.stepNumber} ${currentStep === "tickets" ? styles.stepNumberActive : ""}`}
+              >
+                1
+              </span>
+              <span>Pass</span>
+            </div>
+            <span className={styles.stepDivider}>/</span>
+          </>
+        )}
         <div
           className={`${styles.stepItem} ${currentStep === "form" ? styles.stepItemActive : currentStep === "checkout" ? styles.stepItemDone : ""}`}
           onClick={() => {
@@ -402,7 +485,7 @@ export default function RegistrationForm({
           <span
             className={`${styles.stepNumber} ${currentStep === "form" ? styles.stepNumberActive : ""}`}
           >
-            2
+            {isSingleTicket ? 1 : 2}
           </span>
           <span>Details</span>
         </div>
@@ -413,7 +496,7 @@ export default function RegistrationForm({
           <span
             className={`${styles.stepNumber} ${currentStep === "checkout" ? styles.stepNumberActive : ""}`}
           >
-            3
+            {isSingleTicket ? 2 : 3}
           </span>
           <span>Review</span>
         </div>
@@ -421,8 +504,8 @@ export default function RegistrationForm({
 
       {showApprovalBanner && <ApprovalBanner />}
 
-      {/* ── STEP 1: Ticket Selection ─────────────────────────────────────── */}
-      {currentStep === "tickets" && (
+      {/* ── STEP 1: Ticket Selection (only when multiple active tickets) ───── */}
+      {!isSingleTicket && currentStep === "tickets" && (
         <>
           <TicketSelector
             ticketTypes={activeTicketTypes}
@@ -463,14 +546,29 @@ export default function RegistrationForm({
                 <span className={styles.ticketBarPrice}>
                   {formatPrice(selectedTicket.price)}
                 </span>
-                <button
-                  type="button"
-                  onClick={handleChangeTicket}
-                  className={styles.changeTicketBtn}
-                >
-                  Change Ticket
-                </button>
+                {!isSingleTicket && (
+                  <button
+                    type="button"
+                    onClick={handleChangeTicket}
+                    className={styles.changeTicketBtn}
+                  >
+                    Change Ticket
+                  </button>
+                )}
               </div>
+            </div>
+          )}
+
+          {currentUser === null && (
+            <div className={styles.ticketBarLabel}>
+              Already registered?{" "}
+              <Link
+                to="/signin"
+                search={{ redirect: `/${event.slug}/form` }}
+                style={{ textDecoration: "underline" }}
+              >
+                Sign in
+              </Link>
             </div>
           )}
 
@@ -486,9 +584,9 @@ export default function RegistrationForm({
               onNext={handleNextPage}
               onBack={handleBackPage}
             />
-          ) : (
-            <AttendeePreview user={user} />
-          )}
+          ) : currentUser ? (
+            <AttendeePreview user={currentUser} />
+          ) : null}
 
           {Object.keys(validationErrors).length > 0 && (
             <div className={styles.errorBanner} role="alert">
@@ -514,14 +612,18 @@ export default function RegistrationForm({
       {currentStep === "checkout" && (
         <CheckoutReview
           selectedTicket={selectedTicket}
-          user={user}
-          formResponses={formValues}
-          couponCode={couponCode}
-          onCouponChange={setCouponCode}
-          onApplyCoupon={handleApplyCoupon}
-          isApplyingCoupon={isApplyingCoupon}
-          couponError={couponError}
-          couponApplied={couponApplied}
+          attendee={attendeeDetails}
+          quote={orderQuote.quote}
+          isQuoteLoading={orderQuote.isLoading}
+          quoteError={orderQuote.quoteError}
+          onRetryQuote={() => void orderQuote.refreshQuote()}
+          couponCode={orderQuote.couponCode}
+          onCouponChange={orderQuote.setCouponCode}
+          appliedCoupon={orderQuote.appliedCoupon}
+          onApplyCoupon={orderQuote.applyCoupon}
+          onRemoveCoupon={orderQuote.removeCoupon}
+          isApplyingCoupon={orderQuote.isLoading}
+          couponError={orderQuote.couponError}
           onEditDetails={() => setCurrentStep("form")}
           onSubmit={handleFinalSubmit}
           isSubmitting={checkout.isSubmitting}
@@ -529,6 +631,14 @@ export default function RegistrationForm({
           requireApproval={showApprovalBanner}
         />
       )}
+
+      <GuestOtpModal
+        isOpen={isOtpModalOpen}
+        onClose={() => setIsOtpModalOpen(false)}
+        initialEmail={attendeeDetails.email}
+        initialName={attendeeDetails.name}
+        onVerified={handleOtpVerified}
+      />
     </div>
   );
 }

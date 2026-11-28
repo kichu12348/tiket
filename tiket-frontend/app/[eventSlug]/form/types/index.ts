@@ -13,7 +13,7 @@ export interface RegistrationUser {
 
 export interface RegistrationFormProps {
   event: Event;
-  user: RegistrationUser;
+  user: RegistrationUser | null;
   ticketTypes: TicketType[];
   formFields: FormField[];
 }

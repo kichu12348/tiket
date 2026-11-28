@@ -250,7 +250,7 @@ export default function RegistrationCard({
         ) : (
           <>
             <div className={styles.welcomeText}>
-              Please sign in or register to join this event.
+              Reserve your spot for this event.
               {availability?.remaining !== null &&
                 availability?.remaining !== undefined && (
                   <span
@@ -267,12 +267,13 @@ export default function RegistrationCard({
                 )}
             </div>
             <Link
-              to="/signin"
-              search={{ redirect: `/${event.slug}/form` }}
+              to="/$eventSlug/form"
+              params={{ eventSlug: event.slug }}
+              search={selectedTicket ? { t: selectedTicket.id } : undefined}
               className={styles.joinBtn}
               style={{ textAlign: "center" }}
             >
-              Sign In to Register
+              {event.requireApproval ? "Request to Join" : "Register"}
             </Link>
           </>
         )}

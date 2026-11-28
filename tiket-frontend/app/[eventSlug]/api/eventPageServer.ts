@@ -49,7 +49,7 @@ export interface RegistrationFormData {
   notFound?: boolean;
   redirectTo?: string;
   event?: Event;
-  user?: AuthenticatedUser;
+  user?: AuthenticatedUser | null;
   ticketTypes?: TicketType[];
   formFields?: FormField[];
 }
@@ -64,9 +64,6 @@ export const fetchRegistrationFormData = createServerFn({ method: "GET" })
     }
 
     const user = token ? await getMe(token) : null;
-    if (!user) {
-      return { redirectTo: `/signin?redirect=/${slug}/form` };
-    }
 
     if (event.isAssociated) {
       return { redirectTo: `/edit/${event.id}/overview` };

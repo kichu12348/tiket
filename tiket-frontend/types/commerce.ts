@@ -14,13 +14,27 @@ export interface PriceLine {
   platformFeePaise: number;
   feeTaxPaise: number;
   totalPaise: number;
+  passFeeToCustomer?: boolean;
   organizerNetPaise?: number;
+}
+export interface QuoteCoupon {
+  code: string;
+  kind: "percent" | "fixed" | "access";
+  value: number;
+  ticketTypeIds: string[];
 }
 export interface Quote {
   totalPaise: number;
   currency: string;
   lines: PriceLine[];
-  policy: { version: string };
+  policy: {
+    version: string;
+    ticketTaxBps?: number;
+    platformFeeBps?: number;
+    platformFeePaise?: number;
+    feeTaxBps?: number;
+  };
+  coupon?: QuoteCoupon | null;
 }
 export interface Refund {
   id: string;

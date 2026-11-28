@@ -8,10 +8,7 @@ import {
 import { verifyPayment } from "@/api/payments";
 import { cancelPendingOrder, loadRazorpayScript } from "@/lib/razorpay";
 import { getErrorMessage } from "@/lib/errors";
-import type {
-  CreateOrderPayload,
-  CreateOrderResponse,
-} from "@/types/order";
+import type { CreateOrderPayload, CreateOrderResponse } from "@/types/order";
 
 export interface ActiveBuyerOrder {
   id: string;
@@ -21,10 +18,14 @@ export interface ActiveBuyerOrder {
   ticketTypeName: string | null;
 }
 
-export function useCheckout(
-  eventId: string,
-  user: { id: string; name: string; email: string; phone?: string },
-) {
+export interface CheckoutUser {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+}
+
+export function useCheckout(eventId: string, user: CheckoutUser | null) {
   const { Razorpay } = useRazorpay();
   const [activeOrder, setActiveOrder] = useState<ActiveBuyerOrder | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -35,10 +36,7 @@ export function useCheckout(
   const [createdOrderResponse, setCreatedOrderResponse] =
     useState<CreateOrderResponse | null>(null);
 
-  const storageKey = `${user?.id || "guest"}_${eventId}`;
-
-  // 1. Check order status ONCE on mount without setInterval polling
-  const checkActiveOrder = useCallback(async () => {
+  const fetchActiveOrder = useCallback(async () => {
     if (!eventId) return null;
     try {
       const res: EventOrderStatusResponse = await getEventOrderStatus(eventId);
@@ -55,14 +53,25 @@ export function useCheckout(
     }
   }, [eventId]);
 
+  // 1. Check order status ONCE on mount only when signed in
+  const checkActiveOrder = useCallback(async () => {
+    if (!eventId || !user) return null;
+    return fetchActiveOrder();
+  }, [eventId, user, fetchActiveOrder]);
+
   useEffect(() => {
     void checkActiveOrder();
   }, [checkActiveOrder]);
 
   // 2. Submit Checkout (Called ONLY when clicking the final Pay / Register button)
   const submitCheckout = useCallback(
-    async (payload: CreateOrderPayload): Promise<boolean> => {
+    async (
+      payload: CreateOrderPayload,
+      authenticatedUser?: CheckoutUser | null,
+    ): Promise<boolean> => {
       if (isSubmitting) return false;
+      const effectiveUser = authenticatedUser ?? user;
+      const effectiveStorageKey = `${effectiveUser?.id || "guest"}_${eventId}`;
       setIsSubmitting(true);
       setErrorMessage("");
 
@@ -78,13 +87,14 @@ export function useCheckout(
           // Free order: completes immediately
           if (typeof window !== "undefined") {
             try {
-              localStorage.removeItem(storageKey);
+              localStorage.removeItem(effectiveStorageKey);
+              localStorage.removeItem(`guest_${eventId}`);
             } catch {}
           }
           if (ticketId) {
             setCompletedTicketId(ticketId);
           }
-          await checkActiveOrder();
+          await fetchActiveOrder();
           setIsSubmitting(false);
           return true;
         }
@@ -110,9 +120,9 @@ export function useCheckout(
             name: "Tiket",
             order_id: razorpayOrder.id,
             prefill: {
-              name: user.name || "",
-              email: user.email || "",
-              contact: user.phone || "",
+              name: effectiveUser?.name || "",
+              email: effectiveUser?.email || "",
+              contact: effectiveUser?.phone || "",
             },
             handler: async (res) => {
               paymentHandled = true;
@@ -129,7 +139,8 @@ export function useCheckout(
 
                 if (typeof window !== "undefined") {
                   try {
-                    localStorage.removeItem(storageKey);
+                    localStorage.removeItem(effectiveStorageKey);
+                    localStorage.removeItem(`guest_${eventId}`);
                   } catch {}
                 }
 
@@ -138,7 +149,7 @@ export function useCheckout(
                 }
 
                 // Check active order ONCE immediately after payment verification
-                await checkActiveOrder();
+                await fetchActiveOrder();
                 setIsSubmitting(false);
                 resolve(true);
               } catch (err) {
@@ -178,7 +189,7 @@ export function useCheckout(
         return false;
       }
     },
-    [isSubmitting, Razorpay, user, storageKey, checkActiveOrder],
+    [isSubmitting, Razorpay, user, eventId, fetchActiveOrder],
   );
 
   const resetCheckout = useCallback(() => {

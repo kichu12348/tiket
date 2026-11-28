@@ -1,6 +1,14 @@
 import api from "@/lib/api";
 import { API_ENDPOINTS } from "@/constants/config";
+import type { Quote } from "@/types/commerce";
 import type { CreateOrderPayload, CreateOrderResponse } from "@/types/order";
+
+export const quoteOrder = async (
+  payload: CreateOrderPayload,
+): Promise<Quote> => {
+  const response = await api.post(API_ENDPOINTS.ORDERS.QUOTE, payload);
+  return response.data;
+};
 
 export const createOrder = async (
   payload: CreateOrderPayload,

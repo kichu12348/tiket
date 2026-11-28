@@ -114,11 +114,12 @@ function registrationOpen(event: typeof events.$inferSelect) {
 async function cart(
   tx: Transaction,
   body: CheckoutBody,
-  userId: string,
+  userId: string | null,
   complimentary: boolean,
+  skipFormValidation = false,
 ) {
   const event = await lockEvent(tx, body.eventId);
-  if (!complimentary) {
+  if (!complimentary && userId) {
     const [member] = await tx
       .select({ id: eventTeamMembers.id })
       .from(eventTeamMembers)
@@ -136,45 +137,50 @@ async function cart(
       );
   }
   registrationOpen(event);
-  const [buyer] = await tx
-    .select({ id: users.id, email: users.email })
-    .from(users)
-    .where(eq(users.id, userId))
-    .limit(1);
-  if (!buyer) throw new HttpError(404, "User account not found.");
+  if (userId) {
+    const [buyer] = await tx
+      .select({ id: users.id, email: users.email })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+    if (!buyer) throw new HttpError(404, "User account not found.");
 
-  await assertNotBlacklisted(
-    tx,
-    { id: event.id, organizationId: event.organizationId },
-    { id: buyer.id, email: buyer.email },
-  );
+    await assertNotBlacklisted(
+      tx,
+      { id: event.id, organizationId: event.organizationId },
+      { id: buyer.id, email: buyer.email },
+    );
+  }
 
   if (
     event.maxTicketsPerUser !== null &&
     event.maxTicketsPerUser !== undefined
   ) {
-    const [existingTickets] = await tx
-      .select({ count: sql<number>`count(*)::int` })
-      .from(tickets)
-      .innerJoin(orders, eq(tickets.orderId, orders.id))
-      .where(
-        and(
-          eq(tickets.eventId, event.id),
-          eq(tickets.userId, userId),
-          or(
-            and(
-              eq(orders.reservationState, "confirmed"),
-              inArray(tickets.status, ["active", "used", "pending_approval"]),
-            ),
-            and(
-              eq(orders.reservationState, "held"),
-              gt(orders.expiresAt, sql`now()`),
-              eq(tickets.status, "pending"),
+    let existingCount = 0;
+    if (userId) {
+      const [existingTickets] = await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(tickets)
+        .innerJoin(orders, eq(tickets.orderId, orders.id))
+        .where(
+          and(
+            eq(tickets.eventId, event.id),
+            eq(tickets.userId, userId),
+            or(
+              and(
+                eq(orders.reservationState, "confirmed"),
+                inArray(tickets.status, ["active", "used", "pending_approval"]),
+              ),
+              and(
+                eq(orders.reservationState, "held"),
+                gt(orders.expiresAt, sql`now()`),
+                eq(tickets.status, "pending"),
+              ),
             ),
           ),
-        ),
-      );
-    const existingCount = Number(existingTickets?.count || 0);
+        );
+      existingCount = Number(existingTickets?.count || 0);
+    }
     if (existingCount + body.purchases.length > event.maxTicketsPerUser) {
       throw new HttpError(409, "Ticket limit per user exceeded.");
     }
@@ -223,29 +229,32 @@ async function cart(
       tier.maxPerUser !== null &&
       tier.maxPerUser !== undefined
     ) {
-      const [existingTierTickets] = await tx
-        .select({ count: sql<number>`count(*)::int` })
-        .from(tickets)
-        .innerJoin(orders, eq(tickets.orderId, orders.id))
-        .where(
-          and(
-            eq(tickets.eventId, event.id),
-            eq(tickets.ticketTypeId, tier.id),
-            eq(tickets.userId, userId),
-            or(
-              and(
-                eq(orders.reservationState, "confirmed"),
-                inArray(tickets.status, ["active", "used", "pending_approval"]),
-              ),
-              and(
-                eq(orders.reservationState, "held"),
-                gt(orders.expiresAt, sql`now()`),
-                eq(tickets.status, "pending"),
+      let existingTierCount = 0;
+      if (userId) {
+        const [existingTierTickets] = await tx
+          .select({ count: sql<number>`count(*)::int` })
+          .from(tickets)
+          .innerJoin(orders, eq(tickets.orderId, orders.id))
+          .where(
+            and(
+              eq(tickets.eventId, event.id),
+              eq(tickets.ticketTypeId, tier.id),
+              eq(tickets.userId, userId),
+              or(
+                and(
+                  eq(orders.reservationState, "confirmed"),
+                  inArray(tickets.status, ["active", "used", "pending_approval"]),
+                ),
+                and(
+                  eq(orders.reservationState, "held"),
+                  gt(orders.expiresAt, sql`now()`),
+                  eq(tickets.status, "pending"),
+                ),
               ),
             ),
-          ),
-        );
-      const existingTierCount = Number(existingTierTickets?.count || 0);
+          );
+        existingTierCount = Number(existingTierTickets?.count || 0);
+      }
       const purchaseTierCount = body.purchases.filter(
         (p) => p.ticketTypeId === tier.id,
       ).length;
@@ -264,7 +273,7 @@ async function cart(
           !coupon.ticketTypeIds.includes(tier.id)))
     )
       throw new HttpError(403, "An eligible access code is required.");
-    if (!complimentary) {
+    if (!complimentary && !skipFormValidation) {
       validateFormResponses(
         fields,
         purchase.formResponses,
@@ -314,14 +323,25 @@ async function cart(
     ...pricing,
   };
 }
-export async function quoteCheckout(body: CheckoutBody, userId: string) {
+export async function quoteCheckout(
+  body: CheckoutBody,
+  userId: string | null,
+) {
   return db.transaction(async (tx) => {
-    const result = await cart(tx, body, userId, false);
+    const result = await cart(tx, body, userId, false, true);
     return {
       totalPaise: result.totalPaise,
       currency: "INR",
       lines: result.lines,
       policy: result.policy,
+      coupon: result.coupon
+        ? {
+            code: result.coupon.code,
+            kind: result.coupon.kind,
+            value: result.coupon.value,
+            ticketTypeIds: result.coupon.ticketTypeIds,
+          }
+        : null,
     };
   });
 }

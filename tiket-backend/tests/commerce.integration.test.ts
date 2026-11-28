@@ -949,4 +949,83 @@ integration("commerce against PostgreSQL", () => {
       { label: "Company", value: "Tiket Labs" },
     ]);
   });
+
+  test("quoteOrder works without auth (guest) and with auth, applying coupons and keeping createOrder authenticated", async () => {
+    const f = await fixture("500.00", 10);
+    await db.insert(coupons).values([
+      {
+        eventId: f.event.id,
+        code: "SAVE100",
+        kind: "fixed",
+        value: 10000,
+        isActive: true,
+      },
+      {
+        eventId: f.event.id,
+        code: "EXPIRED",
+        kind: "fixed",
+        value: 5000,
+        isActive: true,
+        endsAt: new Date(Date.now() - 60_000),
+      },
+    ]);
+
+    const guestQuote = await app.inject({
+      method: "POST",
+      url: "/api/orders/quote",
+      payload: {
+        eventId: f.event.id,
+        code: "save100",
+        purchases: [{ ticketTypeId: f.tier.id }],
+      },
+    });
+    expect(guestQuote.statusCode).toBe(200);
+    const guestBody = guestQuote.json();
+    expect(guestBody.totalPaise).toBe(40000);
+    expect(guestBody.currency).toBe("INR");
+    expect(guestBody.lines[0]).toMatchObject({
+      ticketTypeId: f.tier.id,
+      unitPricePaise: 50000,
+      discountPaise: 10000,
+      totalPaise: 40000,
+      passFeeToCustomer: true,
+    });
+    expect(guestBody.coupon).toMatchObject({
+      code: "SAVE100",
+      kind: "fixed",
+      value: 10000,
+    });
+
+    const invalidCouponQuote = await app.inject({
+      method: "POST",
+      url: "/api/orders/quote",
+      payload: {
+        eventId: f.event.id,
+        code: "EXPIRED",
+        purchases: [{ ticketTypeId: f.tier.id }],
+      },
+    });
+    expect(invalidCouponQuote.statusCode).toBe(400);
+
+    const authQuote = await app.inject({
+      method: "POST",
+      url: "/api/orders/quote",
+      headers: token(buyer),
+      payload: {
+        eventId: f.event.id,
+        purchases: [{ ticketTypeId: f.tier.id }],
+      },
+    });
+    expect(authQuote.statusCode).toBe(200);
+    expect(authQuote.json().totalPaise).toBe(50000);
+    expect(authQuote.json().coupon).toBeNull();
+
+    const unauthCreate = await app.inject({
+      method: "POST",
+      url: "/api/orders",
+      headers: { "idempotency-key": randomUUID() },
+      payload: f.body,
+    });
+    expect(unauthCreate.statusCode).toBe(401);
+  });
 });

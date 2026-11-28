@@ -101,8 +101,16 @@ export async function createOrder(
 export async function quoteOrder(
   request: FastifyRequest<{ Body: CheckoutBody }>,
 ) {
-  await request.jwtVerify();
-  return quoteCheckout(request.body, (request.user as { id: string }).id);
+  let userId: string | null = null;
+  if (request.headers.authorization) {
+    try {
+      await request.jwtVerify();
+      userId = (request.user as { id: string }).id;
+    } catch {
+      userId = null;
+    }
+  }
+  return quoteCheckout(request.body, userId);
 }
 
 export async function getOrder(
