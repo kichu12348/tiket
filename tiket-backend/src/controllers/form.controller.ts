@@ -156,20 +156,7 @@ export const createField = async (
     }
 
     const body = request.body;
-    const createdField: FormFieldDefinition = {
-      id: uuidv7(),
-      eventId,
-      name: body.name,
-      label: body.label,
-      fieldType: body.fieldType,
-      isRequired: body.isRequired ?? true,
-      isLocked: body.isLocked ?? false,
-      options: body.options ?? null,
-      conditions: body.conditions ?? null,
-      sortOrder: body.sortOrder ?? 0,
-      page: body.page ?? 1,
-      createdAt: new Date().toISOString(),
-    };
+    let createdField!: FormFieldDefinition;
 
     await db.transaction(async (tx) => {
       const [existingForm] = await tx
@@ -178,8 +165,30 @@ export const createField = async (
         .where(eq(forms.eventId, eventId))
         .for("update");
 
+      const existingFields = existingForm?.fields || [];
+      const nextSortOrder =
+        body.sortOrder ??
+        (existingFields.length > 0
+          ? Math.max(...existingFields.map((f) => f.sortOrder ?? 0)) + 1
+          : 0);
+
+      createdField = {
+        id: uuidv7(),
+        eventId,
+        name: body.name,
+        label: body.label,
+        fieldType: body.fieldType,
+        isRequired: body.isRequired ?? true,
+        isLocked: body.isLocked ?? false,
+        options: body.options ?? null,
+        conditions: body.conditions ?? null,
+        sortOrder: nextSortOrder,
+        page: body.page ?? 1,
+        createdAt: new Date().toISOString(),
+      };
+
       if (existingForm) {
-        const updatedFields = [...(existingForm.fields || []), createdField];
+        const updatedFields = [...existingFields, createdField];
         await tx
           .update(forms)
           .set({
