@@ -6,10 +6,16 @@ import RegistrationForm from "../index";
 import { normalizeAndSortFormFields } from "../utils";
 import api from "@/lib/api";
 import * as authServer from "@/api/authServer";
+import * as availabilityHooks from "@/hooks/useAvailability";
 import { API_ENDPOINTS } from "@/constants/config";
 import type { Event } from "@/types/event";
 import type { TicketType } from "@/types/ticketType";
 import type { FormField } from "@/types/form";
+import type { CreateOrderPayload } from "@/types/order";
+import {
+  parseTicketCart,
+  ticketSelectionSearchSchema,
+} from "../../../../utils/ticketSelection";
 
 const baseEvent: Event = {
   id: "evt-guest-1",
@@ -83,7 +89,25 @@ const formFields: FormField[] = [
   },
 ];
 
-describe("RegistrationForm guest-first & single-ticket flow", () => {
+const workshop = {
+  ...singleFreeTicket,
+  id: "11111111-1111-4111-8111-111111111111",
+  name: "Workshop",
+  price: "200.00",
+  maxPerUser: null,
+};
+const community = {
+  ...singleFreeTicket,
+  id: "22222222-2222-4222-8222-222222222222",
+  name: "Community",
+  maxPerUser: null,
+};
+const cart = [
+  { ticketTypeId: workshop.id, quantity: 2 },
+  { ticketTypeId: community.id, quantity: 1 },
+];
+
+describe("RegistrationForm guest-first and ticket handoff", () => {
   const spies: { mockRestore: () => void }[] = [];
 
   afterEach(() => {
@@ -200,15 +224,17 @@ describe("RegistrationForm guest-first & single-ticket flow", () => {
     const otpSendSpy = spyOn(authServer, "otpSendServer").mockResolvedValue({
       message: "OTP sent successfully",
     });
-    const otpVerifySpy = spyOn(authServer, "otpVerifyServer").mockResolvedValue({
-      token: "jwt-guest-token",
-      message: "Login successful",
-      user: {
-        id: "user-guest-1",
-        name: "Priya Sharma",
-        email: "priya@example.com",
+    const otpVerifySpy = spyOn(authServer, "otpVerifyServer").mockResolvedValue(
+      {
+        token: "jwt-guest-token",
+        message: "Login successful",
+        user: {
+          id: "user-guest-1",
+          name: "Priya Sharma",
+          email: "priya@example.com",
+        },
       },
-    });
+    );
     spies.push(otpSendSpy, otpVerifySpy);
 
     render(
@@ -232,7 +258,9 @@ describe("RegistrationForm guest-first & single-ticket flow", () => {
     fireEvent.change(emailInput, { target: { value: "priya@example.com" } });
 
     // Continue to Checkout Review
-    fireEvent.click(screen.getByRole("button", { name: /Continue to Review/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /Continue to Review/i }),
+    );
 
     await waitFor(() => {
       expect(screen.getByText("Review & Confirm")).toBeInTheDocument();
@@ -291,6 +319,260 @@ describe("RegistrationForm guest-first & single-ticket flow", () => {
           "Idempotency-Key": expect.any(String),
         }),
       }),
+    );
+  });
+
+  test("honors an explicit legacy ticket link when multiple tiers exist", () => {
+    spies.push(spyOn(api, "get").mockResolvedValue({ data: null } as never));
+    render(
+      <RegistrationForm
+        event={baseEvent}
+        user={null}
+        ticketTypes={[workshop, community]}
+        formFields={formFields}
+        selection={{ t: community.id }}
+      />,
+    );
+    expect(screen.getByText("Community")).toBeInTheDocument();
+    expect(screen.queryByText("Workshop")).toBeNull();
+    expect(screen.getByRole("link", { name: "Change Ticket" })).toHaveAttribute(
+      "href",
+      `/${baseEvent.slug}?t=${community.id}`,
+    );
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      `/signin?redirect=%2F${baseEvent.slug}%2Fform%3Ft%3D${community.id}`,
+    );
+  });
+
+  test("rejects malformed cart quantities, UUIDs and duplicate tiers", () => {
+    expect(parseTicketCart(JSON.stringify(cart))).toEqual(cart);
+    expect(ticketSelectionSearchSchema.parse({ cart }).cart).toBe(
+      JSON.stringify(cart),
+    );
+    expect(parseTicketCart(JSON.stringify([cart[0], cart[0]]))).toBeNull();
+    expect(
+      parseTicketCart(
+        JSON.stringify([{ ticketTypeId: "bad-id", quantity: 2 }]),
+      ),
+    ).toBeNull();
+    expect(
+      parseTicketCart(JSON.stringify([{ ...cart[0], quantity: 1.5 }])),
+    ).toBeNull();
+    expect(
+      parseTicketCart(JSON.stringify([{ ...cart[0], quantity: 20 }, cart[1]])),
+    ).toBeNull();
+  });
+
+  test("returns a stale cart to the event page when refreshed tier stock falls", () => {
+    const availability = {
+      version: 1,
+      remaining: 10,
+      serverTime: new Date().toISOString(),
+      tiers: [
+        { ...workshop, remaining: 1 },
+        { ...community, remaining: 5 },
+      ],
+    };
+    const initial = {
+      availability: null,
+      refreshAvailability: async () => availability,
+      remaining: null,
+      version: 0,
+      tiers: [],
+      serverTime: "",
+    };
+    const hook = spyOn(availabilityHooks, "useAvailability").mockReturnValue(
+      initial,
+    );
+    spies.push(hook);
+    const props = {
+      event: baseEvent,
+      user: null,
+      ticketTypes: [workshop, community],
+      formFields,
+      selection: { cart: JSON.stringify(cart) },
+    };
+    const { rerender } = render(<RegistrationForm {...props} />);
+    expect(
+      screen.getByRole("button", { name: "Continue to Review" }),
+    ).toBeInTheDocument();
+    hook.mockReturnValue({ ...initial, ...availability, availability });
+    rerender(<RegistrationForm {...props} />);
+    expect(
+      screen.getByText(/Your selection is no longer available/),
+    ).toBeInTheDocument();
+    const href =
+      screen
+        .getByRole("link", { name: "Back to Event" })
+        .getAttribute("href") ?? "";
+    expect(new URL(href, "http://localhost").searchParams.get("cart")).toBe(
+      JSON.stringify(cart),
+    );
+    expect(
+      screen.queryByRole("button", { name: "Continue to Review" }),
+    ).toBeNull();
+  });
+
+  test("quotes and submits the same cart with shared, tier-specific answers and lists every pass", async () => {
+    let created = false;
+    const issuedPasses = [
+      { ticketId: "pass-1", ticketTypeName: "Workshop" },
+      { ticketId: "pass-2", ticketTypeName: "Workshop" },
+      { ticketId: "pass-3", ticketTypeName: "Community" },
+    ];
+    const getSpy = spyOn(api, "get").mockImplementation(
+      async (url) =>
+        ({
+          data:
+            url === API_ENDPOINTS.COMMERCE.AVAILABILITY(baseEvent.id)
+              ? {
+                  version: 1,
+                  remaining: 10,
+                  serverTime: new Date().toISOString(),
+                  tiers: [
+                    { ...workshop, remaining: 5 },
+                    { ...community, remaining: 5 },
+                  ],
+                }
+              : created
+                ? {
+                    hasActiveOrder: true,
+                    order: {
+                      id: "order-1",
+                      status: "completed",
+                      passes: issuedPasses,
+                    },
+                  }
+                : { hasActiveOrder: false, order: null },
+        }) as never,
+    );
+    const postSpy = spyOn(api, "post").mockImplementation(
+      async (url, data) => {
+        if (url === API_ENDPOINTS.ORDERS.QUOTE) {
+          const payload = data as CreateOrderPayload;
+          const discounted = Boolean(payload.code);
+          return {
+            data: {
+              totalPaise: discounted ? 0 : 41700,
+              currency: "INR",
+              policy: { version: "1" },
+              coupon: discounted
+                ? {
+                    code: "FREE",
+                    kind: "fixed",
+                    value: 40000,
+                    ticketTypeIds: [],
+                  }
+                : null,
+              lines: payload.purchases.map(({ ticketTypeId }) => ({
+                ticketTypeId,
+                unitPricePaise: ticketTypeId === workshop.id ? 20000 : 0,
+                discountPaise:
+                  discounted && ticketTypeId === workshop.id ? 20000 : 0,
+                platformFeePaise:
+                  !discounted && ticketTypeId === workshop.id ? 850 : 0,
+              })),
+            },
+          } as never;
+        }
+        created = true;
+        return {
+          data: {
+            order: { id: "order-1", status: "completed", totalAmount: "0.00" },
+            ticketId: "pass-1",
+          },
+        } as never;
+      },
+    );
+    spies.push(getSpy, postSpy);
+    const question: FormField = {
+      ...formFields[0]!,
+      id: "field-experience",
+      name: "experience",
+      label: "Workshop Experience",
+      isRequired: false,
+      conditions: {
+        match: "all",
+        thenAction: "require",
+        elseAction: "hide",
+        rules: [
+          {
+            sourceType: "ticketType",
+            sourceId: "ticketTypeId",
+            operator: "equals",
+            value: workshop.id,
+          },
+        ],
+      },
+    };
+    render(
+      <RegistrationForm
+        event={baseEvent}
+        user={{ id: "buyer", name: "Priya Sharma", email: "priya@example.com" }}
+        ticketTypes={[workshop, community]}
+        formFields={[...formFields, question]}
+        selection={{ cart: JSON.stringify(cart) }}
+      />,
+    );
+    expect(screen.getAllByLabelText(/Workshop Experience/)).toHaveLength(1);
+    const next = screen.getByRole("button", { name: "Continue to Review" });
+    fireEvent.click(next);
+    expect(
+      await screen.findByText(/Workshop Experience is required/),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Workshop Experience/), {
+      target: { value: "Beginner" },
+    });
+    fireEvent.click(next);
+    expect(
+      await screen.findByRole("button", { name: "Pay ₹417.00" }),
+    ).toBeEnabled();
+    expect(screen.getByText("Workshop × 2")).toBeInTheDocument();
+    expect(screen.getByText("Community")).toBeInTheDocument();
+    const shared = [
+      { fieldId: "field-name", responseValue: "Priya Sharma" },
+      { fieldId: "field-email", responseValue: "priya@example.com" },
+    ];
+    const workshopItem = {
+      ticketTypeId: workshop.id,
+      formResponses: [
+        ...shared,
+        { fieldId: question.id, responseValue: "Beginner" },
+      ],
+    };
+    const purchases = [
+      workshopItem,
+      workshopItem,
+      { ticketTypeId: community.id, formResponses: shared },
+    ];
+    expect(postSpy).toHaveBeenCalledWith(API_ENDPOINTS.ORDERS.QUOTE, {
+      eventId: baseEvent.id,
+      purchases,
+      code: undefined,
+    });
+    fireEvent.change(screen.getByPlaceholderText("Enter coupon code"), {
+      target: { value: "FREE" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    const register = await screen.findByRole("button", {
+      name: "Register Now",
+    });
+    await waitFor(() => expect(register).toBeEnabled());
+    fireEvent.click(register);
+    expect(
+      await screen.findByRole("link", { name: "View Workshop Pass 1" }),
+    ).toHaveAttribute("href", "/passes/pass-1");
+    expect(
+      screen.getByRole("link", { name: "View Workshop Pass 2" }),
+    ).toHaveAttribute("href", "/passes/pass-2");
+    expect(
+      screen.getByRole("link", { name: "View Community Pass 3" }),
+    ).toHaveAttribute("href", "/passes/pass-3");
+    expect(postSpy).toHaveBeenCalledWith(
+      API_ENDPOINTS.ORDERS.CREATE,
+      { eventId: baseEvent.id, purchases, code: "FREE" },
+      expect.anything(),
     );
   });
 

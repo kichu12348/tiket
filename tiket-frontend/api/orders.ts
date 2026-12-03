@@ -28,6 +28,7 @@ export interface EventOrderStatusResponse {
     totalAmount: string;
     ticketId: string | null;
     ticketTypeName: string | null;
+    passes?: { ticketId: string; ticketTypeName: string }[];
   } | null;
 }
 

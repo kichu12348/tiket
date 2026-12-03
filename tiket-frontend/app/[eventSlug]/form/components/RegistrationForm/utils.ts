@@ -348,9 +348,21 @@ export function groupFieldsByPage(fields: FormField[]): {
  * Derives a Zod schema from an array of FormField definitions and live conditional rules.
  * Validates each field type in 100% compliance with tiket-backend validateFormResponses.
  */
+export function getSharedFieldAction(
+  field: FormField,
+  answers: Map<string, string>,
+  ticketTypeIds: readonly (string | undefined)[],
+) {
+  const actions = ticketTypeIds.map((ticketTypeId) => getFieldAction(field, answers, ticketTypeId));
+  if (actions.some((action) => action === "require" || (action === "show" && field.isRequired))) {
+    return "require";
+  }
+  return actions.some((action) => action !== "hide") ? "optional" : "hide";
+}
+
 export function buildZodSchema(
   fields: FormField[],
-  ticketTypeId?: string,
+  ticketTypeId?: string | readonly string[],
 ): z.ZodTypeAny {
   const shape: z.ZodRawShape = {};
 
@@ -373,7 +385,9 @@ export function buildZodSchema(
     }
 
     for (const field of fields) {
-      const action = getFieldAction(field, answers, ticketTypeId);
+      const action = getSharedFieldAction(field, answers,
+        typeof ticketTypeId === "string" || ticketTypeId === undefined ? [ticketTypeId] : ticketTypeId,
+      );
       if (action === "hide") {
         // Hidden field: do not validate or issue any errors
         continue;
@@ -384,8 +398,7 @@ export function buildZodSchema(
       const items: string[] = Array.isArray(val) ? (val as string[]) : [];
       const trimmed = typeof val === "string" ? val.trim() : "";
 
-      const isReq =
-        action === "require" || (action === "show" && field.isRequired);
+      const isReq = action === "require";
 
       const opts =
         field.options &&

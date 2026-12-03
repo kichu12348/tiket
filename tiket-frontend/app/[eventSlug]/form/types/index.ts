@@ -2,6 +2,7 @@ import type { Control, FieldValues, FieldErrors, FieldError } from "react-hook-f
 import type { TicketType } from "@/types/ticketType";
 import type { FormField } from "@/types/form";
 import type { Event } from "@/types/event";
+import type { TicketSelectionSearch } from "../../utils/ticketSelection";
 
 // ─── Registration Form Type Contracts ──────────────────────────────────────────
 
@@ -16,6 +17,7 @@ export interface RegistrationFormProps {
   user: RegistrationUser | null;
   ticketTypes: TicketType[];
   formFields: FormField[];
+  selection?: TicketSelectionSearch;
 }
 
 export interface FieldRendererProps {
@@ -59,6 +61,9 @@ export interface SuccessCardProps {
 
 export interface EmptyStateProps {
   slug: string;
+  search?: TicketSelectionSearch;
+  stale?: boolean;
+  canChange?: boolean;
 }
 
 export type SubmitStep = "idle" | "submitting" | "success" | "error";

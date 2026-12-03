@@ -1,10 +1,17 @@
 import type { TicketType } from "./ticketType";
 import type { Order } from "./order";
+
+export type AvailabilityTier = TicketType & {
+  remaining: number | null;
+  salesStart?: string | null;
+  salesEnd?: string | null;
+};
+
 export interface Availability {
   version: number;
   remaining: number | null;
   serverTime: string;
-  tiers: (TicketType & { remaining: number | null })[];
+  tiers: AvailabilityTier[];
 }
 export interface PriceLine {
   ticketTypeId: string;

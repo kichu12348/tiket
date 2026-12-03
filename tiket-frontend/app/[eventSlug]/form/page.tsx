@@ -3,6 +3,7 @@ import { Link, getRouteApi } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 import type { RegistrationFormData } from "@/app/[eventSlug]/api/eventPageServer";
 import RegistrationForm from "@/app/[eventSlug]/form/components/RegistrationForm";
+import { getRegistrationSearch } from "./components/RegistrationForm/functions/registrationTickets";
 import styles from "@/app/[eventSlug]/form/RegistrationFormPage.module.css";
 
 const routeApi = getRouteApi("/$eventSlug/form");
@@ -10,6 +11,7 @@ const routeApi = getRouteApi("/$eventSlug/form");
 export default function RegistrationFormPage() {
   const data = routeApi.useLoaderData() as Required<RegistrationFormData>;
   const { event, user, ticketTypes, formFields } = data;
+  const selection = getRegistrationSearch(routeApi.useSearch());
 
   return (
     <div
@@ -26,6 +28,7 @@ export default function RegistrationFormPage() {
           <Link
             to="/$eventSlug"
             params={{ eventSlug: event.slug }}
+            search={selection}
             className={styles.backBtn}
           >
             <ChevronLeft size={18} />
@@ -49,6 +52,7 @@ export default function RegistrationFormPage() {
           user={user}
           ticketTypes={ticketTypes}
           formFields={formFields}
+          selection={selection}
         />
       </div>
     </div>

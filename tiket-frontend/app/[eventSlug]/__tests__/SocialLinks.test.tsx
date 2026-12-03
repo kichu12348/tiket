@@ -12,10 +12,6 @@ import type { Event, EventSocialLinks } from "@/types/event";
 import { testRouterState } from "@/testing-library";
 
 // Mock child components that might need Google Maps or complex contexts
-mock.module("../components/RegistrationCard", () => ({
-  default: () => <div data-testid="mock-registration-card" />,
-}));
-
 mock.module("../components/EventLocation", () => ({
   default: () => <div data-testid="mock-event-location" />,
 }));

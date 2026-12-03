@@ -25,6 +25,7 @@ const routeApi = getRouteApi("/$eventSlug/");
 
 export default function EventPage() {
   const data = routeApi.useLoaderData();
+  const ticketSelection = routeApi.useSearch();
   const { event, user, hosts, availability } = data;
   const isAssociated = Boolean(event.isAssociated);
 
@@ -358,10 +359,12 @@ export default function EventPage() {
 
             {/* Registration Card Component */}
             <RegistrationCard
+              key={JSON.stringify([event.id, ticketSelection.t, ticketSelection.cart])}
               event={event}
               user={user}
               isAssociated={isAssociated}
               availability={availability}
+              initialSelection={ticketSelection}
             />
 
             {/* About Section */}

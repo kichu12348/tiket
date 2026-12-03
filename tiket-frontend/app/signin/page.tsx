@@ -65,7 +65,7 @@ export default function SigninPage() {
       if (!otp) return;
       const res = await verifyOtp(email, otp);
       if (res.success) {
-        navigate({ to: returnTo() });
+        navigate({ href: returnTo() });
       }
       return;
     }
@@ -90,7 +90,7 @@ export default function SigninPage() {
     if (res.needsName) {
       setNeedsName(true);
     } else if (res.success) {
-      navigate({ to: returnTo() });
+      navigate({ href: returnTo() });
     }
   };
 
@@ -269,6 +269,7 @@ export default function SigninPage() {
           <div className={styles.socialGroup}>
             <GoogleSignInButton
               redirect={returnTo()}
+              onSuccess={() => void navigate({ href: returnTo(), replace: true })}
               onError={(err) => setError(err)}
             />
           </div>

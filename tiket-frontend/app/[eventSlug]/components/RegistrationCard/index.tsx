@@ -1,22 +1,22 @@
+import { AlarmClock, Ban, Settings, Ticket, UserCheck } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
+import { useRegistrationCard } from "@/hooks/useRegistrationCard";
 import type { AuthenticatedUser } from "../../api/eventApi";
-import styles from "./RegistrationCard.module.css";
 import type { Event } from "@/types/event";
 import type { Availability } from "@/types/commerce";
-import {
-  FaUserCheck,
-  FaCog,
-  FaClock,
-  FaBan,
-  FaTicketAlt,
-} from "react-icons/fa";
-import { Link } from "@tanstack/react-router";
+import type { TicketSelectionSearch } from "../../utils/ticketSelection";
 import { formatFriendlyDate } from "../../utils/formatters";
+import { formatTicketPrice } from "./functions/formatTicketPrice";
+import TicketOptions from "./components/TicketOptions";
+import styles from "./RegistrationCard.module.css";
 
 interface RegistrationCardProps {
   event: Event;
   user: AuthenticatedUser | null;
   isAssociated?: boolean;
   availability?: Availability | null;
+  initialSelection?: TicketSelectionSearch;
 }
 
 export default function RegistrationCard({
@@ -24,260 +24,183 @@ export default function RegistrationCard({
   user,
   isAssociated = false,
   availability,
+  initialSelection,
 }: RegistrationCardProps) {
-  const now = new Date();
-  const registrationStart = event.registrationStart
-    ? new Date(event.registrationStart)
-    : null;
-  const registrationEnd = event.registrationEnd
-    ? new Date(event.registrationEnd)
-    : null;
-  const eventEnd = event.endDate ? new Date(event.endDate) : null;
+  const card = useRegistrationCard(event, availability, initialSelection);
+  const simple = card.mode === "registration";
+  const title = isAssociated
+    ? "Event Dashboard"
+    : simple
+      ? "Registration"
+      : "Get Tickets";
+  const status = card.ended
+    ? {
+        title: "Registration Closed",
+        text: "This event is no longer accepting registrations.",
+        Icon: Ban,
+      }
+    : card.notStarted
+      ? {
+          title: "Registration Not Started",
+          text: `Registration opens on ${formatFriendlyDate(event.registrationStart!)}.`,
+          Icon: AlarmClock,
+        }
+      : !availability
+        ? {
+            title: "Availability Unavailable",
+            text: "We couldn't check ticket availability. Please refresh to try again.",
+            Icon: Ticket,
+          }
+        : card.soldOut
+          ? {
+              title: "Sold Out",
+              text: "All available tickets for this event have been claimed.",
+              Icon: Ticket,
+            }
+          : null;
 
-  const isNotStarted = Boolean(registrationStart && registrationStart > now);
-  const isEnded = Boolean(
-    (registrationEnd && registrationEnd <= now) ||
-      (eventEnd && eventEnd <= now),
-  );
-
-  const isSoldOut =
-    availability?.remaining !== null &&
-    availability?.remaining !== undefined &&
-    availability.remaining <= 0;
-
-  const allTiersExhausted = Boolean(
-    availability?.tiers &&
-      availability.tiers.length > 0 &&
-      availability.tiers.every(
-        (t) => t.remaining !== null && t.remaining <= 0,
-      ),
-  );
-
-  const effectiveSoldOut = isSoldOut || allTiersExhausted;
-  const isOpen = !isNotStarted && !isEnded && !effectiveSoldOut;
-
-  const availableTiers = availability?.tiers || [];
-  const selectedTicket =
-    availableTiers.find((t) => !t.isSoldOut) || availableTiers[0];
+  const cta = simple
+    ? event.requireApproval
+      ? "Request to Join"
+      : "Register"
+    : "Get Ticket";
+  const welcome = user?.name
+    ? `Welcome, ${user.name.trim().split(/\s+/)[0]}!`
+    : "Welcome!";
+  const showOptions = card.mode === "radio" || card.mode === "quantity";
 
   return (
-    <div className={styles.registrationCard}>
-      <div className={styles.regHeader}>
-        {isAssociated ? "Event Dashboard" : "Registration"}
-      </div>
-
-      {isAssociated ? (
-        <div className={styles.approvalBanner}>
-          <div className={styles.approvalIconWrapper}>
-            <FaCog size={18} />
-          </div>
-          <div className={styles.metaText}>
-            <span className={styles.metaPrimary}>Host / Handler Access</span>
-            <span className={styles.metaSecondary}>
-              You are associated with this event team.
-            </span>
-          </div>
-        </div>
-      ) : isNotStarted ? (
-        <div className={styles.approvalBanner}>
-          <div className={styles.approvalIconWrapper}>
-            <FaClock size={18} />
-          </div>
-          <div className={styles.metaText}>
-            <span className={styles.metaPrimary}>Registration Not Started</span>
-            <span className={styles.metaSecondary}>
-              {event.registrationStart
-                ? `Registration opens on ${formatFriendlyDate(event.registrationStart)}.`
-                : "Registration is not open yet."}
-            </span>
-          </div>
-        </div>
-      ) : isEnded ? (
-        <div className={styles.approvalBanner}>
-          <div className={styles.approvalIconWrapper}>
-            <FaBan size={18} />
-          </div>
-          <div className={styles.metaText}>
-            <span className={styles.metaPrimary}>Registration Closed</span>
-            <span className={styles.metaSecondary}>
-              Registration for this event has ended.
-            </span>
-          </div>
-        </div>
-      ) : effectiveSoldOut ? (
-        <div className={styles.approvalBanner}>
-          <div className={styles.approvalIconWrapper}>
-            <FaTicketAlt size={18} />
-          </div>
-          <div className={styles.metaText}>
-            <span className={styles.metaPrimary}>Sold Out</span>
-            <span className={styles.metaSecondary}>
-              All available tickets for this event have been claimed.
-            </span>
-          </div>
-        </div>
-      ) : (
-        event.requireApproval && (
-          <div className={styles.approvalBanner}>
-            <div className={styles.approvalIconWrapper}>
-              <FaUserCheck size={18} />
-            </div>
-            <div className={styles.metaText}>
-              <span className={styles.metaPrimary}>Approval Required</span>
-              <span className={styles.metaSecondary}>
-                Your registration is subject to host approval.
-              </span>
-            </div>
-          </div>
-        )
-      )}
-
-      <div className={styles.bottomSection}>
+    <section className={styles.registrationCard} aria-label={title}>
+      <h2 className={styles.regHeader}>{title}</h2>
+      <div className={styles.body}>
         {isAssociated ? (
           <>
-            <div className={styles.welcomeText}>
-              You are managing this event as a host or team handler.
+            <div className={styles.notice}>
+              <Settings className={styles.icon} aria-hidden="true" />
+              <div>
+                <strong>Host / Handler Access</strong>
+                <p>You are managing this event as a host or team handler.</p>
+              </div>
             </div>
-            <div className={styles.userInfo}>
-              <div className={styles.userAvatar}>
-                {user?.avatarUrl ? (
+            {user && (
+              <div className={styles.userInfo}>
+                {user.avatarUrl && (
                   <img
                     src={user.avatarUrl}
-                    alt={user?.name || "User"}
+                    alt=""
                     referrerPolicy="no-referrer"
-                    className={styles.userAvatarImg}
                   />
-                ) : user?.name ? (
-                  user?.name.charAt(0).toUpperCase()
-                ) : (
-                  ":)"
                 )}
+                <strong>{user.name}</strong>
+                <span>{user.email}</span>
               </div>
-              <div className={styles.userDetails}>
-                <span className={styles.userName}>{user?.name}</span>
-                <span className={styles.userEmail}>{user?.email}</span>
-              </div>
-            </div>
-            <Link
-              to="/edit/$eventId/overview"
-              params={{ eventId: event.id }}
-              className={styles.joinBtn}
-              style={{
-                textAlign: "center",
-              }}
-            >
-              Manage Event
-            </Link>
-          </>
-        ) : !isOpen ? (
-          <>
-            <div className={styles.welcomeText}>
-              {isNotStarted
-                ? "Tickets are not yet available for purchase."
-                : isEnded
-                  ? "This event is no longer accepting new registrations."
-                  : "All available tickets have been claimed."}
-            </div>
-            <button
-              type="button"
-              disabled
-              className={styles.joinBtn}
-              style={{
-                textAlign: "center",
-                opacity: 0.5,
-                cursor: "not-allowed",
-              }}
-            >
-              {isNotStarted
-                ? "Registration Not Started"
-                : isEnded
-                  ? "Registration Closed"
-                  : "Sold Out"}
-            </button>
-          </>
-        ) : user ? (
-          <>
-            <div className={styles.welcomeText}>
-              Welcome, {user?.name?.split(" ")[0] || "User"}! To join the event,
-              please register below.
-              {availability?.remaining !== null &&
-                availability?.remaining !== undefined && (
-                  <span
-                    style={{
-                      display: "block",
-                      marginTop: "0.25rem",
-                      fontSize: "0.85rem",
-                      color: "rgba(255, 255, 255, 0.6)",
-                    }}
-                  >
-                    {availability.remaining} spot
-                    {availability.remaining === 1 ? "" : "s"} remaining
-                  </span>
-                )}
-            </div>
-            <div className={styles.userInfo}>
-              <div className={styles.userAvatar}>
-                {user?.avatarUrl ? (
-                  <img
-                    src={user.avatarUrl}
-                    alt={user?.name || "User"}
-                    referrerPolicy="no-referrer"
-                    className={styles.userAvatarImg}
-                  />
-                ) : user?.name ? (
-                  user?.name.charAt(0).toUpperCase()
-                ) : (
-                  ":)"
-                )}
-              </div>
-              <div className={styles.userDetails}>
-                <span className={styles.userName}>{user?.name}</span>
-                <span className={styles.userEmail}>{user?.email}</span>
-              </div>
-            </div>
-            <Link
-              to="/$eventSlug/form"
-              params={{ eventSlug: event.slug }}
-              search={selectedTicket ? { t: selectedTicket.id } : undefined}
-              className={styles.joinBtn}
-              style={{
-                textAlign: "center",
-              }}
-            >
-              {event.requireApproval ? "Request to Join" : "Register"}
-            </Link>
+            )}
+            <Button asChild className={styles.joinBtn}>
+              <Link to="/edit/$eventId/overview" params={{ eventId: event.id }}>
+                Manage Event
+              </Link>
+            </Button>
           </>
         ) : (
           <>
-            <div className={styles.welcomeText}>
-              Reserve your spot for this event.
-              {availability?.remaining !== null &&
-                availability?.remaining !== undefined && (
-                  <span
-                    style={{
-                      display: "block",
-                      marginTop: "0.25rem",
-                      fontSize: "0.85rem",
-                      color: "rgba(255, 255, 255, 0.6)",
-                    }}
-                  >
-                    {availability.remaining} spot
-                    {availability.remaining === 1 ? "" : "s"} remaining
-                  </span>
-                )}
-            </div>
-            <Link
-              to="/$eventSlug/form"
-              params={{ eventSlug: event.slug }}
-              search={selectedTicket ? { t: selectedTicket.id } : undefined}
-              className={styles.joinBtn}
-              style={{ textAlign: "center" }}
-            >
-              {event.requireApproval ? "Request to Join" : "Register"}
-            </Link>
+            {status && (
+              <div className={styles.notice}>
+                <status.Icon className={styles.icon} aria-hidden="true" />
+                <div>
+                  <strong>{status.title}</strong>
+                  <p>{status.text}</p>
+                </div>
+              </div>
+            )}
+            {!status &&
+              simple &&
+              (event.requireApproval || card.lowSpots !== null) && (
+                <div className={styles.notices}>
+                  {card.lowSpots !== null && (
+                    <div className={styles.notice}>
+                      <AlarmClock className={styles.icon} aria-hidden="true" />
+                      <div>
+                        <strong>
+                          {card.lowSpots}{" "}
+                          {card.lowSpots === 1 ? "Spot" : "Spots"} Remaining
+                        </strong>
+                        <p>Register before the event fills up.</p>
+                      </div>
+                    </div>
+                  )}
+                  {event.requireApproval && (
+                    <div className={styles.notice}>
+                      <UserCheck className={styles.icon} aria-hidden="true" />
+                      <div>
+                        <strong>Approval Required</strong>
+                        <p>Your registration is subject to host approval.</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            {!simple && card.mode === "price" && card.rows[0] && (
+              <div className={styles.priceBlock}>
+                <span>Ticket Price</span>
+                <strong>{formatTicketPrice(card.rows[0].tier.price)}</strong>
+                {card.rows[0].status && <span>{card.rows[0].status}</span>}
+              </div>
+            )}
+            {!status && (
+              <p className={styles.welcomeText}>
+                {welcome}{" "}
+                {simple
+                  ? "To join the event, please register below."
+                  : showOptions
+                    ? "Please choose your tickets."
+                    : "To join the event, please get your ticket below."}
+              </p>
+            )}
+            {(card.mode === "radio" || card.mode === "quantity") && (
+              <TicketOptions
+                mode={card.mode}
+                rows={
+                  status
+                    ? card.rows.map((row) => ({ ...row, limit: 0 }))
+                    : card.rows
+                }
+                selectedId={status ? undefined : card.selected?.tier.id}
+                onSelect={card.setSelectedId}
+                cart={status ? [] : card.cart}
+                atOrderLimit={Boolean(status) || card.total >= card.orderLimit}
+                onChangeQuantity={card.changeQuantity}
+                requireApproval={event.requireApproval}
+              />
+            )}
+            {!status &&
+              !simple &&
+              event.requireApproval &&
+              card.rows.some(({ tier }) => Number(tier.price) === 0) && (
+                <p className={styles.subtleText}>
+                  Free orders require host approval.
+                </p>
+              )}
+            {status ||
+            card.unavailable ||
+            (card.mode === "quantity" && card.total === 0) ? (
+              <Button type="button" className={styles.joinBtn} disabled>
+                {status?.title ??
+                  (card.unavailable ? "Tickets Unavailable" : cta)}
+              </Button>
+            ) : (
+              <Button asChild className={styles.joinBtn}>
+                <Link
+                  to="/$eventSlug/form"
+                  params={{ eventSlug: event.slug }}
+                  search={card.search}
+                >
+                  {cta}
+                </Link>
+              </Button>
+            )}
           </>
         )}
       </div>
-    </div>
+    </section>
   );
 }

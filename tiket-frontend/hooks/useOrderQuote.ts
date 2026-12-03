@@ -2,21 +2,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { quoteOrder } from "@/api/orders";
 import { getErrorMessage } from "@/lib/errors";
 import type { Quote, QuoteCoupon } from "@/types/commerce";
-import type { PurchaseFormResponse } from "@/types/order";
+import type { PurchaseItem } from "@/types/order";
 
 export interface UseOrderQuoteOptions {
   enabled: boolean;
   eventId: string;
-  ticketTypeId: string | null;
-  formResponses?: PurchaseFormResponse[];
+  purchases: PurchaseItem[];
   initialCouponCode?: string;
 }
 
 export function useOrderQuote({
   enabled,
   eventId,
-  ticketTypeId,
-  formResponses,
+  purchases,
   initialCouponCode = "",
 }: UseOrderQuoteOptions) {
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -30,22 +28,18 @@ export function useOrderQuote({
 
   const fetchQuote = useCallback(
     async (codeToSend?: string): Promise<Quote | null> => {
-      if (!eventId || !ticketTypeId) return null;
+      if (!eventId || purchases.length === 0) return null;
       const currentRequestId = ++requestIdRef.current;
       setIsLoading(true);
       setQuoteError("");
+      setQuote(null);
 
       const trimmedCode = codeToSend?.trim() || undefined;
       try {
         const result = await quoteOrder({
           eventId,
           code: trimmedCode,
-          purchases: [
-            {
-              ticketTypeId,
-              formResponses,
-            },
-          ],
+          purchases,
         });
         if (currentRequestId !== requestIdRef.current) return null;
         setQuote(result);
@@ -62,17 +56,18 @@ export function useOrderQuote({
         }
       }
     },
-    [eventId, ticketTypeId, formResponses],
+    [eventId, purchases],
   );
 
   useEffect(() => {
-    if (!enabled || !ticketTypeId) return;
+    if (!enabled || purchases.length === 0) return;
     void fetchQuote(appliedCode || undefined);
-  }, [enabled, ticketTypeId, appliedCode, fetchQuote]);
+    return () => { requestIdRef.current += 1; };
+  }, [enabled, purchases.length, appliedCode, fetchQuote]);
 
   const applyCoupon = useCallback(
     async (rawCode?: string): Promise<boolean> => {
-      if (!eventId || !ticketTypeId) return false;
+      if (!eventId || purchases.length === 0) return false;
       const trimmed = (rawCode ?? couponCode).trim();
       if (!trimmed) {
         setCouponError("Enter a coupon code.");
@@ -87,12 +82,7 @@ export function useOrderQuote({
         const result = await quoteOrder({
           eventId,
           code: trimmed,
-          purchases: [
-            {
-              ticketTypeId,
-              formResponses,
-            },
-          ],
+          purchases,
         });
         if (currentRequestId !== requestIdRef.current) return false;
         setQuote(result);
@@ -111,7 +101,7 @@ export function useOrderQuote({
         }
       }
     },
-    [eventId, ticketTypeId, couponCode, formResponses],
+    [eventId, purchases, couponCode],
   );
 
   const removeCoupon = useCallback(async () => {
@@ -119,10 +109,10 @@ export function useOrderQuote({
     setAppliedCode("");
     setAppliedCoupon(null);
     setCouponError("");
-    if (enabled && ticketTypeId) {
+    if (enabled && purchases.length > 0) {
       await fetchQuote(undefined);
     }
-  }, [enabled, ticketTypeId, fetchQuote]);
+  }, [enabled, purchases.length, fetchQuote]);
 
   const refreshQuote = useCallback(async () => {
     return fetchQuote(appliedCode || undefined);

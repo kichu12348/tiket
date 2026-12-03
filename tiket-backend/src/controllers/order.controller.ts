@@ -148,15 +148,18 @@ export async function getOrder(
     .limit(1);
 
   if (activeOrder) {
-    const [ticketWithTier] = await db
+    const orderTickets = await db
       .select({
         ticketId: tickets.id,
         ticketTypeName: ticketTypes.name,
+        status: tickets.status,
+        userId: tickets.userId,
       })
       .from(tickets)
       .innerJoin(ticketTypes, eq(tickets.ticketTypeId, ticketTypes.id))
       .where(eq(tickets.orderId, activeOrder.id))
-      .limit(1);
+      .orderBy(tickets.createdAt, tickets.id);
+    const [ticketWithTier] = orderTickets;
 
     let status: "pending" | "completed" | "pending_approval" = "pending";
     if (activeOrder.totalPaise === 0) {
@@ -181,6 +184,11 @@ export async function getOrder(
         totalAmount: activeOrder.totalAmount,
         ticketId: ticketWithTier?.ticketId ?? null,
         ticketTypeName: ticketWithTier?.ticketTypeName ?? null,
+        passes: status === "completed"
+          ? orderTickets
+            .filter((ticket) => ticket.userId === userId && (ticket.status === "active" || ticket.status === "used"))
+            .map(({ ticketId, ticketTypeName }) => ({ ticketId, ticketTypeName }))
+          : [],
       },
     };
   }

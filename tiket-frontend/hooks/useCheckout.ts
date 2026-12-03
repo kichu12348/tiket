@@ -10,13 +10,7 @@ import { cancelPendingOrder, loadRazorpayScript } from "@/lib/razorpay";
 import { getErrorMessage } from "@/lib/errors";
 import type { CreateOrderPayload, CreateOrderResponse } from "@/types/order";
 
-export interface ActiveBuyerOrder {
-  id: string;
-  status: "pending" | "completed" | "pending_approval";
-  totalAmount: string;
-  ticketId: string | null;
-  ticketTypeName: string | null;
-}
+export type ActiveBuyerOrder = NonNullable<EventOrderStatusResponse["order"]>;
 
 export interface CheckoutUser {
   id: string;
@@ -36,13 +30,13 @@ export function useCheckout(eventId: string, user: CheckoutUser | null) {
   const [createdOrderResponse, setCreatedOrderResponse] =
     useState<CreateOrderResponse | null>(null);
 
-  const fetchActiveOrder = useCallback(async () => {
+  const fetchActiveOrder = useCallback(async (orderId?: string) => {
     if (!eventId) return null;
     try {
-      const res: EventOrderStatusResponse = await getEventOrderStatus(eventId);
+      const res: EventOrderStatusResponse = await getEventOrderStatus(orderId ?? eventId);
       if (res.hasActiveOrder && res.order) {
         setActiveOrder(res.order);
-        if (res.order.ticketId) {
+        if (res.order.status === "completed" && res.order.ticketId) {
           setCompletedTicketId(res.order.ticketId);
         }
         return res.order;
@@ -91,10 +85,10 @@ export function useCheckout(eventId: string, user: CheckoutUser | null) {
               localStorage.removeItem(`guest_${eventId}`);
             } catch {}
           }
-          if (ticketId) {
+          if (ticketId && order.status === "completed") {
             setCompletedTicketId(ticketId);
           }
-          await fetchActiveOrder();
+          await fetchActiveOrder(order.id);
           setIsSubmitting(false);
           return true;
         }
@@ -149,7 +143,7 @@ export function useCheckout(eventId: string, user: CheckoutUser | null) {
                 }
 
                 // Check active order ONCE immediately after payment verification
-                await fetchActiveOrder();
+                await fetchActiveOrder(order.id);
                 setIsSubmitting(false);
                 resolve(true);
               } catch (err) {

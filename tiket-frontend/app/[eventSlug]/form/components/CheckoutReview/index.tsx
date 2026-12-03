@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import type { TicketType } from "@/types/ticketType";
 import type { Quote, QuoteCoupon } from "@/types/commerce";
 import { formatPrice } from "../RegistrationForm/utils";
+import type { RegistrationTicketLine } from "../RegistrationForm/functions/registrationTickets";
 import styles from "./CheckoutReview.module.css";
 
 const money = (paise: number, currency = "INR") =>
@@ -13,7 +14,8 @@ const money = (paise: number, currency = "INR") =>
   }).format(paise / 100);
 
 export interface CheckoutReviewProps {
-  selectedTicket: TicketType | null;
+  selectedTicket?: TicketType | null;
+  ticketLines?: RegistrationTicketLine[];
   attendee: {
     name: string;
     email: string;
@@ -39,6 +41,7 @@ export interface CheckoutReviewProps {
 
 export default function CheckoutReview({
   selectedTicket,
+  ticketLines = selectedTicket ? [{ ticket: selectedTicket, quantity: 1 }] : [],
   attendee,
   quote,
   isQuoteLoading = false,
@@ -81,8 +84,7 @@ export default function CheckoutReview({
   const totalPaise = quote?.totalPaise ?? 0;
   const isFree = quote ? totalPaise === 0 : false;
   const showCouponBox =
-    Number(selectedTicket?.price ?? 0) > 0 ||
-    Boolean(selectedTicket?.isHidden) ||
+    ticketLines.some(({ ticket }) => Number(ticket.price) > 0 || ticket.isHidden) ||
     Boolean(appliedCoupon);
 
   const handleApplyClick = async () => {
@@ -130,15 +132,15 @@ export default function CheckoutReview({
       </div>
 
       {/* Selected Ticket Summary */}
-      {selectedTicket && (
+      {ticketLines.length > 0 && (
         <div className={styles.sectionBlock}>
           <span className={styles.sectionLabel}>Ticket Selection</span>
-          <div className={styles.ticketSummaryCard}>
-            <span className={styles.ticketName}>{selectedTicket.name}</span>
-            <span className={styles.ticketPrice}>
-              {formatPrice(selectedTicket.price)}
-            </span>
-          </div>
+          {ticketLines.map(({ ticket, quantity }) => (
+            <div key={ticket.id} className={styles.ticketSummaryCard}>
+              <span className={styles.ticketName}>{ticket.name}{quantity > 1 && ` × ${quantity}`}</span>
+              <span className={styles.ticketPrice}>{formatPrice(ticket.price)}</span>
+            </div>
+          ))}
         </div>
       )}
 

@@ -1,15 +1,10 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
-import { z } from "zod";
 import { fetchRegistrationFormData } from "../[eventSlug]/api/eventPageServer";
+import { ticketSelectionSearchSchema } from "../[eventSlug]/utils/ticketSelection";
 import RegistrationFormPage from "@/app/[eventSlug]/form/page";
 
-const searchSchema = z.object({
-  t: z.string().optional(),
-  ticketTypeId: z.string().optional(),
-});
-
 export const Route = createFileRoute("/$eventSlug/form")({
-  validateSearch: (search) => searchSchema.parse(search),
+  validateSearch: (search) => ticketSelectionSearchSchema.parse(search),
   loader: async ({ params }) => {
     const data = await fetchRegistrationFormData({ data: params.eventSlug });
     if (data.notFound) {
