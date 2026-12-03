@@ -9,7 +9,6 @@ import {
 import type { Availability, AvailabilityTier } from "@/types/commerce";
 import type { Event } from "@/types/event";
 import RegistrationCard from "..";
-import { parseTicketCart } from "../../../utils/ticketSelection";
 
 const generalId = "11111111-1111-4111-8111-111111111111";
 const secondId = "22222222-2222-4222-8222-222222222222";
@@ -141,7 +140,7 @@ describe("RegistrationCard", () => {
     };
     render(
       <RegistrationCard
-        event={{ ...event, maxTicketsPerUser: 1 }}
+        event={event}
         user={null}
         availability={availability([future, generalAdmission, workshop])}
       />,
@@ -158,49 +157,32 @@ describe("RegistrationCard", () => {
     expect(currentSelection("Get Ticket").get("t")).toBe(secondId);
   });
 
-  test("keeps duplicate names distinct and enforces per-tier and combined limits", () => {
+  test("keeps duplicate names distinct and selects exactly one ticket at a time", () => {
     render(
       <RegistrationCard
-        event={{ ...event, maxTicketsPerUser: 3 }}
+        event={event}
         user={null}
         availability={availability(
           [
-            { ...generalAdmission, name: "Workshop", maxPerUser: 1 },
+            { ...generalAdmission, name: "Workshop" },
             { ...workshop, description: "Includes lunch" },
           ],
           2,
         )}
       />,
     );
-    const free = screen.getByRole("button", {
-      name: "Add one Workshop (Free)",
-    });
-    const paid = screen.getByRole("button", {
-      name: "Add one Workshop (₹1,499.00)",
-    });
-    expect(screen.getByText("Includes lunch")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Get Ticket" })).toBeDisabled();
-    expect(screen.queryByRole("button", { name: /Remove one/i })).toBeNull();
-    fireEvent.click(free);
-    expect(free).toBeDisabled();
-    fireEvent.click(paid);
-    expect(paid).toBeDisabled();
-    expect(
-      parseTicketCart(currentSelection("Get Ticket").get("cart") ?? ""),
-    ).toEqual([
-      { ticketTypeId: generalId, quantity: 1 },
-      { ticketTypeId: secondId, quantity: 1 },
-    ]);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Remove one Workshop (Free)" }),
-    );
-    expect(
-      screen.queryByRole("button", { name: "Remove one Workshop (Free)" }),
-    ).toBeNull();
-    expect(paid).toBeEnabled();
+    const radios = screen.getAllByRole("radio", { name: /Workshop/ });
+    expect(radios).toHaveLength(2);
+    expect(radios[0]).toBeChecked();
+    expect(radios[1]).not.toBeChecked();
+    expect(currentSelection("Get Ticket").get("t")).toBe(generalId);
+    fireEvent.click(radios[1]!);
+    expect(radios[0]).not.toBeChecked();
+    expect(radios[1]).toBeChecked();
+    expect(currentSelection("Get Ticket").get("t")).toBe(secondId);
   });
 
-  test("preserves sold-out rows, ignores hidden tiers, and caps the cart at 20", async () => {
+  test("has no quantity steppers, preserves sold-out rows and ignores hidden tiers", () => {
     render(
       <RegistrationCard
         event={event}
@@ -213,20 +195,13 @@ describe("RegistrationCard", () => {
       />,
     );
     expect(screen.getByText("Sold Out")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /Add one Workshop/ }),
-    ).toBeDisabled();
+    expect(screen.getByRole("radio", { name: /Workshop/ })).toBeDisabled();
     expect(screen.queryByText("Hidden")).toBeNull();
-    const add = screen.getByRole("button", {
-      name: /Add one\s+GENERAL ADMISSION/i,
-    });
-    for (let count = 0; count < 20; count++) fireEvent.click(add);
-    expect(add).toBeDisabled();
-    expect(
-      parseTicketCart(currentSelection("Get Ticket").get("cart") ?? ""),
-    ).toEqual([{ ticketTypeId: generalId, quantity: 20 }]);
+    expect(screen.queryByRole("button", { name: /Add one|Remove one/i })).toBeNull();
+    const params = currentSelection("Get Ticket");
+    expect(params.get("t")).toBe(generalId);
+    expect(params.has("cart")).toBe(false);
   });
-
   test("distinguishes an unavailable response from free registration and preserves host access", () => {
     const { rerender } = render(
       <RegistrationCard event={event} user={null} availability={null} />,

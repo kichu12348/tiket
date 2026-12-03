@@ -103,14 +103,6 @@ function TicketEditModalContent({
     ticket?.quantityLimit?.toString() ?? "",
   );
 
-  // Limit Tickets Per User
-  const [hasMaxPerUser, setHasMaxPerUser] = useState(
-    typeof ticket?.maxPerUser === "number" && ticket.maxPerUser > 0,
-  );
-  const [maxPerUser, setMaxPerUser] = useState(
-    ticket?.maxPerUser?.toString() ?? "",
-  );
-
   // Fixed As My Ticket
   const [isFixedDefault, setIsFixedDefault] = useState(
     ticket?.isFixedDefault ?? false,
@@ -269,8 +261,6 @@ function TicketEditModalContent({
           hasLimitCapacity && quantityLimit
             ? parseInt(quantityLimit, 10)
             : null,
-        maxPerUser:
-          hasMaxPerUser && maxPerUser ? parseInt(maxPerUser, 10) : null,
         enableWaitlist,
         multiDayCheckIn,
         maxCheckInsPerDay: computedMaxCheckInsPerDay,
@@ -404,37 +394,6 @@ function TicketEditModalContent({
                 onChange={(e) => setQuantityLimit(e.target.value)}
                 min="1"
                 data-testid="ticket-quantity-input"
-              />
-            )}
-          </div>
-
-          {/* Limit Tickets Per User */}
-          <div className={styles.formGroup}>
-            <div className={styles.switchRow}>
-              <div className={styles.switchLabelBlock}>
-                <span className={styles.switchTitle}>
-                  Limit Tickets Per User
-                </span>
-                <span className={styles.switchSubtext}>
-                  Cap the quantity a single attendee can purchase
-                </span>
-              </div>
-              <Switch
-                checked={hasMaxPerUser}
-                onChange={(checked) => {
-                  setHasMaxPerUser(checked);
-                  if (!checked) setMaxPerUser("");
-                }}
-              />
-            </div>
-            {hasMaxPerUser && (
-              <Input
-                type="number"
-                placeholder="e.g. 2"
-                value={maxPerUser}
-                onChange={(e) => setMaxPerUser(e.target.value)}
-                min="1"
-                data-testid="ticket-max-per-user-input"
               />
             )}
           </div>

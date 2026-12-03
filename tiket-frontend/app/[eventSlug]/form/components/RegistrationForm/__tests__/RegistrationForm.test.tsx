@@ -1,6 +1,7 @@
 import "@/happydom";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import React from "react";
+import { AxiosError } from "axios";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import RegistrationForm from "../index";
 import { normalizeAndSortFormFields } from "../utils";
@@ -12,10 +13,7 @@ import type { Event } from "@/types/event";
 import type { TicketType } from "@/types/ticketType";
 import type { FormField } from "@/types/form";
 import type { CreateOrderPayload } from "@/types/order";
-import {
-  parseTicketCart,
-  ticketSelectionSearchSchema,
-} from "../../../../utils/ticketSelection";
+import { ticketSelectionSearchSchema } from "../../../../utils/ticketSelection";
 
 const baseEvent: Event = {
   id: "evt-guest-1",
@@ -55,7 +53,6 @@ const singleFreeTicket: TicketType = {
   refundableUntil: null,
   isTransferable: false,
   maxTransfers: 0,
-  maxPerUser: 1,
   passFeeToCustomer: true,
   sortOrder: 0,
   createdAt: "2026-01-01T00:00:00.000Z",
@@ -94,18 +91,12 @@ const workshop = {
   id: "11111111-1111-4111-8111-111111111111",
   name: "Workshop",
   price: "200.00",
-  maxPerUser: null,
 };
 const community = {
   ...singleFreeTicket,
   id: "22222222-2222-4222-8222-222222222222",
   name: "Community",
-  maxPerUser: null,
 };
-const cart = [
-  { ticketTypeId: workshop.id, quantity: 2 },
-  { ticketTypeId: community.id, quantity: 1 },
-];
 
 describe("RegistrationForm guest-first and ticket handoff", () => {
   const spies: { mockRestore: () => void }[] = [];
@@ -276,10 +267,15 @@ describe("RegistrationForm guest-first and ticket handoff", () => {
       API_ENDPOINTS.ORDERS.QUOTE,
       expect.objectContaining({
         eventId: baseEvent.id,
-        purchases: expect.arrayContaining([
-          expect.objectContaining({ ticketTypeId: singleFreeTicket.id }),
+        ticketTypeId: singleFreeTicket.id,
+        formResponses: expect.arrayContaining([
+          { fieldId: "field-name", responseValue: "Priya Sharma" },
         ]),
       }),
+    );
+    expect(postSpy).not.toHaveBeenCalledWith(
+      API_ENDPOINTS.ORDERS.QUOTE,
+      expect.objectContaining({ purchases: expect.anything() }),
     );
 
     // Click Register Now as guest -> opens GuestOtpModal and sends OTP
@@ -313,7 +309,10 @@ describe("RegistrationForm guest-first and ticket handoff", () => {
 
     expect(postSpy).toHaveBeenCalledWith(
       API_ENDPOINTS.ORDERS.CREATE,
-      expect.objectContaining({ eventId: baseEvent.id }),
+      expect.objectContaining({
+        eventId: baseEvent.id,
+        ticketTypeId: singleFreeTicket.id,
+      }),
       expect.objectContaining({
         headers: expect.objectContaining({
           "Idempotency-Key": expect.any(String),
@@ -345,32 +344,19 @@ describe("RegistrationForm guest-first and ticket handoff", () => {
     );
   });
 
-  test("rejects malformed cart quantities, UUIDs and duplicate tiers", () => {
-    expect(parseTicketCart(JSON.stringify(cart))).toEqual(cart);
-    expect(ticketSelectionSearchSchema.parse({ cart }).cart).toBe(
-      JSON.stringify(cart),
-    );
-    expect(parseTicketCart(JSON.stringify([cart[0], cart[0]]))).toBeNull();
+  test("search schema keeps a single ticket and drops legacy cart params", () => {
     expect(
-      parseTicketCart(
-        JSON.stringify([{ ticketTypeId: "bad-id", quantity: 2 }]),
-      ),
-    ).toBeNull();
-    expect(
-      parseTicketCart(JSON.stringify([{ ...cart[0], quantity: 1.5 }])),
-    ).toBeNull();
-    expect(
-      parseTicketCart(JSON.stringify([{ ...cart[0], quantity: 20 }, cart[1]])),
-    ).toBeNull();
+      ticketSelectionSearchSchema.parse({ t: workshop.id, cart: "[]" }),
+    ).toEqual({ t: workshop.id });
   });
 
-  test("returns a stale cart to the event page when refreshed tier stock falls", () => {
+  test("returns a stale selection to the event page when refreshed stock sells out", () => {
     const availability = {
       version: 1,
       remaining: 10,
       serverTime: new Date().toISOString(),
       tiers: [
-        { ...workshop, remaining: 1 },
+        { ...workshop, remaining: 0 },
         { ...community, remaining: 5 },
       ],
     };
@@ -391,7 +377,7 @@ describe("RegistrationForm guest-first and ticket handoff", () => {
       user: null,
       ticketTypes: [workshop, community],
       formFields,
-      selection: { cart: JSON.stringify(cart) },
+      selection: { t: workshop.id },
     };
     const { rerender } = render(<RegistrationForm {...props} />);
     expect(
@@ -406,21 +392,16 @@ describe("RegistrationForm guest-first and ticket handoff", () => {
       screen
         .getByRole("link", { name: "Back to Event" })
         .getAttribute("href") ?? "";
-    expect(new URL(href, "http://localhost").searchParams.get("cart")).toBe(
-      JSON.stringify(cart),
+    expect(new URL(href, "http://localhost").searchParams.get("t")).toBe(
+      workshop.id,
     );
     expect(
       screen.queryByRole("button", { name: "Continue to Review" }),
     ).toBeNull();
   });
 
-  test("quotes and submits the same cart with shared, tier-specific answers and lists every pass", async () => {
+  test("quotes and submits one ticket with its tier-specific answers", async () => {
     let created = false;
-    const issuedPasses = [
-      { ticketId: "pass-1", ticketTypeName: "Workshop" },
-      { ticketId: "pass-2", ticketTypeName: "Workshop" },
-      { ticketId: "pass-3", ticketTypeName: "Community" },
-    ];
     const getSpy = spyOn(api, "get").mockImplementation(
       async (url) =>
         ({
@@ -438,11 +419,7 @@ describe("RegistrationForm guest-first and ticket handoff", () => {
               : created
                 ? {
                     hasActiveOrder: true,
-                    order: {
-                      id: "order-1",
-                      status: "completed",
-                      passes: issuedPasses,
-                    },
+                    order: { id: "order-1", status: "completed" },
                   }
                 : { hasActiveOrder: false, order: null },
         }) as never,
@@ -454,25 +431,25 @@ describe("RegistrationForm guest-first and ticket handoff", () => {
           const discounted = Boolean(payload.code);
           return {
             data: {
-              totalPaise: discounted ? 0 : 41700,
+              totalPaise: discounted ? 0 : 20850,
               currency: "INR",
               policy: { version: "1" },
               coupon: discounted
                 ? {
                     code: "FREE",
                     kind: "fixed",
-                    value: 40000,
+                    value: 20000,
                     ticketTypeIds: [],
                   }
                 : null,
-              lines: payload.purchases.map(({ ticketTypeId }) => ({
-                ticketTypeId,
-                unitPricePaise: ticketTypeId === workshop.id ? 20000 : 0,
-                discountPaise:
-                  discounted && ticketTypeId === workshop.id ? 20000 : 0,
-                platformFeePaise:
-                  !discounted && ticketTypeId === workshop.id ? 850 : 0,
-              })),
+              lines: [
+                {
+                  ticketTypeId: payload.ticketTypeId,
+                  unitPricePaise: 20000,
+                  discountPaise: discounted ? 20000 : 0,
+                  platformFeePaise: discounted ? 0 : 850,
+                },
+              ],
             },
           } as never;
         }
@@ -512,7 +489,7 @@ describe("RegistrationForm guest-first and ticket handoff", () => {
         user={{ id: "buyer", name: "Priya Sharma", email: "priya@example.com" }}
         ticketTypes={[workshop, community]}
         formFields={[...formFields, question]}
-        selection={{ cart: JSON.stringify(cart) }}
+        selection={{ t: workshop.id }}
       />,
     );
     expect(screen.getAllByLabelText(/Workshop Experience/)).toHaveLength(1);
@@ -526,29 +503,19 @@ describe("RegistrationForm guest-first and ticket handoff", () => {
     });
     fireEvent.click(next);
     expect(
-      await screen.findByRole("button", { name: "Pay ₹417.00" }),
+      await screen.findByRole("button", { name: "Pay ₹208.50" }),
     ).toBeEnabled();
-    expect(screen.getByText("Workshop × 2")).toBeInTheDocument();
-    expect(screen.getByText("Community")).toBeInTheDocument();
-    const shared = [
+    expect(screen.getByText("Workshop")).toBeInTheDocument();
+    expect(screen.queryByText(/×/)).toBeNull();
+    const formResponses = [
       { fieldId: "field-name", responseValue: "Priya Sharma" },
       { fieldId: "field-email", responseValue: "priya@example.com" },
-    ];
-    const workshopItem = {
-      ticketTypeId: workshop.id,
-      formResponses: [
-        ...shared,
-        { fieldId: question.id, responseValue: "Beginner" },
-      ],
-    };
-    const purchases = [
-      workshopItem,
-      workshopItem,
-      { ticketTypeId: community.id, formResponses: shared },
+      { fieldId: question.id, responseValue: "Beginner" },
     ];
     expect(postSpy).toHaveBeenCalledWith(API_ENDPOINTS.ORDERS.QUOTE, {
       eventId: baseEvent.id,
-      purchases,
+      ticketTypeId: workshop.id,
+      formResponses,
       code: undefined,
     });
     fireEvent.change(screen.getByPlaceholderText("Enter coupon code"), {
@@ -561,21 +528,209 @@ describe("RegistrationForm guest-first and ticket handoff", () => {
     await waitFor(() => expect(register).toBeEnabled());
     fireEvent.click(register);
     expect(
-      await screen.findByRole("link", { name: "View Workshop Pass 1" }),
+      await screen.findByRole("link", { name: "View Entry Pass" }),
     ).toHaveAttribute("href", "/passes/pass-1");
-    expect(
-      screen.getByRole("link", { name: "View Workshop Pass 2" }),
-    ).toHaveAttribute("href", "/passes/pass-2");
-    expect(
-      screen.getByRole("link", { name: "View Community Pass 3" }),
-    ).toHaveAttribute("href", "/passes/pass-3");
     expect(postSpy).toHaveBeenCalledWith(
       API_ENDPOINTS.ORDERS.CREATE,
-      { eventId: baseEvent.id, purchases, code: "FREE" },
+      {
+        eventId: baseEvent.id,
+        ticketTypeId: workshop.id,
+        formResponses,
+        code: "FREE",
+      },
       expect.anything(),
     );
   });
 
+  describe("guest who is already registered", () => {
+    const verifiedUser = {
+      id: "user-guest-1",
+      name: "Priya Sharma",
+      email: "priya@example.com",
+    };
+    const existingOrder = {
+      hasActiveOrder: true,
+      order: {
+        id: "ord-existing",
+        status: "completed",
+        totalAmount: "0.00",
+        ticketId: "tkt-existing",
+        ticketTypeName: "General Admission",
+      },
+    };
+
+    async function submitAsGuest() {
+      render(
+        <RegistrationForm
+          event={baseEvent}
+          user={null}
+          ticketTypes={[singleFreeTicket]}
+          formFields={formFields}
+        />,
+      );
+      fireEvent.change(screen.getByLabelText(/Full Name/i), {
+        target: { value: "Priya Sharma" },
+      });
+      fireEvent.change(screen.getByLabelText(/Email Address/i), {
+        target: { value: "priya@example.com" },
+      });
+      fireEvent.click(
+        screen.getByRole("button", { name: /Continue to Review/i }),
+      );
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Register Now" }),
+      );
+      await screen.findByText("Verify your email");
+      fireEvent.change(screen.getByLabelText(/6-digit verification code/i), {
+        target: { value: "123456" },
+      });
+      fireEvent.click(
+        screen.getByRole("button", { name: "Verify & Continue" }),
+      );
+    }
+
+    function mockAuth() {
+      const send = spyOn(authServer, "otpSendServer").mockResolvedValue({
+        message: "OTP sent successfully",
+      });
+      const verify = spyOn(authServer, "otpVerifyServer").mockResolvedValue({
+        token: "jwt-guest-token",
+        message: "Login successful",
+        user: verifiedUser,
+      });
+      spies.push(send, verify);
+      return verify;
+    }
+
+    const quoteResponse = {
+      data: {
+        totalPaise: 0,
+        currency: "INR",
+        lines: [
+          {
+            ticketTypeId: singleFreeTicket.id,
+            unitPricePaise: 0,
+            discountPaise: 0,
+            ticketTaxPaise: 0,
+            platformFeePaise: 0,
+            feeTaxPaise: 0,
+            totalPaise: 0,
+            passFeeToCustomer: true,
+          },
+        ],
+        policy: { version: "zero-v1" },
+        coupon: null,
+      },
+    };
+
+    test("shows Already Registered without creating an order when an active order exists after OTP", async () => {
+      const verify = mockAuth();
+      spies.push(
+        spyOn(api, "get").mockImplementation(async (url: string) => {
+          if (url === API_ENDPOINTS.COMMERCE.AVAILABILITY(baseEvent.id)) {
+            return {
+              data: {
+                version: 1,
+                remaining: 50,
+                serverTime: new Date().toISOString(),
+                tiers: [{ ...singleFreeTicket, remaining: 50 }],
+              },
+            } as never;
+          }
+          if (url === API_ENDPOINTS.ORDERS.GET(baseEvent.id)) {
+            return {
+              data: verify.mock.calls.length > 0
+                ? existingOrder
+                : { hasActiveOrder: false, order: null },
+            } as never;
+          }
+          return { data: {} } as never;
+        }),
+      );
+      const postSpy = spyOn(api, "post").mockImplementation(
+        async (url: string) =>
+          (url === API_ENDPOINTS.ORDERS.QUOTE ? quoteResponse : { data: {} }) as never,
+      );
+      spies.push(postSpy);
+
+      await submitAsGuest();
+
+      expect(
+        await screen.findByText("Already Registered"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: "View Entry Pass" }),
+      ).toHaveAttribute("href", "/passes/tkt-existing");
+      expect(postSpy).not.toHaveBeenCalledWith(
+        API_ENDPOINTS.ORDERS.CREATE,
+        expect.anything(),
+        expect.anything(),
+      );
+    });
+
+    test("refreshes the order status when checkout answers 409 and shows Already Registered", async () => {
+      let conflicted = false;
+      spies.push(
+        spyOn(api, "get").mockImplementation(async (url: string) => {
+          if (url === API_ENDPOINTS.COMMERCE.AVAILABILITY(baseEvent.id)) {
+            return {
+              data: {
+                version: 1,
+                remaining: 50,
+                serverTime: new Date().toISOString(),
+                tiers: [{ ...singleFreeTicket, remaining: 50 }],
+              },
+            } as never;
+          }
+          if (url === API_ENDPOINTS.ORDERS.GET(baseEvent.id)) {
+            return {
+              data: conflicted
+                ? existingOrder
+                : { hasActiveOrder: false, order: null },
+            } as never;
+          }
+          return { data: {} } as never;
+        }),
+      );
+      const postSpy = spyOn(api, "post").mockImplementation(
+        async (url: string) => {
+          if (url === API_ENDPOINTS.ORDERS.QUOTE) return quoteResponse as never;
+          conflicted = true;
+          throw new AxiosError(
+            "Conflict",
+            "ERR_BAD_REQUEST",
+            undefined,
+            undefined,
+            {
+              status: 409,
+              data: { error: "You are already registered for this event." },
+            } as never,
+          );
+        },
+      );
+      spies.push(postSpy);
+      mockAuth();
+
+      await submitAsGuest();
+
+      expect(
+        await screen.findByText("Already Registered"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: "View Entry Pass" }),
+      ).toHaveAttribute("href", "/passes/tkt-existing");
+      expect(postSpy).toHaveBeenCalledWith(
+        API_ENDPOINTS.ORDERS.CREATE,
+        {
+          eventId: baseEvent.id,
+          ticketTypeId: singleFreeTicket.id,
+          formResponses: expect.any(Array),
+          code: undefined,
+        },
+        expect.anything(),
+      );
+    });
+  });
   test("normalizeAndSortFormFields renders name, locked email, and phone before custom or duplicate unlocked fields", () => {
     const unsorted: FormField[] = [
       {

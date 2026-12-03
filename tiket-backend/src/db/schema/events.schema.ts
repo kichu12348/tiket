@@ -63,7 +63,6 @@ export const events = pgTable("events", {
   ),
   requireApproval: boolean("require_approval").notNull().default(false),
   capacity: integer("capacity"), // null means unlimited
-  maxTicketsPerUser: integer("max_tickets_per_user"),
   overbookingLimit: integer("overbooking_limit").notNull().default(0),
   platformFeeBps: integer("platform_fee_bps").notNull().default(400),
   version: integer("version").notNull().default(0),

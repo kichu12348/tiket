@@ -631,7 +631,7 @@ export const manualRegister = async (
     const order = await createCheckout(
       {
         eventId: request.params.eventId,
-        purchases: [{ ticketTypeId: request.body.ticketTypeId }],
+        ticketTypeId: request.body.ticketTypeId,
       },
       user!.id,
       commandKey(request.headers["idempotency-key"]),

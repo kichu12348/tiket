@@ -283,10 +283,6 @@ export default function TicketDesignStudio({
           setHasLimitCapacity={settings.setHasLimitCapacity}
           quantityLimit={settings.quantityLimit}
           setQuantityLimit={settings.setQuantityLimit}
-          hasMaxPerUser={settings.hasMaxPerUser}
-          setHasMaxPerUser={settings.setHasMaxPerUser}
-          maxPerUser={settings.maxPerUser}
-          setMaxPerUser={settings.setMaxPerUser}
           isFixedDefault={settings.isFixedDefault}
           setIsFixedDefault={settings.setIsFixedDefault}
           enableWaitlist={settings.enableWaitlist}

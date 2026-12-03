@@ -21,7 +21,6 @@ const paidTicket: TicketType = {
   refundableUntil: null,
   isTransferable: true,
   maxTransfers: 1,
-  maxPerUser: 2,
   passFeeToCustomer: true,
   sortOrder: 0,
   createdAt: "2026-01-01T00:00:00.000Z",
@@ -72,6 +71,8 @@ describe("CheckoutReview (server-driven quote)", () => {
     );
 
     expect(screen.getByText("Aarav")).toBeInTheDocument();
+    expect(screen.getByText("VIP Pass")).toBeInTheDocument();
+    expect(screen.queryByText(/×/)).toBeNull();
     expect(screen.getByText("aarav@example.com")).toBeInTheDocument();
     expect(screen.getByText("Subtotal")).toBeInTheDocument();
     expect(screen.getByText("Discount (VIP20)")).toBeInTheDocument();

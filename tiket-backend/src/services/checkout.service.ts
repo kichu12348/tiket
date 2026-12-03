@@ -10,7 +10,7 @@ import {
   formResponses,
   users,
 } from "@db/schema";
-import { and, eq, gt, inArray, or, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { createHash, randomInt, randomUUID } from "node:crypto";
 import type { Transaction } from "../db/types";
 import { HttpError } from "../utils/errors";
@@ -38,9 +38,16 @@ import { publishEventChange } from "./realtime.service";
 
 export interface CheckoutBody {
   eventId: string;
-  purchases: { ticketTypeId: string; formResponses?: FormResponse[] }[];
+  ticketTypeId: string;
+  formResponses?: FormResponse[];
   code?: string;
 }
+const REGISTERED_STATUSES = [
+  "pending",
+  "pending_approval",
+  "active",
+  "used",
+] as const;
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);
   if (value && typeof value === "object")
@@ -152,60 +159,37 @@ async function cart(
     );
   }
 
-  if (
-    event.maxTicketsPerUser !== null &&
-    event.maxTicketsPerUser !== undefined
-  ) {
-    let existingCount = 0;
-    if (userId) {
-      const [existingTickets] = await tx
-        .select({ count: sql<number>`count(*)::int` })
-        .from(tickets)
-        .innerJoin(orders, eq(tickets.orderId, orders.id))
-        .where(
-          and(
-            eq(tickets.eventId, event.id),
-            eq(tickets.userId, userId),
-            or(
-              and(
-                eq(orders.reservationState, "confirmed"),
-                inArray(tickets.status, ["active", "used", "pending_approval"]),
-              ),
-              and(
-                eq(orders.reservationState, "held"),
-                gt(orders.expiresAt, sql`now()`),
-                eq(tickets.status, "pending"),
-              ),
-            ),
-          ),
-        );
-      existingCount = Number(existingTickets?.count || 0);
-    }
-    if (existingCount + body.purchases.length > event.maxTicketsPerUser) {
-      throw new HttpError(409, "Ticket limit per user exceeded.");
-    }
-  }
   await expireHolds(tx, event.id);
-  if (!body.purchases.length || body.purchases.length > 20)
-    throw new HttpError(400, "Choose between 1 and 20 tickets.");
-  const tiers = await tx
+  if (userId) {
+    const [existing] = await tx
+      .select({ id: tickets.id })
+      .from(tickets)
+      .where(
+        and(
+          eq(tickets.eventId, event.id),
+          eq(tickets.userId, userId),
+          inArray(tickets.status, [...REGISTERED_STATUSES]),
+        ),
+      )
+      .limit(1);
+    if (existing)
+      throw new HttpError(409, "You are already registered for this event.");
+  }
+  const [tier] = await tx
     .select()
     .from(ticketTypes)
     .where(
       and(
         eq(ticketTypes.eventId, event.id),
-        inArray(
-          ticketTypes.id,
-          body.purchases.map((p) => p.ticketTypeId),
-        ),
+        eq(ticketTypes.id, body.ticketTypeId),
       ),
-    )
-    .orderBy(ticketTypes.id);
+    );
+  if (!tier)
+    throw new HttpError(400, "Ticket type does not belong to this event.");
   const allEventTiers = await tx
     .select()
     .from(ticketTypes)
     .where(eq(ticketTypes.eventId, event.id));
-  const requested = new Map<string, number>();
   const coupon = await validateCoupon(tx, event.id, body.code);
   const [formRow] = await tx
     .select({ id: forms.id, fields: forms.fields })
@@ -213,114 +197,60 @@ async function cart(
     .where(and(eq(forms.eventId, event.id), eq(forms.type, "registration")));
   const fields = formRow?.fields ?? [];
   const now = new Date();
-  for (const purchase of body.purchases) {
-    const tier = tiers.find((t) => t.id === purchase.ticketTypeId);
-    if (!tier)
-      throw new HttpError(400, "Ticket type does not belong to this event.");
-    if (
-      !complimentary &&
-      ((tier.saleStart && tier.saleStart > now) ||
-        (tier.saleEnd && tier.saleEnd <= now) ||
-        tier.isClosed)
-    )
-      throw new HttpError(409, "This ticket is not on sale.");
-    if (
-      !complimentary &&
-      tier.maxPerUser !== null &&
-      tier.maxPerUser !== undefined
-    ) {
-      let existingTierCount = 0;
-      if (userId) {
-        const [existingTierTickets] = await tx
-          .select({ count: sql<number>`count(*)::int` })
-          .from(tickets)
-          .innerJoin(orders, eq(tickets.orderId, orders.id))
-          .where(
-            and(
-              eq(tickets.eventId, event.id),
-              eq(tickets.ticketTypeId, tier.id),
-              eq(tickets.userId, userId),
-              or(
-                and(
-                  eq(orders.reservationState, "confirmed"),
-                  inArray(tickets.status, [
-                    "active",
-                    "used",
-                    "pending_approval",
-                  ]),
-                ),
-                and(
-                  eq(orders.reservationState, "held"),
-                  gt(orders.expiresAt, sql`now()`),
-                  eq(tickets.status, "pending"),
-                ),
-              ),
-            ),
-          );
-        existingTierCount = Number(existingTierTickets?.count || 0);
+  if (
+    !complimentary &&
+    ((tier.saleStart && tier.saleStart > now) ||
+      (tier.saleEnd && tier.saleEnd <= now) ||
+      tier.isClosed)
+  )
+    throw new HttpError(409, "This ticket is not on sale.");
+  if (
+    tier.isHidden &&
+    !complimentary &&
+    (!coupon ||
+      (coupon.ticketTypeIds.length > 0 &&
+        !coupon.ticketTypeIds.includes(tier.id)))
+  )
+    throw new HttpError(403, "An eligible access code is required.");
+  let formResponsesForTicket = body.formResponses;
+  if (!complimentary && !skipFormValidation) {
+    validateFormResponses(fields, formResponsesForTicket, tier.id);
+    if (formResponsesForTicket?.length) {
+      const answers = new Map<string, string>();
+      for (const resp of formResponsesForTicket) {
+        answers.set(resp.fieldId, resp.responseValue.trim());
       }
-      const purchaseTierCount = body.purchases.filter(
-        (p) => p.ticketTypeId === tier.id,
-      ).length;
-      if (existingTierCount + purchaseTierCount > tier.maxPerUser) {
-        throw new HttpError(
-          409,
-          `Ticket limit per user exceeded for "${tier.name}".`,
-        );
-      }
+      formResponsesForTicket = formResponsesForTicket.filter((resp) => {
+        const field = fields.find((f) => f.id === resp.fieldId);
+        return field
+          ? getFieldAction(field, answers, tier.id) !== "hide"
+          : true;
+      });
     }
-    if (
-      tier.isHidden &&
-      !complimentary &&
-      (!coupon ||
-        (coupon.ticketTypeIds.length > 0 &&
-          !coupon.ticketTypeIds.includes(tier.id)))
-    )
-      throw new HttpError(403, "An eligible access code is required.");
-    if (!complimentary && !skipFormValidation) {
-      validateFormResponses(
-        fields,
-        purchase.formResponses,
-        purchase.ticketTypeId,
-      );
-      if (purchase.formResponses?.length) {
-        const answers = new Map<string, string>();
-        for (const resp of purchase.formResponses) {
-          answers.set(resp.fieldId, resp.responseValue.trim());
-        }
-        purchase.formResponses = purchase.formResponses.filter((resp) => {
-          const field = fields.find((f) => f.id === resp.fieldId);
-          return field
-            ? getFieldAction(field, answers, purchase.ticketTypeId) !== "hide"
-            : true;
-        });
-      }
-    }
-    requested.set(tier.id, (requested.get(tier.id) || 0) + 1);
   }
   assertCapacity(
     event.capacity,
     await allocatedByTier(tx, event.id),
-    requested,
+    new Map([[tier.id, 1]]),
     allEventTiers,
     event.overbookingLimit ?? 0,
   );
   const policy = pricingPolicy(event.platformFeeBps);
   const pricing = priceCart(
-    body.purchases.map((p) => {
-      const tier = tiers.find((t) => t.id === p.ticketTypeId)!;
-      return {
-        ticketTypeId: p.ticketTypeId,
+    [
+      {
+        ticketTypeId: tier.id,
         unitPricePaise: complimentary ? 0 : toPaise(tier.price),
         passFeeToCustomer: tier.passFeeToCustomer,
-      };
-    }),
+      },
+    ],
     policy,
     coupon,
   );
   return {
     event,
-    tiers,
+    tier,
+    formResponses: formResponsesForTicket,
     coupon,
     policy,
     registrationFormId: formRow?.id ?? null,
@@ -444,57 +374,50 @@ export async function createCheckout(
               })
               .returning();
             if (!order) throw new Error("Order creation failed.");
-            const reservedCodesInOrder = new Set<string>();
-            for (const [index, purchase] of body.purchases.entries()) {
-              const tier = result.tiers.find(
-                (t) => t.id === purchase.ticketTypeId,
-              )!;
-              const line = result.lines[index]!;
-              const qrCode = await generateUniqueTicketCode(
-                tx,
-                { prefix: tier.codePrefix, digits: tier.codeLength },
-                reservedCodesInOrder,
-              );
-              const [ticket] = await tx
-                .insert(tickets)
-                .values({
-                  orderId: order.id,
-                  eventId: order.eventId,
-                  ticketTypeId: tier.id,
-                  userId,
-                  qrCode,
-                  status: isFree
-                    ? needsApproval
-                      ? "pending_approval"
-                      : "active"
-                    : "pending",
-                })
-                .returning();
-              if (result.registrationFormId) {
-                await tx.insert(formResponses).values({
-                  formId: result.registrationFormId,
-                  eventId: order.eventId,
-                  type: "registration",
-                  userId,
-                  ticketId: ticket!.id,
-                  responses: purchase.formResponses ?? [],
-                });
-              }
-              await tx.insert(orderItems).values({
-                ...line,
+            const { tier } = result;
+            const line = result.lines[0]!;
+            const qrCode = await generateUniqueTicketCode(tx, {
+              prefix: tier.codePrefix,
+              digits: tier.codeLength,
+            });
+            const [ticket] = await tx
+              .insert(tickets)
+              .values({
                 orderId: order.id,
+                eventId: order.eventId,
+                ticketTypeId: tier.id,
+                userId,
+                qrCode,
+                status: isFree
+                  ? needsApproval
+                    ? "pending_approval"
+                    : "active"
+                  : "pending",
+              })
+              .returning();
+            if (result.registrationFormId) {
+              await tx.insert(formResponses).values({
+                formId: result.registrationFormId,
+                eventId: order.eventId,
+                type: "registration",
+                userId,
                 ticketId: ticket!.id,
-                name: tier.name,
-                policy: {
-                  isRefundable: tier.isRefundable,
-                  refundableUntil: tier.refundableUntil?.toISOString() ?? null,
-                  isTransferable: tier.isTransferable,
-                  maxTransfers: tier.maxTransfers,
-                  passFeeToCustomer: tier.passFeeToCustomer,
-                },
+                responses: result.formResponses ?? [],
               });
             }
-            if (isFree)
+            await tx.insert(orderItems).values({
+              ...line,
+              orderId: order.id,
+              ticketId: ticket!.id,
+              name: tier.name,
+              policy: {
+                isRefundable: tier.isRefundable,
+                refundableUntil: tier.refundableUntil?.toISOString() ?? null,
+                isTransferable: tier.isTransferable,
+                maxTransfers: tier.maxTransfers,
+                passFeeToCustomer: tier.passFeeToCustomer,
+              },
+            });            if (isFree)
               await enqueueOrderEmail(
                 tx,
                 order.id,

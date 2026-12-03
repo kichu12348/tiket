@@ -36,7 +36,6 @@ interface CreateTicketTypeBody {
   maxCheckInsPerDay?: number | null;
   codePrefix?: string;
   codeLength?: number;
-  maxPerUser?: number | null;
   isFixedDefault?: boolean;
   collectGst?: boolean;
   isClosed?: boolean;
@@ -143,7 +142,6 @@ export const createTicketType = async (
             body.maxCheckInsPerDay !== undefined ? body.maxCheckInsPerDay : 1,
           codePrefix: (body.codePrefix ?? "").trim().toUpperCase(),
           codeLength: body.codeLength ?? 6,
-          maxPerUser: body.maxPerUser ?? null,
           isFixedDefault: body.isFixedDefault ?? false,
           collectGst: body.collectGst ?? false,
           isClosed: body.isClosed ?? false,
@@ -295,7 +293,6 @@ export const updateTicketType = async (
       payload.codePrefix = body.codePrefix.trim().toUpperCase();
     if (body.codeLength !== undefined)
       payload.codeLength = body.codeLength;
-    if (body.maxPerUser !== undefined) payload.maxPerUser = body.maxPerUser;
     if (body.isFixedDefault !== undefined)
       payload.isFixedDefault = body.isFixedDefault;
     if (body.collectGst !== undefined) payload.collectGst = body.collectGst;

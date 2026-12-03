@@ -487,7 +487,6 @@ describe("Forms JSONB Schema & Validation", () => {
         status: "published",
         capacity: 100,
         overbookingLimit: 0,
-        maxTicketsPerUser: null,
         requireApproval: false,
         platformFeeBps: 0,
         registrationStart: null,
@@ -549,7 +548,6 @@ describe("Forms JSONB Schema & Validation", () => {
       isClosed: false,
       saleStart: null,
       saleEnd: null,
-      maxPerUser: null,
       codePrefix: "TKT",
       codeLength: 6,
       isRefundable: false,
@@ -580,10 +578,11 @@ describe("Forms JSONB Schema & Validation", () => {
                 }; // users
               }
               if (current === 4) {
-                return { orderBy: () => Promise.resolve([tierRow]) }; // tiers
+                return { limit: () => Promise.resolve([]) }; // existing ticket
               }
-              if (current === 5) return Promise.resolve([tierRow]); // allEventTiers
-              if (current === 6) {
+              if (current === 5) return Promise.resolve([tierRow]); // tier
+              if (current === 6) return Promise.resolve([tierRow]); // allEventTiers
+              if (current === 7) {
                 return Promise.resolve([
                   { id: "form-reg-1", fields: [registrationField] },
                 ]); // registration form
@@ -625,14 +624,10 @@ describe("Forms JSONB Schema & Validation", () => {
       await createCheckout(
         {
           eventId: "evt-1",
-          purchases: [
-            {
-              ticketTypeId: "tier-1",
-              formResponses: [
+          ticketTypeId: "tier-1",
+          formResponses: [
                 { fieldId: "field-company", responseValue: "Acme Labs" },
               ],
-            },
-          ],
         },
         "buyer-1",
         "idem-key-12345678",

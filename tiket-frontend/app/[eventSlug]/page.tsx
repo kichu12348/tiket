@@ -359,7 +359,7 @@ export default function EventPage() {
 
             {/* Registration Card Component */}
             <RegistrationCard
-              key={JSON.stringify([event.id, ticketSelection.t, ticketSelection.cart])}
+              key={JSON.stringify([event.id, ticketSelection.t])}
               event={event}
               user={user}
               isAssociated={isAssociated}

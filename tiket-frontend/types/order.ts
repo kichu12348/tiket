@@ -31,14 +31,10 @@ export interface PurchaseFormResponse {
   responseValue: string;
 }
 
-export interface PurchaseItem {
-  ticketTypeId: string;
-  formResponses?: PurchaseFormResponse[];
-}
-
 export interface CreateOrderPayload {
   eventId: string;
-  purchases: PurchaseItem[];
+  ticketTypeId: string;
+  formResponses?: PurchaseFormResponse[];
   code?: string;
 }
 

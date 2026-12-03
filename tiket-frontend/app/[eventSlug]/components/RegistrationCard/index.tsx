@@ -67,7 +67,7 @@ export default function RegistrationCard({
   const welcome = user?.name
     ? `Welcome, ${user.name.trim().split(/\s+/)[0]}!`
     : "Welcome!";
-  const showOptions = card.mode === "radio" || card.mode === "quantity";
+  const showOptions = card.mode === "radio";
 
   return (
     <section className={styles.registrationCard} aria-label={title}>
@@ -152,23 +152,19 @@ export default function RegistrationCard({
                 {simple
                   ? "To join the event, please register below."
                   : showOptions
-                    ? "Please choose your tickets."
+                    ? "Please choose your ticket."
                     : "To join the event, please get your ticket below."}
               </p>
             )}
-            {(card.mode === "radio" || card.mode === "quantity") && (
+            {showOptions && (
               <TicketOptions
-                mode={card.mode}
                 rows={
                   status
-                    ? card.rows.map((row) => ({ ...row, limit: 0 }))
+                    ? card.rows.map((row) => ({ ...row, selectable: false }))
                     : card.rows
                 }
                 selectedId={status ? undefined : card.selected?.tier.id}
                 onSelect={card.setSelectedId}
-                cart={status ? [] : card.cart}
-                atOrderLimit={Boolean(status) || card.total >= card.orderLimit}
-                onChangeQuantity={card.changeQuantity}
                 requireApproval={event.requireApproval}
               />
             )}
@@ -180,9 +176,7 @@ export default function RegistrationCard({
                   Free orders require host approval.
                 </p>
               )}
-            {status ||
-            card.unavailable ||
-            (card.mode === "quantity" && card.total === 0) ? (
+            {status || card.unavailable ? (
               <Button type="button" className={styles.joinBtn} disabled>
                 {status?.title ??
                   (card.unavailable ? "Tickets Unavailable" : cta)}

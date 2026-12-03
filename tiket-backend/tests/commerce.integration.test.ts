@@ -187,7 +187,7 @@ integration("commerce against PostgreSQL", () => {
     return {
       event: event!,
       tier: tier!,
-      body: { eventId: event!.id, purchases: [{ ticketTypeId: tier!.id }] },
+      body: { eventId: event!.id, ticketTypeId: tier!.id },
     };
   }
   async function capture(orderId: string) {
@@ -730,11 +730,8 @@ integration("commerce against PostgreSQL", () => {
   });
   test("event capacity edits cannot cut into existing allocations", async () => {
     const f = await fixture("0.00", 2);
-    await createCheckout(
-      { ...f.body, purchases: [f.body.purchases[0]!, f.body.purchases[0]!] },
-      buyer,
-      randomUUID(),
-    );
+    await createCheckout(f.body, buyer, randomUUID());
+    await createCheckout(f.body, stranger, randomUUID());
     expect(
       (
         await app.inject({
@@ -905,12 +902,8 @@ integration("commerce against PostgreSQL", () => {
     const order = await createCheckout(
       {
         eventId: f.event.id,
-        purchases: [
-          {
-            ticketTypeId: f.tier.id,
-            formResponses: [{ fieldId, responseValue: "Tiket Labs" }],
-          },
-        ],
+        ticketTypeId: f.tier.id,
+        formResponses: [{ fieldId, responseValue: "Tiket Labs" }],
       },
       buyer,
       randomUUID(),
@@ -978,7 +971,7 @@ integration("commerce against PostgreSQL", () => {
       payload: {
         eventId: f.event.id,
         code: "save100",
-        purchases: [{ ticketTypeId: f.tier.id }],
+        ticketTypeId: f.tier.id,
       },
     });
     expect(guestQuote.statusCode).toBe(200);
@@ -1004,7 +997,7 @@ integration("commerce against PostgreSQL", () => {
       payload: {
         eventId: f.event.id,
         code: "EXPIRED",
-        purchases: [{ ticketTypeId: f.tier.id }],
+        ticketTypeId: f.tier.id,
       },
     });
     expect(invalidCouponQuote.statusCode).toBe(400);
@@ -1015,7 +1008,7 @@ integration("commerce against PostgreSQL", () => {
       headers: token(buyer),
       payload: {
         eventId: f.event.id,
-        purchases: [{ ticketTypeId: f.tier.id }],
+        ticketTypeId: f.tier.id,
       },
     });
     expect(authQuote.statusCode).toBe(200);
@@ -1031,6 +1024,105 @@ integration("commerce against PostgreSQL", () => {
     expect(unauthCreate.statusCode).toBe(401);
   });
 
+  test("order and quote endpoints accept the flat payload and reject legacy purchases", async () => {
+    const f = await fixture("0.00", 10);
+    const legacy = {
+      eventId: f.event.id,
+      purchases: [{ ticketTypeId: f.tier.id }],
+    };
+    const legacyQuote = await app.inject({
+      method: "POST",
+      url: "/api/orders/quote",
+      payload: legacy,
+    });
+    expect(legacyQuote.statusCode).toBe(400);
+    const legacyCreate = await app.inject({
+      method: "POST",
+      url: "/api/orders",
+      headers: { ...token(buyer), "idempotency-key": randomUUID() },
+      payload: legacy,
+    });
+    expect(legacyCreate.statusCode).toBe(400);
+    const missingTier = await app.inject({
+      method: "POST",
+      url: "/api/orders/quote",
+      payload: { eventId: f.event.id },
+    });
+    expect(missingTier.statusCode).toBe(400);
+
+    const flatQuote = await app.inject({
+      method: "POST",
+      url: "/api/orders/quote",
+      payload: { ...f.body, formResponses: [] },
+    });
+    expect(flatQuote.statusCode).toBe(200);
+    const flatCreate = await app.inject({
+      method: "POST",
+      url: "/api/orders",
+      headers: { ...token(buyer), "idempotency-key": randomUUID() },
+      payload: { ...f.body, formResponses: [] },
+    });
+    expect(flatCreate.statusCode).toBe(201);
+  });
+
+  test("a user cannot register twice for one event while a live ticket exists", async () => {
+    for (const status of ["active", "pending_approval", "used"] as const) {
+      const f = await fixture("0.00", 10);
+      const order = await createCheckout(f.body, buyer, randomUUID());
+      const ticket = (await checkoutStatus(order.id, buyer)).tickets[0]!;
+      await db
+        .update(tickets)
+        .set({ status })
+        .where(eq(tickets.id, ticket.id));
+      const attempt = createCheckout(f.body, buyer, randomUUID());
+      await expect(attempt).rejects.toMatchObject({
+        statusCode: 409,
+        message: "You are already registered for this event.",
+      });
+      const quoteAttempt = await app.inject({
+        method: "POST",
+        url: "/api/orders/quote",
+        headers: token(buyer),
+        payload: f.body,
+      });
+      expect(quoteAttempt.statusCode).toBe(409);
+      const http = await app.inject({
+        method: "POST",
+        url: "/api/orders",
+        headers: { ...token(buyer), "idempotency-key": randomUUID() },
+        payload: f.body,
+      });
+      expect(http.statusCode).toBe(409);
+    }
+    const paid = await fixture("100.00", 10);
+    const held = await createCheckout(paid.body, buyer, randomUUID());
+    expect((await checkoutStatus(held.id, buyer)).tickets[0]?.status).toBe(
+      "pending",
+    );
+    await expect(
+      createCheckout(paid.body, buyer, randomUUID()),
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      message: "You are already registered for this event.",
+    });
+  });
+
+  test("a user whose earlier ticket was cancelled or refunded can register again", async () => {
+    for (const status of ["cancelled", "refunded"] as const) {
+      const f = await fixture("0.00", 10);
+      const first = await createCheckout(f.body, buyer, randomUUID());
+      const ticket = (await checkoutStatus(first.id, buyer)).tickets[0]!;
+      await db
+        .update(tickets)
+        .set({ status })
+        .where(eq(tickets.id, ticket.id));
+      const second = await createCheckout(f.body, buyer, randomUUID());
+      expect(second.id).not.toBe(first.id);
+      expect((await checkoutStatus(second.id, buyer)).tickets[0]?.status).toBe(
+        "active",
+      );
+    }
+  });
   test("attendee refund request requires organizer approval before refund is queued", async () => {
     const f = await fixture("250.00", 5);
     const order = await createCheckout(f.body, buyer, randomUUID());

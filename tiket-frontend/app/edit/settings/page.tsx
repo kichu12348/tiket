@@ -16,7 +16,6 @@ import type { Event } from "@/types/event";
 type EventStatus = Event["status"];
 
 interface SettingsEvent extends Event {
-  maxTicketsPerUser?: number | null;
   overbookingLimit?: number;
 }
 
@@ -28,9 +27,6 @@ function SettingsForm({ event }: { event: Event }) {
   const [slug, setSlug] = useState(event.slug);
   const [requireApproval, setRequireApproval] = useState(event.requireApproval);
   const [status, setStatus] = useState<EventStatus>(event.status);
-  const [maxTicketsPerUser, setMaxTicketsPerUser] = useState<number | "">(
-    settingsEvent.maxTicketsPerUser ?? "",
-  );
   const [overbookingLimit, setOverbookingLimit] = useState<number>(
     settingsEvent.overbookingLimit ?? 0,
   );
@@ -40,12 +36,10 @@ function SettingsForm({ event }: { event: Event }) {
 
   const hasChanges = () => {
     if (!event) return false;
-    const initialMax = settingsEvent.maxTicketsPerUser ?? "";
     const initialOverbooking = settingsEvent.overbookingLimit ?? 0;
     return (
       status !== event.status ||
       requireApproval !== event.requireApproval ||
-      maxTicketsPerUser !== initialMax ||
       overbookingLimit !== initialOverbooking
     );
   };
@@ -100,8 +94,6 @@ function SettingsForm({ event }: { event: Event }) {
       const payload = {
         requireApproval,
         status,
-        maxTicketsPerUser:
-          maxTicketsPerUser === "" ? null : Number(maxTicketsPerUser),
         overbookingLimit: Number(overbookingLimit) || 0,
       };
 
@@ -254,37 +246,11 @@ function SettingsForm({ event }: { event: Event }) {
       <div className={styles.card}>
         <div className={styles.cardHeader}>
           <div>
-            <h2 className={styles.sectionTitle}>Ticket Limits & Overbooking</h2>
+            <h2 className={styles.sectionTitle}>Overbooking</h2>
             <span className={styles.sectionSubtitle}>
-              Configure maximum tickets per attendee and overbooking buffers.
+              Configure the overbooking buffer for this event.
             </span>
           </div>
-        </div>
-
-        <div className={styles.formGroup}>
-          <label className={styles.sectionLabel}>
-            Max Tickets Per Attendee
-          </label>
-          <div className={styles.slugInputWrapper}>
-            <input
-              type="number"
-              min={1}
-              className={styles.slugInput}
-              value={maxTicketsPerUser}
-              onChange={(e) =>
-                setMaxTicketsPerUser(
-                  e.target.value === ""
-                    ? ""
-                    : Math.max(1, parseInt(e.target.value, 10) || 1),
-                )
-              }
-              placeholder="Unlimited (leave blank)"
-            />
-          </div>
-          <span className={styles.helpText}>
-            Limit how many total tickets a single account can purchase or hold
-            for this event. Leave blank for no limit.
-          </span>
         </div>
 
         <div className={styles.formGroup}>

@@ -284,26 +284,5 @@ describe("Blacklist and Overbooking Guards", () => {
       }).toThrow("Not enough tickets remain in the selected tier.");
     });
   });
-
-  describe("maxTicketsPerUser cap enforcement logic", () => {
-    test("calculates and enforces user ticket limit", () => {
-      const maxTicketsPerUser = 2;
-
-      // Case 1: user currently holds 1 ticket, requesting 1 ticket -> Total 2 <= 2 (Allowed)
-      const existingCount1 = 1;
-      const requestedCount1 = 1;
-      expect(existingCount1 + requestedCount1 <= maxTicketsPerUser).toBe(true);
-
-      // Case 2: user currently holds 2 tickets, requesting 1 ticket -> Total 3 > 2 (Rejected)
-      const existingCount2 = 2;
-      const requestedCount2 = 1;
-      expect(existingCount2 + requestedCount2 > maxTicketsPerUser).toBe(true);
-
-      // Case 3: user currently holds 0 tickets, requesting 3 tickets -> Total 3 > 2 (Rejected)
-      const existingCount3 = 0;
-      const requestedCount3 = 3;
-      expect(existingCount3 + requestedCount3 > maxTicketsPerUser).toBe(true);
-    });
-  });
 });
 

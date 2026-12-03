@@ -1161,7 +1161,6 @@ export async function getAvailability(
             remaining: remainingStock,
             isSoldOut,
             isClosed: tier.isClosed,
-            maxPerUser: tier.maxPerUser,
             requiresApproval: event.requireApproval ?? false,
             allowRefunds: tier.allowRefunds ?? tier.isRefundable ?? false,
             salesStart: tier.saleStart ? tier.saleStart.toISOString() : null,

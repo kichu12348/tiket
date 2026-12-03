@@ -2,33 +2,21 @@ const uuid = { type: "string", format: "uuid" };
 export const checkoutBody = {
   type: "object",
   additionalProperties: false,
-  required: ["eventId", "purchases"],
+  required: ["eventId", "ticketTypeId"],
   properties: {
     eventId: uuid,
+    ticketTypeId: uuid,
     code: { type: "string", maxLength: 64 },
-    purchases: {
+    formResponses: {
       type: "array",
-      minItems: 1,
-      maxItems: 20,
+      maxItems: 100,
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["ticketTypeId"],
+        required: ["fieldId", "responseValue"],
         properties: {
-          ticketTypeId: uuid,
-          formResponses: {
-            type: "array",
-            maxItems: 100,
-            items: {
-              type: "object",
-              additionalProperties: false,
-              required: ["fieldId", "responseValue"],
-              properties: {
-                fieldId: uuid,
-                responseValue: { type: "string", maxLength: 10000 },
-              },
-            },
-          },
+          fieldId: uuid,
+          responseValue: { type: "string", maxLength: 10000 },
         },
       },
     },

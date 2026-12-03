@@ -24,7 +24,6 @@ export interface Event {
   fontFamily: string;
   requireApproval: boolean;
   capacity: number | null;
-  maxTicketsPerUser?: number | null;
   platformFeeBps?: number;
   status: "draft" | "published" | "completed" | "cancelled";
   slug: string;

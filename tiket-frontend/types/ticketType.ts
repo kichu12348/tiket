@@ -51,7 +51,6 @@ export interface TicketType {
   maxCheckInsPerDay?: number | null;
   codePrefix?: string;
   codeLength?: number;
-  maxPerUser?: number | null;
   isFixedDefault?: boolean;
   collectGst?: boolean;
   isClosed?: boolean;
@@ -85,7 +84,6 @@ export interface CreateTicketTypePayload {
   maxCheckInsPerDay?: number | null;
   codePrefix?: string;
   codeLength?: number;
-  maxPerUser?: number | null;
   isFixedDefault?: boolean;
   collectGst?: boolean;
   isClosed?: boolean;

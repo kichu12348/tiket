@@ -74,7 +74,6 @@ export const ticketTypes = pgTable("ticket_types", {
   maxCheckInsPerDay: integer("max_check_ins_per_day").default(1),
   codePrefix: varchar("code_prefix", { length: 20 }).notNull().default(""),
   codeLength: integer("code_length").notNull().default(6),
-  maxPerUser: integer("max_per_user"),
   isFixedDefault: boolean("is_fixed_default").notNull().default(false),
   collectGst: boolean("collect_gst").notNull().default(false),
   isClosed: boolean("is_closed").notNull().default(false),

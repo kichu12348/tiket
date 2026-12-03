@@ -67,10 +67,6 @@ interface TicketSettingsPanelProps {
   setHasLimitCapacity: (v: boolean) => void;
   quantityLimit: string;
   setQuantityLimit: (v: string) => void;
-  hasMaxPerUser: boolean;
-  setHasMaxPerUser: (v: boolean) => void;
-  maxPerUser: string;
-  setMaxPerUser: (v: string) => void;
   isFixedDefault: boolean;
   setIsFixedDefault: (v: boolean) => void;
   enableWaitlist: boolean;
@@ -129,10 +125,6 @@ export default function TicketSettingsPanel({
   setHasLimitCapacity,
   quantityLimit,
   setQuantityLimit,
-  hasMaxPerUser,
-  setHasMaxPerUser,
-  maxPerUser,
-  setMaxPerUser,
   isFixedDefault,
   setIsFixedDefault,
   enableWaitlist,
@@ -374,42 +366,6 @@ export default function TicketSettingsPanel({
                     onChange={(e) => setQuantityLimit(e.target.value)}
                     min="1"
                     data-testid="ticket-quantity-input"
-                  />
-                </div>
-              )}
-            </div>
-
-            <div className={styles.divider} />
-
-            {/* Limit Per User */}
-            <div className={styles.formGroup}>
-              <div className={styles.switchRow}>
-                <div className={styles.switchLabelBlock}>
-                  <span className={styles.switchTitle}>
-                    Limit Tickets Per User
-                  </span>
-                  <span className={styles.switchSubtext}>
-                    Cap the quantity a single attendee can purchase
-                  </span>
-                </div>
-                <Switch
-                  checked={hasMaxPerUser}
-                  onChange={(checked) => {
-                    setHasMaxPerUser(checked);
-                    if (!checked) setMaxPerUser("");
-                  }}
-                />
-              </div>
-              {hasMaxPerUser && (
-                <div className={styles.conditionalInputWrapper}>
-                  <Input
-                    type="number"
-                    placeholder="e.g. 2"
-                    value={maxPerUser}
-                    className={styles.input}
-                    onChange={(e) => setMaxPerUser(e.target.value)}
-                    min="1"
-                    data-testid="ticket-max-per-user-input"
                   />
                 </div>
               )}

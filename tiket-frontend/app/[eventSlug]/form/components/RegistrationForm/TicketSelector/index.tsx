@@ -19,7 +19,11 @@ export function TicketSelector({
         </div>
       </div>
 
-      <div className={styles.ticketGrid}>
+      <div
+        className={styles.ticketGrid}
+        role="radiogroup"
+        aria-label="Ticket pass"
+      >
         {ticketTypes.map((tt) => {
           const isSelected = selectedId === tt.id;
 
@@ -27,7 +31,8 @@ export function TicketSelector({
             <div
               key={tt.id}
               id={`ticket-${tt.id}`}
-              role="button"
+              role="radio"
+              aria-checked={isSelected}
               tabIndex={0}
               onClick={() => onSelect(tt.id)}
               onKeyDown={(e) => {

@@ -47,14 +47,6 @@ export function useTicketSettingsState({
     initialTicket?.quantityLimit?.toString() ?? "",
   );
 
-  const [hasMaxPerUser, setHasMaxPerUser] = useState(
-    typeof initialTicket?.maxPerUser === "number" &&
-      initialTicket.maxPerUser > 0,
-  );
-  const [maxPerUser, setMaxPerUser] = useState(
-    initialTicket?.maxPerUser?.toString() ?? "",
-  );
-
   const [isFixedDefault, setIsFixedDefault] = useState(
     initialTicket?.isFixedDefault ?? false,
   );
@@ -154,8 +146,6 @@ export function useTicketSettingsState({
         setPassFeeToCustomer(true);
         setHasLimitCapacity(true);
         setQuantityLimit("");
-        setHasMaxPerUser(false);
-        setMaxPerUser("");
         setIsFixedDefault(false);
         setEnableWaitlist(false);
         setMultiDayCheckIn(false);
@@ -188,8 +178,6 @@ export function useTicketSettingsState({
           typeof t.quantityLimit === "number" && t.quantityLimit > 0,
         );
         setQuantityLimit(t.quantityLimit?.toString() ?? "");
-        setHasMaxPerUser(typeof t.maxPerUser === "number" && t.maxPerUser > 0);
-        setMaxPerUser(t.maxPerUser?.toString() ?? "");
         setIsFixedDefault(t.isFixedDefault ?? false);
         setEnableWaitlist(t.enableWaitlist ?? false);
         setMultiDayCheckIn(t.multiDayCheckIn ?? false);
@@ -232,10 +220,6 @@ export function useTicketSettingsState({
     setHasLimitCapacity,
     quantityLimit,
     setQuantityLimit,
-    hasMaxPerUser,
-    setHasMaxPerUser,
-    maxPerUser,
-    setMaxPerUser,
     isFixedDefault,
     setIsFixedDefault,
     isPaid,

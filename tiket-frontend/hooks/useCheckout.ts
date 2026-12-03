@@ -7,7 +7,7 @@ import {
 } from "@/api/orders";
 import { verifyPayment } from "@/api/payments";
 import { cancelPendingOrder, loadRazorpayScript } from "@/lib/razorpay";
-import { getErrorMessage } from "@/lib/errors";
+import { getErrorMessage, getErrorStatus } from "@/lib/errors";
 import type { CreateOrderPayload, CreateOrderResponse } from "@/types/order";
 
 export type ActiveBuyerOrder = NonNullable<EventOrderStatusResponse["order"]>;
@@ -178,6 +178,10 @@ export function useCheckout(eventId: string, user: CheckoutUser | null) {
           rzp.open();
         });
       } catch (err) {
+        if (getErrorStatus(err) === 409) {
+          // Already registered (e.g. a guest who just verified an existing email).
+          await fetchActiveOrder();
+        }
         setErrorMessage(getErrorMessage(err));
         setIsSubmitting(false);
         return false;
@@ -205,6 +209,7 @@ export function useCheckout(eventId: string, user: CheckoutUser | null) {
     checkout: createdOrderResponse,
     submitCheckout,
     checkActiveOrder,
+    refreshActiveOrder: fetchActiveOrder,
     resetCheckout,
   };
 }

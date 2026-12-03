@@ -32,10 +32,6 @@ export function buildTicketPayload({
       settings.hasLimitCapacity && settings.quantityLimit
         ? parseInt(settings.quantityLimit, 10)
         : null,
-    maxPerUser:
-      settings.hasMaxPerUser && settings.maxPerUser
-        ? parseInt(settings.maxPerUser, 10)
-        : null,
     enableWaitlist: settings.enableWaitlist,
     multiDayCheckIn: settings.multiDayCheckIn,
     isFixedDefault: settings.isFixedDefault,
