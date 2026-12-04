@@ -19,7 +19,7 @@ import { formatEventDates } from "./utils/formatters";
 import { buildGoogleCalendarUrl, buildIcsContent } from "@/lib/calendar";
 import RegistrationCard from "./components/RegistrationCard";
 import EventLocation from "./components/EventLocation";
-import { TRANSPARENT_BG } from "@/constants/util";
+import { generateBrandTheme } from "@/lib/color";
 
 const routeApi = getRouteApi("/$eventSlug/");
 
@@ -32,10 +32,8 @@ export default function EventPage() {
   const { formattedDate, formattedTime, monthShort, dayNumber } =
     formatEventDates(event.startDate, event.endDate);
 
-  const customBg =
-    event.color === TRANSPARENT_BG
-      ? "transparent"
-      : event.color || "transparent";
+  const brandVars = generateBrandTheme(event.theme?.color);
+  const eventFont = event.theme?.fontFamily;
 
   const locationData =
     typeof event.locationDetails === "string"
@@ -128,9 +126,9 @@ export default function EventPage() {
       className={styles.pageWrapper}
       style={
         {
-          "--event-bg": customBg,
-          "--event-font": event.fontFamily || "'Inter', sans-serif",
-          fontFamily: event.fontFamily || "inherit",
+          ...brandVars,
+          "--event-font": eventFont || "'Inter', sans-serif",
+          fontFamily: eventFont || "inherit",
         } as React.CSSProperties
       }
     >
@@ -156,7 +154,7 @@ export default function EventPage() {
               ) : (
                 <div
                   className={styles.posterImage}
-                  style={{ backgroundColor: customBg }}
+                  style={{ backgroundColor: "var(--brand-80-translucent)" }}
                 />
               )}
             </div>
@@ -248,10 +246,7 @@ export default function EventPage() {
           {/* Right Column */}
           <div className={styles.rightColumn}>
             <div className={styles.headerSection}>
-              <h1
-                className={styles.title}
-                style={{ fontFamily: event.fontFamily }}
-              >
+              <h1 className={styles.title} style={{ fontFamily: eventFont }}>
                 {event.title}
               </h1>
 

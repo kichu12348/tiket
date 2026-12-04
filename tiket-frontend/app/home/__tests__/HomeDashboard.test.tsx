@@ -72,7 +72,13 @@ describe("Home Dashboard & Calendar Integration", () => {
         title: "Web3 Summit 2026",
         description: "Join us for Web3",
         coverImage: null,
-        color: null,
+        theme: {
+          preset: "minimal",
+          mode: "dark",
+          color: "#52525b",
+          extractedPalette: null,
+          fontFamily: "Inter",
+        },
         startDate: "2026-11-20T10:00:00Z",
         endDate: "2026-11-20T18:00:00Z",
         registrationStart: "2026-11-01T00:00:00Z",
@@ -86,7 +92,6 @@ describe("Home Dashboard & Calendar Integration", () => {
         updatedAt: "2026-11-01T00:00:00Z",
         timezone: "UTC",
         slug: "web3-summit",
-        fontFamily: "Inter",
         requireApproval: false,
       },
     ];

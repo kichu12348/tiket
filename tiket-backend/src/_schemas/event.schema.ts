@@ -26,6 +26,36 @@ const socialLinksSchema = {
   additionalProperties: true,
 };
 
+const eventThemeSwatchSchema = {
+  type: "object",
+  required: ["color"],
+  properties: {
+    color: { type: "string" },
+    percentage: { type: "number" },
+  },
+};
+
+const eventThemePaletteSchema = {
+  type: ["object", "null"],
+  properties: {
+    colors: { type: "array", items: { type: "string" } },
+    vibrant: { type: "array", items: eventThemeSwatchSchema },
+    neutral: { type: "array", items: eventThemeSwatchSchema },
+  },
+};
+
+const eventThemeSchema = {
+  type: "object",
+  required: ["preset", "mode", "color", "fontFamily"],
+  properties: {
+    preset: { type: "string", const: "minimal" },
+    mode: { type: "string", const: "dark" },
+    color: { type: "string" },
+    fontFamily: { type: "string" },
+    extractedPalette: eventThemePaletteSchema,
+  },
+};
+
 const eventResponseObj = {
   type: "object",
   properties: {
@@ -33,7 +63,7 @@ const eventResponseObj = {
     title: { type: "string" },
     description: { type: ["string", "null"] },
     coverImage: { type: ["string", "null"] },
-    color: { type: ["string", "null"] },
+    theme: eventThemeSchema,
     locationType: { type: "string", enum: ["online", "offline", "hybrid"] },
     locationDetails: locationDetailsSchema,
     socialLinks: socialLinksSchema,
@@ -42,7 +72,6 @@ const eventResponseObj = {
     timezone: { type: "string" },
     registrationStart: { type: ["string", "null"], format: "date-time" },
     registrationEnd: { type: ["string", "null"], format: "date-time" },
-    fontFamily: { type: "string" },
     requireApproval: { type: "boolean" },
     capacity: { type: ["integer", "null"] },
     overbookingLimit: { type: "integer" },
@@ -74,7 +103,7 @@ export const createEventSchema = {
         title: { type: "string", minLength: 3 },
         description: { type: "string" },
         coverImage: { type: "string" },
-        color: { type: "string" },
+        theme: eventThemeSchema,
         locationType: { type: "string", enum: ["online", "offline", "hybrid"] },
         locationDetails: locationDetailsSchema,
         socialLinks: socialLinksSchema,
@@ -83,7 +112,6 @@ export const createEventSchema = {
         timezone: { type: "string" },
         registrationStart: { type: "string", format: "date-time" },
         registrationEnd: { type: "string", format: "date-time" },
-        fontFamily: { type: "string" },
         requireApproval: { type: "boolean" },
         capacity: { type: ["integer", "null"] },
         overbookingLimit: { type: "integer", minimum: 0 },
@@ -112,7 +140,7 @@ export const updateEventSchema = {
         title: { type: "string", minLength: 3 },
         description: { type: "string" },
         coverImage: { type: "string" },
-        color: { type: "string" },
+        theme: eventThemeSchema,
         locationType: { type: "string", enum: ["online", "offline", "hybrid"] },
         locationDetails: locationDetailsSchema,
         socialLinks: socialLinksSchema,
@@ -121,7 +149,6 @@ export const updateEventSchema = {
         timezone: { type: "string" },
         registrationStart: { type: "string", format: "date-time" },
         registrationEnd: { type: "string", format: "date-time" },
-        fontFamily: { type: "string" },
         requireApproval: { type: "boolean" },
         capacity: { type: ["integer", "null"] },
         overbookingLimit: { type: "integer", minimum: 0 },

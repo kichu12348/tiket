@@ -6,6 +6,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { generateBrandTheme } from "@/lib/color";
 import type { Availability, AvailabilityTier } from "@/types/commerce";
 import type { Event } from "@/types/event";
 import RegistrationCard from "..";
@@ -17,7 +18,13 @@ const event: Event = {
   title: "Event",
   description: null,
   coverImage: null,
-  color: null,
+  theme: {
+    preset: "minimal",
+    mode: "dark",
+    color: "#52525b",
+    extractedPalette: null,
+    fontFamily: "Inter",
+  },
   locationType: "online",
   locationDetails: null,
   startDate: "2099-01-01T10:00:00.000Z",
@@ -25,7 +32,6 @@ const event: Event = {
   timezone: "Asia/Kolkata",
   registrationStart: null,
   registrationEnd: null,
-  fontFamily: "Inter",
   requireApproval: false,
   capacity: null,
   status: "published",
@@ -74,6 +80,29 @@ function currentSelection(name: string) {
 }
 
 describe("RegistrationCard", () => {
+  test("applies brand variables and font family from event.theme on the root wrapper", () => {
+    const color = "#2563eb";
+    const fontFamily = "'Poppins', sans-serif";
+    const { container } = render(
+      <RegistrationCard
+        event={{ ...event, theme: { ...event.theme, color, fontFamily } }}
+        user={null}
+        availability={availability([])}
+      />,
+    );
+    const root = container.querySelector("section");
+    expect(root).not.toBeNull();
+    const brand = generateBrandTheme(color);
+    expect(brand["--brand-bg-color"]).toBeTruthy();
+    expect(root!.style.getPropertyValue("--brand-bg-color")).toBe(
+      brand["--brand-bg-color"],
+    );
+    expect(root!.style.getPropertyValue("--brand-80-translucent")).toBe(
+      brand["--brand-80-translucent"],
+    );
+    expect(root!.style.fontFamily).toContain("Poppins");
+  });
+
   test("uses simple registration for no tiers and forwards the free General Admission ID when present", () => {
     const { rerender } = render(
       <RegistrationCard

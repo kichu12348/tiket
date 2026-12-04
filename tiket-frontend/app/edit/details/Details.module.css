@@ -1,7 +1,6 @@
 .page {
   min-height: 100vh;
-  /* Deeply dim the extracted color by mixing 15% of it with 85% of the base dark color */
-  background-color: var(--dynamic-bg);
+  background-color: var(--brand-100);
   transition: background-color 0.8s cubic-bezier(0.4, 0, 0.2, 1);
   display: flex;
   flex-direction: column;

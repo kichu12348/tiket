@@ -1,0 +1,387 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Update `tiket-backend/src/db/schema/events.schema.ts`": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387120573
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387132093
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387191744
+      }
+    ],
+    "1.2 Generate the migration and add the backfill": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387120769
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387199345
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387467675
+      }
+    ],
+    "2.1 Update `tiket-backend/src/_schemas/event.schema.ts`": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387120927
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387132923
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387192847
+      }
+    ],
+    "2.2 Update `tiket-backend/src/controllers/event.controller.ts`": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387121085
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387199609
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387468182
+      }
+    ],
+    "3. Update frontend event types in `tiket-frontend/types/event.ts`": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387121256
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387133277
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387193152
+      }
+    ],
+    "4.1 Implement `generateBrandTheme` in `tiket-frontend/lib/color.ts`": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387121392
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387199849
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387468829
+      }
+    ],
+    "4.2 Implement `extractImagePalette` and remove `getBackgroundColor`": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387121524
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387476675
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387606655
+      }
+    ],
+    "4.3 Add default `--brand-*` fallback tokens to `tiket-frontend/app/globals.css`": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387121666
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387476860
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387606906
+      }
+    ],
+    "4.4 Write unit tests in `tiket-frontend/lib/__tests__/color.test.ts`": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387121799
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387477086
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387607325
+      }
+    ],
+    "5.1 Update `tiket-frontend/components/ColorPicker/index.tsx`": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387121924
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387477352
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387607950
+      }
+    ],
+    "5.2 Write unit tests for `ColorPicker`": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387122053
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387615098
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387806574
+      }
+    ],
+    "6.1 Update `tiket-frontend/app/create/page.tsx` and its CSS module": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387122178
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387615265
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387806945
+      }
+    ],
+    "6.2 Update `tiket-frontend/app/edit/details/page.tsx` and its CSS module": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387122310
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387615501
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387807119
+      }
+    ],
+    "6.3 Update `edit/details/__tests__/DetailsPage.test.tsx`": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387122435
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387902368
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796388041304
+      }
+    ],
+    "7.1 Update `tiket-frontend/app/[eventSlug]/page.tsx` and `EventPage.module.css`": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387122591
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387615668
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387807779
+      }
+    ],
+    "7.2 Update `RegistrationCard/index.tsx` and `RegistrationCard.module.css`": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387122713
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387615832
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387808426
+      }
+    ],
+    "7.3 Update `app/[eventSlug]/form/page.tsx` and `app/home/Components/EventCard/index.tsx`": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387122843
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387818165
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387898354
+      }
+    ],
+    "7.4 Update fixtures to use `theme`": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387122967
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387902937
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796388041815
+      }
+    ],
+    "7.5 Update `HomeDashboard.test.tsx` and `RegistrationCard.test.tsx` fixtures": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387123094
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387903732
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796388042653
+      }
+    ],
+    "8. Final checkpoint: quality gate": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387123221
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796388047054
+      },
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796388294698
+      }
+    ],
+    "1. Backend schema and migration with backfill": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387467841
+      }
+    ],
+    "2. Backend API schema and controller": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387468321
+      }
+    ],
+    "4. Frontend `lib/color.ts`, fallback tokens and tests": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387607680
+      }
+    ],
+    "5. `ColorPicker` swatches and live brand preview": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796387806738
+      }
+    ],
+    "6. Create and edit details pages": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796388041457
+      }
+    ],
+    "7. Public event page, `RegistrationCard`, other consumers and fixtures": [
+      {
+        "executionId": "f6e62651-b1bd-439d-b470-3d94333d7e46",
+        "chatSessionId": "sess_82faaf16-c755-4fe3-aa82-fcb08f661651",
+        "timestamp": 1796388042799
+      }
+    ]
+  }
+}

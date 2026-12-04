@@ -43,13 +43,43 @@ export interface EventBankAccount {
   updatedAt?: string;
 }
 
+export interface EventThemeSwatch {
+  color: string;
+  percentage?: number;
+}
+
+export interface EventThemePalette {
+  colors: string[];
+  vibrant: EventThemeSwatch[];
+  neutral: EventThemeSwatch[];
+}
+
+export interface EventTheme {
+  preset: "minimal";
+  mode: "dark";
+  color: string;
+  extractedPalette?: EventThemePalette | null;
+  fontFamily: string;
+}
+
+export const DEFAULT_EVENT_THEME: EventTheme = {
+  preset: "minimal",
+  mode: "dark",
+  color: "#52525b",
+  extractedPalette: null,
+  fontFamily: "'Inter', sans-serif",
+};
+
 export const events = pgTable("events", {
   id: uuid("id").primaryKey().$defaultFn(uuidv7),
   title: varchar("title", { length: 255 }).notNull(),
   slug: varchar("slug", { length: 255 }).unique().notNull(),
   description: text("description"),
   coverImage: text("cover_image"),
-  color: varchar("color", { length: 7 }).default("#000000"),
+  theme: jsonb("theme")
+    .$type<EventTheme>()
+    .notNull()
+    .default(DEFAULT_EVENT_THEME),
   locationType: locationTypeEnum("location_type").notNull().default("offline"),
   locationDetails: jsonb("location_details"), // Maps link, address, or meeting URL
   socialLinks: jsonb("social_links").$type<EventSocialLinks>(),
@@ -58,9 +88,6 @@ export const events = pgTable("events", {
   timezone: varchar("timezone", { length: 50 }).notNull().default("UTC"),
   registrationStart: timestamp("registration_start"),
   registrationEnd: timestamp("registration_end"),
-  fontFamily: varchar("font_family", { length: 100 }).default(
-    "'Inter', sans-serif",
-  ),
   requireApproval: boolean("require_approval").notNull().default(false),
   capacity: integer("capacity"), // null means unlimited
   overbookingLimit: integer("overbooking_limit").notNull().default(0),

@@ -7,12 +7,30 @@ export interface EventSocialLinks {
   community?: string | null;
 }
 
+export interface EventThemeSwatch {
+  color: string;
+  percentage?: number;
+}
+
+export interface EventThemePalette {
+  colors: string[];
+  vibrant: EventThemeSwatch[];
+  neutral: EventThemeSwatch[];
+}
+
+export interface EventTheme {
+  preset: "minimal";
+  mode: "dark";
+  color: string;
+  extractedPalette?: EventThemePalette | null;
+  fontFamily: string;
+}
+
 export interface Event {
   id: string;
   title: string;
   description: string | null;
   coverImage: string | null;
-  color: string | null;
   locationType: "online" | "offline" | "hybrid";
   locationDetails: LocationDetails | null;
   socialLinks?: EventSocialLinks | null;
@@ -21,7 +39,7 @@ export interface Event {
   timezone: string;
   registrationStart: string | null;
   registrationEnd: string | null;
-  fontFamily: string;
+  theme: EventTheme;
   requireApproval: boolean;
   capacity: number | null;
   platformFeeBps?: number;
@@ -66,10 +84,9 @@ export interface CreateEventPayload {
   timezone: string;
   registrationStart: string;
   registrationEnd: string;
-  fontFamily: string;
+  theme: EventTheme;
   requireApproval: boolean;
   capacity: number | null;
-  color: string;
   status: "published" | "draft" | "completed" | "cancelled";
   slug: string;
 }

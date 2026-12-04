@@ -3,7 +3,7 @@
   overflow: hidden;
   border: none;
   border-radius: var(--radius-sm);
-  background: var(--surface);
+  background: var(--brand-80-translucent);
   backdrop-filter: blur(var(--blur-md));
   color: var(--color-text-primary);
 }
@@ -102,13 +102,14 @@
   min-height: 44px;
   border: none;
   border-radius: var(--radius-sm);
-  background: var(--color-text-primary);
-  color: var(--color-btn-primary-text);
+  background: var(--brand-bg-color);
+  color: var(--brand-color-high-contrast);
   font-weight: var(--font-weight-semibold);
+  transition: background 0.2s ease;
 }
 
 .joinBtn:hover {
-  background: var(--color-btn-primary-bg);
+  background: var(--brand-active-bg-color);
 }
 .joinBtn:focus-visible {
   outline: 2px solid var(--color-text-primary);

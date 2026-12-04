@@ -23,7 +23,7 @@ import {
 } from "react-icons/fi";
 import styles from "./Details.module.css";
 import { getSignedUrl, uploadToCDN, updateEvent } from "@/api/events";
-import { getBackgroundColor } from "@/lib/color";
+import { extractImagePalette, generateBrandTheme } from "@/lib/color";
 
 import DateRangeBlock from "@/components/DateRangeBlock";
 import FontPicker from "@/components/FontPicker";
@@ -41,21 +41,26 @@ import {
 import { useEventStore } from "@/store/useEventStore";
 import Image from "@/components/Image";
 import { getImageUrl } from "@/constants/config";
-import { TRANSPARENT_BG } from "@/constants/util";
-import type { Event, LocationDetails, EventSocialLinks } from "@/types/event";
+import type {
+  Event,
+  EventTheme,
+  LocationDetails,
+  EventSocialLinks,
+} from "@/types/event";
+
+const FALLBACK_COLOR = "#52525b";
 
 function DetailsForm({ event }: { event: Event }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { updateEventLocally } = useEventStore();
 
   // State
-  const [bgColor, setBgColor] = useState<string>(event.color || "");
+  const [theme, setTheme] = useState<EventTheme>(event.theme);
   const [coverImageUrl, setCoverImageUrl] = useState<string>(
     event.coverImage ? getImageUrl(event.coverImage) : "",
   );
   const [coverImageFile, setCoverImageFile] = useState<File | null>(null);
   const [title, setTitle] = useState(event.title);
-  const [titleFont, setTitleFont] = useState(event.fontFamily);
 
   // Date/Time State
   const [startDate, setStartDate] = useState(event.startDate);
@@ -101,18 +106,33 @@ function DetailsForm({ event }: { event: Event }) {
       const objectUrl = URL.createObjectURL(file);
       setCoverImageUrl(objectUrl);
 
-      getBackgroundColor(objectUrl)
-        .then((color) => {
-          setBgColor(color.hex());
+      extractImagePalette(objectUrl)
+        .then(({ seedColor, palette }) => {
+          setTheme((t) => ({
+            ...t,
+            color: seedColor,
+            extractedPalette: palette,
+          }));
         })
         .catch((err) => {
-          console.error("Could not extract background color", err);
+          console.error("Could not extract image palette", err);
+          setTheme((t) => ({ ...t, extractedPalette: null }));
         });
     }
   };
 
-  const handleResetBgColor = () => {
-    setBgColor(TRANSPARENT_BG);
+  const handleResetColor = () => {
+    if (!coverImageUrl) {
+      setTheme((t) => ({ ...t, color: FALLBACK_COLOR }));
+      return;
+    }
+    extractImagePalette(coverImageUrl)
+      .then(({ seedColor }) => {
+        setTheme((t) => ({ ...t, color: seedColor }));
+      })
+      .catch((err) => {
+        console.error("Could not extract image palette", err);
+      });
   };
 
   const handleSave = async () => {
@@ -203,10 +223,9 @@ function DetailsForm({ event }: { event: Event }) {
         timezone,
         registrationStart: regStartDate,
         registrationEnd: regEndDate,
-        fontFamily: titleFont,
         requireApproval,
         capacity: capacity ? parseInt(capacity, 10) : null,
-        color: bgColor,
+        theme,
       };
 
       const updated = await updateEvent(event.id, payload);
@@ -229,9 +248,10 @@ function DetailsForm({ event }: { event: Event }) {
     <div
       className={styles.page}
       style={
-        bgColor && bgColor !== TRANSPARENT_BG
-          ? ({ "--dynamic-bg": bgColor } as React.CSSProperties)
-          : {}
+        {
+          ...generateBrandTheme(theme.color),
+          fontFamily: theme.fontFamily,
+        } as React.CSSProperties
       }
     >
       <div className={styles.header}>
@@ -286,11 +306,15 @@ function DetailsForm({ event }: { event: Event }) {
             />
           </div>
 
-          <FontPicker value={titleFont} onChange={setTitleFont} />
+          <FontPicker
+            value={theme.fontFamily}
+            onChange={(fontFamily) => setTheme((t) => ({ ...t, fontFamily }))}
+          />
           <ColorPicker
-            value={bgColor}
-            onChange={setBgColor}
-            reset={handleResetBgColor}
+            value={theme.color}
+            onChange={(color) => setTheme((t) => ({ ...t, color }))}
+            swatches={theme.extractedPalette?.colors}
+            reset={handleResetColor}
           />
         </div>
 
@@ -300,7 +324,7 @@ function DetailsForm({ event }: { event: Event }) {
             type="text"
             placeholder="Event Name"
             className={styles.titleInput}
-            style={{ fontFamily: titleFont }}
+            style={{ fontFamily: theme.fontFamily }}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
           />

@@ -2,14 +2,14 @@
   height: 100vh;
   overflow-y: auto;
   overflow-x: hidden;
-  background-color: var(--event-bg);
+  background-color: var(--brand-100);
   display: block;
   transition: background-color 0.3s ease;
-  scrollbar-color: var(--white-opacity-30) var(--event-bg);
+  scrollbar-color: var(--white-opacity-30) var(--brand-90);
   scrollbar-width: auto;
   --event-brand-text-color: color-mix(
     in srgb,
-    var(--event-bg) 30%,
+    var(--brand-30) 30%,
     var(--color-text-primary)
   );
 }
@@ -25,13 +25,13 @@
 }
 
 .pageWrapper::-webkit-scrollbar-track {
-  background: var(--event-bg);
+  background: var(--brand-90);
 }
 
 .pageWrapper::-webkit-scrollbar-thumb {
   background-color: var(--white-opacity-30);
   border-radius: 8px;
-  border: 3px solid var(--event-bg);
+  border: 3px solid var(--brand-90);
 }
 
 .page {
@@ -94,7 +94,7 @@
   border-radius: var(--radius-sm);
   position: relative;
   z-index: 1;
-  background: var(--color-soft-bg);
+  background: var(--brand-80-translucent);
 }
 
 .hostSection {
@@ -109,7 +109,7 @@
   width: 34px;
   height: 34px;
   border-radius: var(--radius-full);
-  background: var(--color-soft-bg);
+  background: var(--brand-80-translucent);
   border: 1px solid var(--color-divider);
   flex-shrink: 0;
 }
@@ -154,7 +154,7 @@
   width: 36px;
   height: 36px;
   border-radius: var(--radius-sm);
-  background: var(--color-soft-bg);
+  background: var(--brand-80-translucent);
   border: 1px solid var(--color-divider);
   color: var(--color-text-soft);
   display: flex;
@@ -166,9 +166,9 @@
 }
 
 .socialLink:hover {
-  background: var(--color-soft-bg-hover);
+  background: var(--brand-70-translucent);
   color: var(--color-text-primary);
-  border-color: var(--border-strong, rgba(255, 255, 255, 0.15));
+  border-color: var(--border-strong);
   transform: translateY(-1px);
 }
 
@@ -207,7 +207,7 @@
 
 .metaIcon {
   margin-top: 0.15rem;
-  background: var(--color-soft-bg);
+  background: var(--brand-80-translucent);
   border: 1px solid var(--color-divider);
   border-radius: var(--radius-sm);
   padding: 0.45rem;
@@ -225,7 +225,7 @@
   flex-shrink: 0;
   width: 40px;
   min-height: 44px;
-  background: var(--color-soft-bg);
+  background: var(--brand-80-translucent);
   border: 1px solid var(--color-divider);
   border-radius: var(--radius-sm);
   display: flex;
@@ -289,8 +289,8 @@
 }
 
 /* .clickableMetaItem:hover .metaIcon {
-  border-color: var(--event-bg);
-  color: var(--event-bg);
+  border-color: var(--brand-bg-color);
+  color: var(--brand-bg-color);
 } */
 
 .clickableMetaItem:hover .metaPrimary,

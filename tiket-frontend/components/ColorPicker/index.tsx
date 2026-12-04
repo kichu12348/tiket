@@ -3,14 +3,14 @@ import { Pipette } from "lucide-react";
 import { HexColorPicker } from "react-colorful";
 import styles from "./ColorPicker.module.css";
 import { useDebounced } from "@/lib/clientUtils";
-import { TRANSPARENT_BG } from "@/constants/util";
+import { generateBrandTheme } from "@/lib/color";
 
 interface ColorPickerProps {
   value: string;
   onChange: (color: string) => void;
   bgRef?: React.RefObject<HTMLDivElement | null>;
-  styleVar?: string;
   reset?: () => void;
+  swatches?: string[];
 }
 
 const PRESET_COLORS = [
@@ -40,8 +40,8 @@ export default function ColorPicker({
   value,
   onChange,
   bgRef,
-  styleVar,
   reset,
+  swatches,
 }: ColorPickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -68,24 +68,28 @@ export default function ColorPicker({
     setHexInput(value?.replace("#", "") || "000000");
   }
 
+  const applyBrandPreview = (color: string) => {
+    const el = bgRef?.current;
+    if (!el) return;
+    for (const [key, val] of Object.entries(generateBrandTheme(color))) {
+      el.style.setProperty(key, val);
+    }
+  };
+
   const handleHexInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newHex = e.target.value.replace(/[^0-9A-Fa-f]/g, "");
     setHexInput(newHex);
     if (newHex.length === 6 || newHex.length === 3) {
       const color = `#${newHex}`;
       debouncedOnChange(color);
-      if (bgRef?.current && styleVar) {
-        bgRef.current.style.setProperty(styleVar, color);
-      }
+      applyBrandPreview(color);
     }
   };
 
   const handleColorChange = (newColor: string) => {
     debouncedOnChange(newColor);
     setHexInput(newColor.replace("#", ""));
-    if (bgRef?.current && styleVar) {
-      bgRef.current.style.setProperty(styleVar, newColor);
-    }
+    applyBrandPreview(newColor);
   };
 
   return (
@@ -98,18 +102,11 @@ export default function ColorPicker({
         <div className={styles.triggerInfo}>
           <div
             className={styles.colorPreview}
-            style={{
-              backgroundColor:
-                value && value === TRANSPARENT_BG ? "transparent" : value,
-            }}
+            style={{ backgroundColor: value }}
           />
           <div className={styles.triggerLabel}>
             <span>Theme Color</span>
-            <span>
-              {value && value === TRANSPARENT_BG
-                ? "transparent"
-                : value || "Default"}
-            </span>
+            <span>{value || "Default"}</span>
           </div>
         </div>
         <Pipette size={16} className={styles.icon} />
@@ -118,9 +115,7 @@ export default function ColorPicker({
       {isOpen && (
         <div className={styles.popover}>
           <HexColorPicker
-            color={
-              value && value === TRANSPARENT_BG ? "#000000" : value || "#000000"
-            }
+            color={value || "#000000"}
             onChange={handleColorChange}
           />
 
@@ -129,15 +124,26 @@ export default function ColorPicker({
             <input
               type="text"
               className={styles.hexInput}
-              value={
-                hexInput === TRANSPARENT_BG
-                  ? "transparent"
-                  : hexInput || "#000000"
-              }
+              value={hexInput || "#000000"}
               onChange={handleHexInputChange}
               maxLength={6}
             />
           </div>
+
+          {swatches && swatches.length > 0 && (
+            <div className={styles.swatches}>
+              {swatches.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  className={styles.swatchCircle}
+                  style={{ backgroundColor: c }}
+                  onClick={() => handleColorChange(c)}
+                  aria-label={`Select extracted color ${c}`}
+                />
+              ))}
+            </div>
+          )}
 
           <div className={styles.presets}>
             {PRESET_COLORS.map((c) => (
@@ -151,17 +157,8 @@ export default function ColorPicker({
               />
             ))}
           </div>
-          <button
-            onClick={() => {
-              handleColorChange(TRANSPARENT_BG);
-              setHexInput(TRANSPARENT_BG);
-            }}
-            className={styles.resetBtn}
-          >
-            Transparent Background
-          </button>
           {reset && (
-            <button onClick={reset} className={styles.resetBtn}>
+            <button type="button" onClick={reset} className={styles.resetBtn}>
               Reset to Image Color
             </button>
           )}

@@ -84,7 +84,7 @@ export default function EventCard({ event }: EventCardProps) {
         ) : (
           <div
             className={styles.generatedPoster}
-            style={{ backgroundColor: event.color || "var(--color-soft-bg)" }}
+            style={{ backgroundColor: event.theme.color || "var(--color-soft-bg)" }}
             aria-hidden="true"
           >
             <span className={styles.posterTitle}>{event.title}</span>

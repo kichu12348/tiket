@@ -18,7 +18,7 @@ export default function RegistrationFormPage() {
       className={styles.pageWrapper}
       style={
         {
-          "--event-font": event.fontFamily,
+          "--event-font": event.theme.fontFamily,
         } as React.CSSProperties
       }
     >
@@ -37,7 +37,7 @@ export default function RegistrationFormPage() {
           <div className={styles.headerText}>
             <h1
               className={styles.eventTitle}
-              style={{ fontFamily: event.fontFamily }}
+              style={{ fontFamily: event.theme.fontFamily }}
             >
               {event.title}
             </h1>

@@ -196,3 +196,26 @@
 .resetBtn:hover {
   background: var(--white-opacity-100);
 }
+
+/* Extracted palette swatches */
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  width: 220px;
+}
+
+.swatchCircle {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--white-opacity-20);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.15s ease;
+}
+
+.swatchCircle:hover {
+  transform: scale(1.15);
+  border-color: var(--white-opacity-60);
+}

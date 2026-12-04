@@ -19,8 +19,9 @@ import {
   domainEvents,
   uploads,
   ticketTypes,
+  DEFAULT_EVENT_THEME,
 } from "@db/schema";
-import type { EventSocialLinks } from "@db/schema";
+import type { EventSocialLinks, EventTheme } from "@db/schema";
 import { generateSlug } from "@utils";
 import { seedDefaultTemplatesForEvent } from "../utils/emailService";
 import { seedDefaultFormForEvent } from "./form.controller";
@@ -30,7 +31,7 @@ interface CreateEventBody {
   title: string;
   description?: string;
   coverImage?: string;
-  color?: string;
+  theme?: EventTheme;
   locationType?: "online" | "offline" | "hybrid";
   locationDetails?: {
     name?: string;
@@ -49,7 +50,6 @@ interface CreateEventBody {
   timezone: string;
   registrationStart?: string;
   registrationEnd?: string;
-  fontFamily?: string;
   requireApproval?: boolean;
   capacity?: number | null;
   status?: "draft" | "published";
@@ -124,7 +124,7 @@ export const createEvent = async (
           ? sanitizeRichText(body.description)
           : null,
         coverImage: body.coverImage,
-        color: body.color,
+        theme: body.theme ?? DEFAULT_EVENT_THEME,
         locationType: body.locationType || "offline",
         locationDetails: body.locationDetails,
         socialLinks: body.socialLinks || null,
@@ -137,7 +137,6 @@ export const createEvent = async (
         registrationEnd: body.registrationEnd
           ? new Date(body.registrationEnd)
           : null,
-        fontFamily: body.fontFamily || "'Inter', sans-serif",
         requireApproval: body.requireApproval || false,
         capacity: body.capacity || null,
         status: "draft",

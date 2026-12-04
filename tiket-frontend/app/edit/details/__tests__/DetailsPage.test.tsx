@@ -59,8 +59,13 @@ const mockEvent: Event = {
   },
   capacity: 250,
   requireApproval: false,
-  color: "#1e1e24",
-  fontFamily: "Inter",
+  theme: {
+    preset: "minimal",
+    mode: "dark",
+    color: "#1e1e24",
+    extractedPalette: null,
+    fontFamily: "Inter",
+  },
   socialLinks: {
     website: "https://techsummit2026.example.com",
     twitter: "https://x.com/techsummit",
@@ -143,6 +148,24 @@ describe("EditDetailsPage Component", () => {
       );
       expect(mockToast.success).toHaveBeenCalledWith("Event updated successfully!");
     });
+  });
+
+  test("2b. Save payload carries theme and no top-level color or fontFamily", async () => {
+    render(<EditDetailsPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Save Changes/i }));
+
+    await waitFor(() => {
+      expect(mockUpdateEvent).toHaveBeenCalledTimes(1);
+    });
+
+    const [, payload] = mockUpdateEvent.mock.calls[0] as [
+      string,
+      Record<string, unknown>,
+    ];
+    expect(payload.theme).toEqual(mockEvent.theme);
+    expect("color" in payload).toBe(false);
+    expect("fontFamily" in payload).toBe(false);
   });
 
   test("3. Blocks save and shows error toast when required field is invalid", async () => {

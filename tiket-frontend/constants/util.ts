@@ -1,7 +1,5 @@
 import { CDN_URL } from "./config";
 
-export const TRANSPARENT_BG = "trnsp";
-
 export const getFullImageUrl = (src?: string | null): string => {
   if (!src) return "";
   if (

@@ -207,7 +207,13 @@ const mockEvent: Event = {
   slug: "tech-summit-2026",
   description: "Annual Tech Conference",
   coverImage: null,
-  color: "#2563eb",
+  theme: {
+    preset: "minimal",
+    mode: "dark",
+    color: "#2563eb",
+    extractedPalette: null,
+    fontFamily: "Inter",
+  },
   organizationId: "org-1",
   startDate: "2026-12-01T10:00:00.000Z",
   endDate: "2026-12-02T18:00:00.000Z",
@@ -219,7 +225,6 @@ const mockEvent: Event = {
   status: "published",
   capacity: 500,
   requireApproval: false,
-  fontFamily: "Inter",
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
 };

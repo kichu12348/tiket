@@ -1,7 +1,9 @@
+import type { CSSProperties } from "react";
 import { AlarmClock, Ban, Settings, Ticket, UserCheck } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { useRegistrationCard } from "@/hooks/useRegistrationCard";
+import { generateBrandTheme } from "@/lib/color";
 import type { AuthenticatedUser } from "../../api/eventApi";
 import type { Event } from "@/types/event";
 import type { Availability } from "@/types/commerce";
@@ -68,9 +70,17 @@ export default function RegistrationCard({
     ? `Welcome, ${user.name.trim().split(/\s+/)[0]}!`
     : "Welcome!";
   const showOptions = card.mode === "radio";
+  const themeStyle = {
+    ...generateBrandTheme(event.theme?.color),
+    fontFamily: event.theme?.fontFamily,
+  } as CSSProperties;
 
   return (
-    <section className={styles.registrationCard} aria-label={title}>
+    <section
+      className={styles.registrationCard}
+      aria-label={title}
+      style={themeStyle}
+    >
       <h2 className={styles.regHeader}>{title}</h2>
       <div className={styles.body}>
         {isAssociated ? (

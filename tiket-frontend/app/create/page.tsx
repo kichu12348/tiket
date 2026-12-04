@@ -1,4 +1,5 @@
 import type {
+  EventTheme,
   LocationDetails,
   CreateEventPayload,
   EventSocialLinks,
@@ -29,7 +30,7 @@ import {
 } from "react-icons/fi";
 import styles from "./Create.module.css";
 import { getSignedUrl, uploadToCDN, createEvent } from "@/api/events";
-import { getBackgroundColor } from "@/lib/color";
+import { extractImagePalette, generateBrandTheme } from "@/lib/color";
 
 // Custom components
 import DateRangeBlock from "@/components/DateRangeBlock";
@@ -47,16 +48,26 @@ import {
   normalizeSocialLinks,
 } from "@/lib/validators/event";
 
+const FALLBACK_COLOR = "#52525b";
+
+const DEFAULT_THEME: EventTheme = {
+  preset: "minimal",
+  mode: "dark",
+  color: FALLBACK_COLOR,
+  extractedPalette: null,
+  fontFamily: "'Inter', sans-serif",
+};
+
 export default function CreateEventPage() {
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // State
-  const [bgColor, setBgColor] = useState<string>("");
+  const [theme, setTheme] = useState<EventTheme>(DEFAULT_THEME);
+  const [coverSeedColor, setCoverSeedColor] = useState<string | null>(null);
   const [coverImageUrl, setCoverImageUrl] = useState<string>("");
   const [coverImageFile, setCoverImageFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
-  const [titleFont, setTitleFont] = useState("'Inter', sans-serif");
 
   // Date/Time State
   const [startDate, setStartDate] = useState(() => new Date().toISOString());
@@ -103,14 +114,25 @@ export default function CreateEventPage() {
       const url = URL.createObjectURL(file);
       setCoverImageUrl(url);
 
-      getBackgroundColor(url)
-        .then((color) => {
-          setBgColor(color.hex());
+      extractImagePalette(url)
+        .then(({ seedColor, palette }) => {
+          setCoverSeedColor(seedColor);
+          setTheme((t) => ({
+            ...t,
+            color: seedColor,
+            extractedPalette: palette,
+          }));
         })
         .catch((e) => {
           console.error("Error extracting color:", e);
+          setCoverSeedColor(null);
+          setTheme((t) => ({ ...t, extractedPalette: null }));
         });
     }
+  };
+
+  const handleResetColor = () => {
+    setTheme((t) => ({ ...t, color: coverSeedColor ?? FALLBACK_COLOR }));
   };
 
   const handleCreate = async () => {
@@ -188,10 +210,9 @@ export default function CreateEventPage() {
         timezone,
         registrationStart: regStartDate,
         registrationEnd: regEndDate,
-        fontFamily: titleFont,
         requireApproval,
         capacity: capacity ? parseInt(capacity, 10) : null,
-        color: bgColor || "#000000",
+        theme,
         status: "draft",
         slug: randomStr(5),
       };
@@ -221,7 +242,10 @@ export default function CreateEventPage() {
     <div
       className={styles.page}
       style={
-        bgColor ? ({ "--dynamic-bg": bgColor } as React.CSSProperties) : {}
+        {
+          ...generateBrandTheme(theme.color),
+          fontFamily: theme.fontFamily,
+        } as React.CSSProperties
       }
     >
       <div className={styles.container}>
@@ -255,8 +279,16 @@ export default function CreateEventPage() {
             />
           </div>
 
-          <FontPicker value={titleFont} onChange={setTitleFont} />
-          <ColorPicker value={bgColor} onChange={setBgColor} />
+          <FontPicker
+            value={theme.fontFamily}
+            onChange={(fontFamily) => setTheme((t) => ({ ...t, fontFamily }))}
+          />
+          <ColorPicker
+            value={theme.color}
+            onChange={(color) => setTheme((t) => ({ ...t, color }))}
+            swatches={theme.extractedPalette?.colors}
+            reset={handleResetColor}
+          />
         </div>
 
         {/* Right Pane */}
@@ -290,7 +322,7 @@ export default function CreateEventPage() {
             type="text"
             placeholder="Event Name"
             className={styles.titleInput}
-            style={{ fontFamily: titleFont }}
+            style={{ fontFamily: theme.fontFamily }}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
           />
