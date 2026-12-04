@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   pgTable,
   uuid,
@@ -70,6 +71,10 @@ export const DEFAULT_EVENT_THEME: EventTheme = {
   fontFamily: "'Inter', sans-serif",
 };
 
+const DEFAULT_EVENT_THEME_SQL = sql.raw(
+  `'${JSON.stringify(DEFAULT_EVENT_THEME).replaceAll("'", "''")}'::jsonb`,
+);
+
 export const events = pgTable("events", {
   id: uuid("id").primaryKey().$defaultFn(uuidv7),
   title: varchar("title", { length: 255 }).notNull(),
@@ -79,7 +84,7 @@ export const events = pgTable("events", {
   theme: jsonb("theme")
     .$type<EventTheme>()
     .notNull()
-    .default(DEFAULT_EVENT_THEME),
+    .default(DEFAULT_EVENT_THEME_SQL),
   locationType: locationTypeEnum("location_type").notNull().default("offline"),
   locationDetails: jsonb("location_details"), // Maps link, address, or meeting URL
   socialLinks: jsonb("social_links").$type<EventSocialLinks>(),
