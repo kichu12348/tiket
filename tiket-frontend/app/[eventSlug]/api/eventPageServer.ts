@@ -7,15 +7,9 @@ import {
   getEventHosts,
   getEventAvailability,
 } from "./eventApi";
-import {
-  fetchTicketTypes,
-  fetchFormFields,
-} from "../form/services/registrationService";
 import type { Event } from "@/types/event";
 import type { Availability } from "@/types/commerce";
 import type { AuthenticatedUser, EventHost } from "./eventApi";
-import type { TicketType } from "@/types/ticketType";
-import type { FormField } from "@/types/form";
 
 export interface EventPageData {
   event: Event;
@@ -42,42 +36,5 @@ export const fetchEventPageData = createServerFn({ method: "GET" })
       user,
       hosts,
       availability,
-    };
-  });
-
-export interface RegistrationFormData {
-  notFound?: boolean;
-  redirectTo?: string;
-  event?: Event;
-  user?: AuthenticatedUser | null;
-  ticketTypes?: TicketType[];
-  formFields?: FormField[];
-}
-
-export const fetchRegistrationFormData = createServerFn({ method: "GET" })
-  .validator((slug: string) => slug)
-  .handler(async ({ data: slug }): Promise<RegistrationFormData> => {
-    const token = getCookie(TOKEN_KEY);
-    const event = await getEventBySlug(slug, token);
-    if (!event) {
-      return { notFound: true };
-    }
-
-    const user = token ? await getMe(token) : null;
-
-    if (event.isAssociated) {
-      return { redirectTo: `/edit/${event.id}/overview` };
-    }
-
-    const [ticketTypes, formFields] = await Promise.all([
-      fetchTicketTypes(event.id),
-      fetchFormFields(event.id),
-    ]);
-
-    return {
-      event,
-      user,
-      ticketTypes,
-      formFields,
     };
   });

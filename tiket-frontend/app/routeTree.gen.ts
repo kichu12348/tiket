@@ -14,7 +14,6 @@ import { Route as CreateRouteImport } from './routes/create'
 import { Route as HomeRouteImport } from './routes/home'
 import { Route as SigninRouteImport } from './routes/signin'
 import { Route as EventSlugIndexRouteImport } from './routes/$eventSlug.index'
-import { Route as EventSlugFormRouteImport } from './routes/$eventSlug.form'
 import { Route as EditEventIdRouteImport } from './routes/edit.$eventId'
 import { Route as PassesTicketIdRouteImport } from './routes/passes.$ticketId'
 import { Route as AuthGoogleCallbackRouteImport } from './routes/auth.google.callback'
@@ -53,11 +52,6 @@ const SigninRoute = SigninRouteImport.update({
 const EventSlugIndexRoute = EventSlugIndexRouteImport.update({
   id: '/$eventSlug/',
   path: '/$eventSlug/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EventSlugFormRoute = EventSlugFormRouteImport.update({
-  id: '/$eventSlug/form',
-  path: '/$eventSlug/form',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EditEventIdRoute = EditEventIdRouteImport.update({
@@ -136,7 +130,6 @@ export interface FileRoutesByFullPath {
   '/create': typeof CreateRoute
   '/home': typeof HomeRoute
   '/signin': typeof SigninRoute
-  '/$eventSlug/form': typeof EventSlugFormRoute
   '/edit/$eventId': typeof EditEventIdRouteWithChildren
   '/passes/$ticketId': typeof PassesTicketIdRoute
   '/$eventSlug/': typeof EventSlugIndexRoute
@@ -158,7 +151,6 @@ export interface FileRoutesByTo {
   '/create': typeof CreateRoute
   '/home': typeof HomeRoute
   '/signin': typeof SigninRoute
-  '/$eventSlug/form': typeof EventSlugFormRoute
   '/passes/$ticketId': typeof PassesTicketIdRoute
   '/$eventSlug': typeof EventSlugIndexRoute
   '/auth/google/callback': typeof AuthGoogleCallbackRoute
@@ -180,7 +172,6 @@ export interface FileRoutesById {
   '/create': typeof CreateRoute
   '/home': typeof HomeRoute
   '/signin': typeof SigninRoute
-  '/$eventSlug/form': typeof EventSlugFormRoute
   '/edit/$eventId': typeof EditEventIdRouteWithChildren
   '/passes/$ticketId': typeof PassesTicketIdRoute
   '/$eventSlug/': typeof EventSlugIndexRoute
@@ -204,7 +195,6 @@ export interface FileRouteTypes {
     | '/create'
     | '/home'
     | '/signin'
-    | '/$eventSlug/form'
     | '/edit/$eventId'
     | '/passes/$ticketId'
     | '/$eventSlug/'
@@ -226,7 +216,6 @@ export interface FileRouteTypes {
     | '/create'
     | '/home'
     | '/signin'
-    | '/$eventSlug/form'
     | '/passes/$ticketId'
     | '/$eventSlug'
     | '/auth/google/callback'
@@ -247,7 +236,6 @@ export interface FileRouteTypes {
     | '/create'
     | '/home'
     | '/signin'
-    | '/$eventSlug/form'
     | '/edit/$eventId'
     | '/passes/$ticketId'
     | '/$eventSlug/'
@@ -270,7 +258,6 @@ export interface RootRouteChildren {
   CreateRoute: typeof CreateRoute
   HomeRoute: typeof HomeRoute
   SigninRoute: typeof SigninRoute
-  EventSlugFormRoute: typeof EventSlugFormRoute
   EditEventIdRoute: typeof EditEventIdRouteWithChildren
   PassesTicketIdRoute: typeof PassesTicketIdRoute
   EventSlugIndexRoute: typeof EventSlugIndexRoute
@@ -312,13 +299,6 @@ declare module '@tanstack/react-router' {
       path: '/$eventSlug'
       fullPath: '/$eventSlug/'
       preLoaderRoute: typeof EventSlugIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/$eventSlug/form': {
-      id: '/$eventSlug/form'
-      path: '/$eventSlug/form'
-      fullPath: '/$eventSlug/form'
-      preLoaderRoute: typeof EventSlugFormRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/edit/$eventId': {
@@ -459,7 +439,6 @@ const rootRouteChildren: RootRouteChildren = {
   CreateRoute: CreateRoute,
   HomeRoute: HomeRoute,
   SigninRoute: SigninRoute,
-  EventSlugFormRoute: EventSlugFormRoute,
   EditEventIdRoute: EditEventIdRouteWithChildren,
   PassesTicketIdRoute: PassesTicketIdRoute,
   EventSlugIndexRoute: EventSlugIndexRoute,

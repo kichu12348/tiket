@@ -1,4 +1,4 @@
-import type { FieldRendererProps } from "../../types";
+import type { FieldRendererProps } from "../../../types";
 import RatingField from "../RatingField";
 import SelectField from "../SelectField";
 import InputField from "../InputField";

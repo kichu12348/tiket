@@ -1,0 +1,125 @@
+import { describe, expect, test } from "bun:test";
+import type { FormField } from "@/types/form";
+import {
+  buildFormResponses,
+  getFieldAction,
+  groupFieldsByPage,
+  normalizeAndSortFormFields,
+} from "../formUtils";
+import { getQuoteBreakdown } from "../quoteBreakdown";
+import { buildQuote, formField, workshopTier } from "../../__tests__/fixtures";
+
+describe("normalizeAndSortFormFields", () => {
+  test("orders name, locked email and phone before custom or duplicate unlocked fields", () => {
+    const unsorted: FormField[] = [
+      formField({ id: "f-name", name: "name", isLocked: true, sortOrder: 0 }),
+      formField({
+        id: "f-dup-email",
+        name: "email",
+        fieldType: "email",
+        isLocked: false,
+        sortOrder: 0,
+        createdAt: "2026-11-28T20:05:22.051Z",
+      }),
+      formField({
+        id: "f-locked-email",
+        name: "email",
+        fieldType: "email",
+        isLocked: true,
+        sortOrder: 1,
+      }),
+      formField({
+        id: "f-phone",
+        name: "phone",
+        fieldType: "phone",
+        isLocked: false,
+        sortOrder: 2,
+      }),
+    ];
+    expect(normalizeAndSortFormFields(unsorted).map((f) => f.id)).toEqual([
+      "f-name",
+      "f-locked-email",
+      "f-phone",
+      "f-dup-email",
+    ]);
+  });
+
+  test("shifts 0-indexed pages to start at 1", () => {
+    const { pages, maxPage } = groupFieldsByPage([
+      formField({ id: "a", page: 0 }),
+      formField({ id: "b", page: 1 }),
+    ]);
+    expect(maxPage).toBe(2);
+    expect(pages[1]?.map((f) => f.id)).toEqual(["a"]);
+    expect(pages[2]?.map((f) => f.id)).toEqual(["b"]);
+  });
+});
+
+describe("conditional visibility", () => {
+  const conditional = formField({
+    id: "q",
+    conditions: {
+      match: "all",
+      thenAction: "require",
+      elseAction: "hide",
+      rules: [
+        {
+          sourceType: "ticketType",
+          sourceId: "ticketTypeId",
+          operator: "equals",
+          value: workshopTier.id,
+        },
+      ],
+    },
+  });
+
+  test("requires the field for the matching ticket and hides it otherwise", () => {
+    expect(getFieldAction(conditional, new Map(), workshopTier.id)).toBe("require");
+    expect(getFieldAction(conditional, new Map(), "other-ticket")).toBe("hide");
+  });
+
+  test("hides an answer-conditioned field until its source is answered", () => {
+    const dependent = formField({
+      id: "dep",
+      conditions: [{ fieldId: "src", allowedValues: ["Yes"] }],
+    });
+    expect(getFieldAction(dependent, new Map(), undefined)).toBe("hide");
+    expect(getFieldAction(dependent, new Map([["src", "yes"]]), undefined)).toBe(
+      "show",
+    );
+  });
+
+  test("buildFormResponses drops hidden and empty answers", () => {
+    const responses = buildFormResponses(
+      [formField({ id: "plain" }), conditional],
+      { plain: " hello ", q: "ignored" },
+      "other-ticket",
+    );
+    expect(responses).toEqual([{ fieldId: "plain", responseValue: "hello" }]);
+  });
+});
+
+describe("getQuoteBreakdown", () => {
+  test("reads every amount from the server quote line", () => {
+    const quote = buildQuote(workshopTier, {
+      code: "SAVE",
+      discountPaise: 5000,
+      platformFeePaise: 850,
+    });
+    expect(getQuoteBreakdown(quote)).toEqual({
+      currency: "INR",
+      subtotalPaise: 20000,
+      discountPaise: 5000,
+      taxPaise: 0,
+      platformFeePaise: 850,
+      feeTaxPaise: 0,
+      totalPaise: 15850,
+    });
+  });
+
+  test("hides platform fee amounts the organizer absorbs", () => {
+    const quote = buildQuote(workshopTier, { platformFeePaise: 850 });
+    quote.lines[0]!.passFeeToCustomer = false;
+    expect(getQuoteBreakdown(quote).platformFeePaise).toBe(0);
+  });
+});

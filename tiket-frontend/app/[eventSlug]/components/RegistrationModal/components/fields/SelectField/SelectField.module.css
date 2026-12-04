@@ -14,7 +14,7 @@
 
 .selectionMeta {
   font-size: 0.8rem;
-  color: var(--text-muted, rgba(255, 255, 255, 0.5));
+  color: var(--text-muted);
   font-weight: 500;
 }
 
@@ -23,14 +23,14 @@
   border: none;
   padding: 0;
   font-size: 0.78rem;
-  color: var(--text-muted, rgba(255, 255, 255, 0.45));
+  color: var(--text-muted);
   cursor: pointer;
   font-weight: 500;
   transition: color 0.15s ease;
 }
 
 .clearBtn:hover {
-  color: var(--text-primary, #ffffff);
+  color: var(--text-primary);
   text-decoration: underline;
 }
 
@@ -44,7 +44,7 @@
   overflow-y: auto;
   padding-right: 0.25rem;
   scrollbar-width: thin;
-  scrollbar-color: var(--color-soft-bg-hover, rgba(255, 255, 255, 0.15))
+  scrollbar-color: var(--color-soft-bg-hover)
     transparent;
 }
 
@@ -57,12 +57,12 @@
 }
 
 .checkboxList::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
+  background: var(--border-strong);
   border-radius: 4px;
 }
 
 .checkboxList::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.25);
+  background: var(--color-border-light);
 }
 
 .checkboxItem {
@@ -71,8 +71,8 @@
   gap: 0.75rem;
   padding: 0.65rem 0.85rem;
   border-radius: var(--radius-sm, 8px);
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
   cursor: pointer;
   transition:
     background-color 0.15s ease,
@@ -81,13 +81,13 @@
 }
 
 .checkboxItem:hover {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.15);
+  background: var(--color-soft-bg-subtle);
+  border-color: var(--border-strong);
 }
 
 .checkboxItemActive {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(255, 255, 255, 0.22);
+  background: var(--color-soft-bg);
+  border-color: var(--color-border-light);
 }
 
 .checkboxItemDisabled {
@@ -101,8 +101,8 @@
   width: 18px !important;
   height: 18px !important;
   border-radius: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.25) !important;
-  background-color: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid var(--color-border-light) !important;
+  background-color: var(--color-soft-bg-subtle) !important;
   flex-shrink: 0;
   transition:
     background-color 0.15s ease,
@@ -111,14 +111,14 @@
 }
 
 .checkbox[data-state="checked"] {
-  background-color: var(--btn-primary-bg, #ffffff) !important;
-  border-color: var(--btn-primary-bg, #ffffff) !important;
-  color: var(--btn-primary-text, #000000) !important;
+  background-color: var(--btn-primary-bg) !important;
+  border-color: var(--btn-primary-bg) !important;
+  color: var(--btn-primary-text) !important;
 }
 
 .checkboxLabelText {
   font-size: 0.92rem;
-  color: var(--text-secondary, rgba(255, 255, 255, 0.75));
+  color: var(--text-secondary);
   line-height: 1.4;
   flex: 1;
   transition: color 0.15s ease;
@@ -126,7 +126,7 @@
 
 .checkboxItem:hover .checkboxLabelText,
 .checkboxItemActive .checkboxLabelText {
-  color: var(--text-primary, #ffffff);
+  color: var(--text-primary);
 }
 
 .checkboxItemActive .checkboxLabelText {
@@ -147,9 +147,9 @@
   gap: 0.4rem;
   padding: 0.45rem 0.85rem;
   border-radius: var(--radius-md, 8px);
-  background: var(--color-soft-bg, rgba(255, 255, 255, 0.05));
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
-  color: var(--text-secondary, rgba(255, 255, 255, 0.7));
+  background: var(--color-soft-bg);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
   font-size: 0.88rem;
   font-family: inherit;
   cursor: pointer;
@@ -162,14 +162,14 @@
 }
 
 .choiceBtn:hover {
-  background: var(--color-soft-bg-hover, rgba(255, 255, 255, 0.12));
-  color: var(--text-primary, #ffffff);
+  background: var(--color-soft-bg-hover);
+  color: var(--text-primary);
 }
 
 .choiceBtnActive {
-  background: var(--btn-primary-bg, #ffffff) !important;
-  border-color: var(--btn-primary-bg, #ffffff) !important;
-  color: var(--btn-primary-text, #000000) !important;
+  background: var(--btn-primary-bg) !important;
+  border-color: var(--btn-primary-bg) !important;
+  color: var(--btn-primary-text) !important;
   font-weight: 600;
 }
 
@@ -190,9 +190,9 @@
   box-sizing: border-box;
   padding: 0.5rem 0.75rem;
   border-radius: var(--radius-sm, 8px);
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.15));
-  color: var(--text-primary, #ffffff);
+  background: var(--color-soft-bg-subtle);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
   font-size: 0.9rem;
   font-family: inherit;
   outline: none;
@@ -200,11 +200,11 @@
 }
 
 .customInput:focus {
-  border-color: rgba(255, 255, 255, 0.4);
+  border-color: var(--white-opacity-40);
 }
 
 .customInput::placeholder {
-  color: var(--text-muted, rgba(255, 255, 255, 0.4));
+  color: var(--text-muted);
 }
 
 .otherCheckboxBlock {

@@ -1,0 +1,292 @@
+.panel {
+  display: grid;
+  align-content: start;
+  gap: 0.85rem;
+  min-width: 0;
+  padding: 1.1rem;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: var(--brand-80-thick-translucent);
+  backdrop-filter: blur(var(--blur-md));
+  color: var(--color-text-primary);
+}
+
+.event {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.thumb {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background: var(--brand-60);
+}
+
+.eventText {
+  display: grid;
+  min-width: 0;
+}
+
+.eventTitle {
+  overflow: hidden;
+  font-size: 0.95rem;
+  font-weight: var(--font-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.eventDate {
+  color: var(--color-text-soft);
+  font-size: 0.8rem;
+}
+
+.divider {
+  height: 1px;
+  background: var(--color-divider);
+}
+
+.ticketRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.ticketRow {
+  cursor: pointer;
+}
+
+.label {
+  color: var(--color-text-soft);
+  font-size: 0.9rem;
+}
+
+.ticketValue {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  font-size: 0.9rem;
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.chevron,
+.chevronOpen {
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+.switcher {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.switchOption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  height: auto;
+  min-height: 40px;
+  aspect-ratio: auto;
+  padding: 0.55rem 0.7rem;
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--color-soft-bg-subtle);
+  color: var(--color-text-primary);
+  font-size: 0.88rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.switchOption[data-state="checked"] {
+  border-color: var(--white-opacity-100);
+  background: transparent;
+  color: var(--color-text-primary);
+}
+
+.switchOption:focus-visible {
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: 2px;
+}
+
+.optionName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.optionPrice {
+  flex-shrink: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.pricing {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.rows {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+}
+
+.row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.row dt {
+  color: var(--color-text-soft);
+}
+
+.row dd {
+  margin: 0;
+}
+
+.total dt,
+.total dd {
+  color: var(--color-text-primary);
+  font-size: 1rem;
+  font-weight: var(--font-weight-bold);
+}
+
+.discountLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.removeBtn {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-soft-bg);
+  color: var(--color-text-soft);
+  cursor: pointer;
+}
+
+.removeBtn:hover {
+  background: var(--color-soft-bg-hover);
+  color: var(--color-text-primary);
+}
+
+.loading {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.skeletonLine {
+  height: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--color-soft-bg);
+}
+
+.skeletonTotal {
+  height: 20px;
+  border-radius: var(--radius-sm);
+  background: var(--color-soft-bg-hover);
+}
+
+.couponTrigger {
+  justify-self: start;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--brand-color);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.couponTrigger:hover {
+  text-decoration: underline;
+}
+
+.coupon {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.couponRow {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.couponInput {
+  flex: 1;
+  min-width: 0;
+  background: var(--color-soft-bg-subtle);
+  color: var(--color-text-primary);
+}
+
+.applyBtn {
+  flex-shrink: 0;
+  border: none;
+  background: var(--color-soft-bg);
+  color: var(--color-text-primary);
+}
+
+.applyBtn:hover {
+  background: var(--color-soft-bg-hover);
+}
+
+.couponError {
+  margin: 0;
+  color: var(--status-danger);
+  font-size: 0.82rem;
+}
+
+.error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--status-danger);
+  font-size: 0.85rem;
+}
+
+.linkBtn {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--brand-color);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.couponTrigger:focus-visible,
+.linkBtn:focus-visible,
+.removeBtn:focus-visible,
+button.ticketRow:focus-visible {
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: 2px;
+}

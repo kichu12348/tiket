@@ -1,5 +1,13 @@
 import type { CSSProperties } from "react";
-import { AlarmClock, Ban, Settings, Ticket, UserCheck } from "lucide-react";
+import {
+  AlarmClock,
+  Ban,
+  CheckCircle2,
+  Clock,
+  Settings,
+  Ticket,
+  UserCheck,
+} from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { useRegistrationCard } from "@/hooks/useRegistrationCard";
@@ -10,6 +18,7 @@ import type { Availability } from "@/types/commerce";
 import type { TicketSelectionSearch } from "../../utils/ticketSelection";
 import { formatFriendlyDate } from "../../utils/formatters";
 import { formatTicketPrice } from "./functions/formatTicketPrice";
+import RegistrationModal from "../RegistrationModal";
 import TicketOptions from "./components/TicketOptions";
 import styles from "./RegistrationCard.module.css";
 
@@ -21,6 +30,12 @@ interface RegistrationCardProps {
   initialSelection?: TicketSelectionSearch;
 }
 
+const ORDER_STATUS_LABELS: Record<string, string> = {
+  completed: "Confirmed",
+  pending_approval: "Pending Approval",
+  pending: "Payment Pending",
+};
+
 export default function RegistrationCard({
   event,
   user,
@@ -28,13 +43,22 @@ export default function RegistrationCard({
   availability,
   initialSelection,
 }: RegistrationCardProps) {
-  const card = useRegistrationCard(event, availability, initialSelection);
-  const simple = card.mode === "registration";
+  const card = useRegistrationCard(event, user, availability, initialSelection);
+  const { checkout, selected } = card;
+  const multiple = card.activeRows.length > 1;
+  const order = checkout.activeOrder;
+  const passTicketId =
+    order?.status === "completed"
+      ? (order.ticketId ?? checkout.completedTicketId)
+      : null;
   const title = isAssociated
     ? "Event Dashboard"
-    : simple
-      ? "Registration"
-      : "Get Tickets";
+    : order
+      ? "Your Registration"
+      : multiple
+        ? "Get Tickets"
+        : "Registration";
+
   const status = card.ended
     ? {
         title: "Registration Closed",
@@ -59,72 +83,114 @@ export default function RegistrationCard({
               text: "All available tickets for this event have been claimed.",
               Icon: Ticket,
             }
-          : null;
+          : card.noActiveTickets
+            ? {
+                title: "No active tickets",
+                text: "There are no tickets on sale right now. Check back later.",
+                Icon: Ticket,
+              }
+            : null;
 
-  const cta = simple
-    ? event.requireApproval
-      ? "Request to Join"
-      : "Register"
-    : "Get Ticket";
-  const welcome = user?.name
-    ? `Welcome, ${user.name.trim().split(/\s+/)[0]}!`
+  const selectedIsFree = selected ? Number(selected.tier.price) === 0 : false;
+  const cta = event.requireApproval && selectedIsFree ? "Request to Join" : "Register";
+  const welcome = card.currentUser?.name
+    ? `Welcome, ${card.currentUser.name.trim().split(/\s+/)[0]}!`
     : "Welcome!";
-  const showOptions = card.mode === "radio";
-  const themeStyle = {
+  const themeStyle: CSSProperties = {
     ...generateBrandTheme(event.theme?.color),
     fontFamily: event.theme?.fontFamily,
-  } as CSSProperties;
+  };
 
   return (
-    <section
-      className={styles.registrationCard}
-      aria-label={title}
-      style={themeStyle}
-    >
-      <h2 className={styles.regHeader}>{title}</h2>
-      <div className={styles.body}>
-        {isAssociated ? (
-          <>
-            <div className={styles.notice}>
-              <Settings className={styles.icon} aria-hidden="true" />
-              <div>
-                <strong>Host / Handler Access</strong>
-                <p>You are managing this event as a host or team handler.</p>
-              </div>
-            </div>
-            {user && (
-              <div className={styles.userInfo}>
-                {user.avatarUrl && (
-                  <img
-                    src={user.avatarUrl}
-                    alt=""
-                    referrerPolicy="no-referrer"
-                  />
-                )}
-                <strong>{user.name}</strong>
-                <span>{user.email}</span>
-              </div>
-            )}
-            <Button asChild className={styles.joinBtn}>
-              <Link to="/edit/$eventId/overview" params={{ eventId: event.id }}>
-                Manage Event
-              </Link>
-            </Button>
-          </>
-        ) : (
-          <>
-            {status && (
+    <>
+      <section
+        className={styles.registrationCard}
+        aria-label={title}
+        style={themeStyle}
+      >
+        <h2 className={styles.regHeader}>{title}</h2>
+        <div className={styles.body}>
+          {isAssociated ? (
+            <>
               <div className={styles.notice}>
-                <status.Icon className={styles.icon} aria-hidden="true" />
+                <Settings className={styles.icon} aria-hidden="true" />
                 <div>
-                  <strong>{status.title}</strong>
-                  <p>{status.text}</p>
+                  <strong>Host / Handler Access</strong>
+                  <p>You are managing this event as a host or team handler.</p>
                 </div>
               </div>
-            )}
-            {!status &&
-              simple &&
-              (event.requireApproval || card.lowSpots !== null) && (
+              {event.status === "draft" && (
+                <div className={styles.notice}>
+                  <Clock className={styles.icon} aria-hidden="true" />
+                  <div>
+                    <strong>Draft Event</strong>
+                    <p>
+                      This event is not published yet. Only your team can see
+                      this page.
+                    </p>
+                  </div>
+                </div>
+              )}
+              {user && (
+                <div className={styles.userInfo}>
+                  {user.avatarUrl && (
+                    <img
+                      src={user.avatarUrl}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                    />
+                  )}
+                  <strong>{user.name}</strong>
+                  <span>{user.email}</span>
+                </div>
+              )}
+              <Button asChild className={styles.joinBtn}>
+                <Link
+                  to="/edit/$eventId/overview"
+                  params={{ eventId: event.id }}
+                >
+                  Manage Event
+                </Link>
+              </Button>
+            </>
+          ) : order ? (
+            <>
+              <div className={styles.notice}>
+                <CheckCircle2 className={styles.icon} aria-hidden="true" />
+                <div>
+                  <strong>
+                    {ORDER_STATUS_LABELS[order.status] ?? order.status}
+                  </strong>
+                  <p>
+                    {order.status === "pending_approval"
+                      ? "You are registered. The organizer still needs to approve your request."
+                      : "You are registered for this event."}
+                  </p>
+                </div>
+              </div>
+              {passTicketId && (
+                <Button asChild className={styles.joinBtn}>
+                  <Link
+                    to="/passes/$ticketId"
+                    params={{ ticketId: passTicketId }}
+                  >
+                    View Entry Pass
+                  </Link>
+                </Button>
+              )}
+            </>
+          ) : (
+            <>
+              {status && (
+                <div className={styles.notice}>
+                  <status.Icon className={styles.icon} aria-hidden="true" />
+                  <div>
+                    <strong>{status.title}</strong>
+                    <p>{status.text}</p>
+                  </div>
+                </div>
+              )}
+              {!status && (event.requireApproval || card.lowSpots !== null) && (
                 <div className={styles.notices}>
                   {card.lowSpots !== null && (
                     <div className={styles.notice}>
@@ -138,7 +204,7 @@ export default function RegistrationCard({
                       </div>
                     </div>
                   )}
-                  {event.requireApproval && (
+                  {event.requireApproval && selectedIsFree && (
                     <div className={styles.notice}>
                       <UserCheck className={styles.icon} aria-hidden="true" />
                       <div>
@@ -149,62 +215,62 @@ export default function RegistrationCard({
                   )}
                 </div>
               )}
-            {!simple && card.mode === "price" && card.rows[0] && (
-              <div className={styles.priceBlock}>
-                <span>Ticket Price</span>
-                <strong>{formatTicketPrice(card.rows[0].tier.price)}</strong>
-                {card.rows[0].status && <span>{card.rows[0].status}</span>}
-              </div>
-            )}
-            {!status && (
-              <p className={styles.welcomeText}>
-                {welcome}{" "}
-                {simple
-                  ? "To join the event, please register below."
-                  : showOptions
+              {!status && (
+                <p className={styles.welcomeText}>
+                  {welcome}{" "}
+                  {multiple
                     ? "Please choose your ticket."
-                    : "To join the event, please get your ticket below."}
-              </p>
-            )}
-            {showOptions && (
-              <TicketOptions
-                rows={
-                  status
-                    ? card.rows.map((row) => ({ ...row, selectable: false }))
-                    : card.rows
-                }
-                selectedId={status ? undefined : card.selected?.tier.id}
-                onSelect={card.setSelectedId}
-                requireApproval={event.requireApproval}
-              />
-            )}
-            {!status &&
-              !simple &&
-              event.requireApproval &&
-              card.rows.some(({ tier }) => Number(tier.price) === 0) && (
-                <p className={styles.subtleText}>
-                  Free orders require host approval.
+                    : "To join the event, please register below."}
                 </p>
               )}
-            {status || card.unavailable ? (
-              <Button type="button" className={styles.joinBtn} disabled>
-                {status?.title ??
-                  (card.unavailable ? "Tickets Unavailable" : cta)}
-              </Button>
-            ) : (
-              <Button asChild className={styles.joinBtn}>
-                <Link
-                  to="/$eventSlug/form"
-                  params={{ eventSlug: event.slug }}
-                  search={card.search}
+              {!status && selected && !multiple && (
+                <div className={styles.priceBlock}>
+                  <span>{selected.tier.name}</span>
+                  <strong>{formatTicketPrice(selected.tier.price)}</strong>
+                </div>
+              )}
+              {multiple && (
+                <TicketOptions
+                  rows={
+                    status
+                      ? card.rows.map((row) => ({ ...row, selectable: false }))
+                      : card.rows
+                  }
+                  selectedId={status ? undefined : selected?.tier.id}
+                  onSelect={card.setSelectedId}
+                  requireApproval={event.requireApproval}
+                />
+              )}
+              {status || !selected ? (
+                <Button type="button" className={styles.joinBtn} disabled>
+                  {status?.title ?? "Tickets Unavailable"}
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  className={styles.joinBtn}
+                  onClick={card.openModal}
                 >
                   {cta}
-                </Link>
-              </Button>
-            )}
-          </>
-        )}
-      </div>
-    </section>
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      </section>
+      {!isAssociated && (
+        <RegistrationModal
+          event={event}
+          isOpen={card.isModalOpen}
+          onClose={card.closeModal}
+          tickets={card.activeRows.map(({ tier }) => tier)}
+          selectedTicket={selected?.tier ?? null}
+          onSelectTicket={card.setSelectedId}
+          user={card.currentUser}
+          checkout={checkout}
+          onUserVerified={card.setCurrentUser}
+        />
+      )}
+    </>
   );
 }

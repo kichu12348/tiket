@@ -40,7 +40,7 @@ try {
 
 import { render, screen, fireEvent } from "@testing-library/react";
 import ConditionBuilder from "../index";
-import { evaluateVisibilityConditions } from "@/app/[eventSlug]/form/components/RegistrationForm/utils";
+import { evaluateVisibilityConditions } from "@/app/[eventSlug]/components/RegistrationModal/functions/formUtils";
 import type { FormField, VisibilityConditionsConfig } from "@/types/form";
 
 const mockFields: FormField[] = [

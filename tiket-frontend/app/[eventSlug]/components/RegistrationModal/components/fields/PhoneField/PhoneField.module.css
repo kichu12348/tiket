@@ -3,8 +3,8 @@
   align-items: center;
   width: 100%;
   border-radius: var(--radius-sm, 8px);
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+  background: var(--color-soft-bg-subtle);
+  border: 1px solid var(--border-subtle);
   transition:
     border-color 0.2s ease,
     background 0.2s ease;
@@ -12,12 +12,12 @@
 }
 
 .phoneContainer:focus-within {
-  border-color: var(--border-strong, rgba(255, 255, 255, 0.3));
-  background: rgba(255, 255, 255, 0.07);
+  border-color: var(--border-strong);
+  background: var(--color-soft-bg);
 }
 
 .inputError {
-  border-color: var(--status-danger, rgba(255, 80, 80, 1)) !important;
+  border-color: var(--status-danger) !important;
 }
 
 .countryTrigger {
@@ -26,10 +26,10 @@
   gap: 0.45rem;
   padding: 0 0.75rem;
   height: 40px;
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--surface);
   border: none;
-  border-right: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
-  color: var(--text-primary, #ffffff);
+  border-right: 1px solid var(--border-subtle);
+  color: var(--text-primary);
   font-size: 0.88rem;
   font-family: inherit;
   cursor: pointer;
@@ -39,7 +39,7 @@
 }
 
 .countryTrigger:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--color-soft-bg);
 }
 
 .flagImg {
@@ -53,11 +53,11 @@
 .dialCode {
   font-weight: 600;
   font-size: 0.88rem;
-  color: var(--text-primary, #ffffff);
+  color: var(--text-primary);
 }
 
 .chevronIcon {
-  color: var(--text-muted, rgba(255, 255, 255, 0.4));
+  color: var(--text-muted);
 }
 
 .phoneInput {
@@ -67,13 +67,13 @@
   background: transparent;
   border: none;
   outline: none;
-  color: var(--text-primary, #ffffff);
+  color: var(--text-primary);
   font-size: 0.92rem;
   font-family: inherit;
 }
 
 .phoneInput::placeholder {
-  color: var(--text-muted, rgba(255, 255, 255, 0.4));
+  color: var(--text-muted);
 }
 
 /* Popover Content Styling */
@@ -82,12 +82,12 @@
   max-height: 320px;
   display: flex;
   flex-direction: column;
-  background: rgba(18, 18, 22, 0.95);
+  background: var(--surface-popover);
   backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--color-soft-bg-hover);
   border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-popover);
   padding: 0.5rem;
   gap: 0.4rem;
 }
@@ -97,9 +97,9 @@
   align-items: center;
   gap: 0.4rem;
   padding: 0.4rem 0.6rem;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--color-soft-bg-subtle);
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--color-soft-bg);
 }
 
 .searchInput {
@@ -107,12 +107,12 @@
   background: transparent;
   border: none;
   outline: none;
-  color: var(--text-primary, #ffffff);
+  color: var(--text-primary);
   font-size: 0.85rem;
 }
 
 .searchInput::placeholder {
-  color: var(--text-muted, rgba(255, 255, 255, 0.4));
+  color: var(--text-muted);
 }
 
 .countryList {
@@ -132,7 +132,7 @@
   border-radius: 6px;
   background: transparent;
   border: none;
-  color: var(--text-primary, #ffffff);
+  color: var(--text-primary);
   cursor: pointer;
   text-align: left;
   font-size: 0.85rem;
@@ -140,11 +140,11 @@
 }
 
 .countryOption:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--color-soft-bg);
 }
 
 .countryOptionActive {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--color-soft-bg-hover);
   font-weight: 600;
 }
 
@@ -163,7 +163,7 @@
 
 .optionDial {
   font-weight: 600;
-  color: var(--text-muted, rgba(255, 255, 255, 0.6));
+  color: var(--text-muted);
   font-size: 0.82rem;
   flex-shrink: 0;
 }

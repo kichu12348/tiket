@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/popover";
 import Dropdown from "@/components/Dropdown";
 import { format } from "date-fns";
-import type { FieldRendererProps } from "../../types";
+import type { FieldRendererProps } from "../../../types";
 import styles from "./DateTimeField.module.css";
 
 const TIME_OPTIONS = Array.from({ length: 48 }).map((_, i) => {

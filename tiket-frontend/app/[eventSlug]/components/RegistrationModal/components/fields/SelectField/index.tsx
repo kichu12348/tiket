@@ -3,8 +3,8 @@ import { Controller } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Check } from "lucide-react";
-import type { FieldRendererProps } from "../../types";
-import { extractChoices } from "../../utils";
+import type { FieldRendererProps } from "../../../types";
+import { extractChoices } from "../../../functions/formUtils";
 import styles from "./SelectField.module.css";
 
 export default function SelectField({ field, control }: FieldRendererProps) {

@@ -1,6 +1,6 @@
 import { Controller } from "react-hook-form";
 import { Button } from "@/components/ui/button";
-import type { FieldRendererProps } from "../../types";
+import type { FieldRendererProps } from "../../../types";
 import styles from "./RatingField.module.css";
 
 const RATING_TICKS = [1, 2, 3, 4, 5];

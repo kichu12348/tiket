@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useCheckout } from "@/hooks/useCheckout";
 import type { Availability } from "@/types/commerce";
 import type { Event } from "@/types/event";
+import type { RegistrationUser } from "@/app/[eventSlug]/components/RegistrationModal/types";
 import {
   getTicketStatus,
   isTicketSelectable,
@@ -9,27 +11,27 @@ import {
 
 export function useRegistrationCard(
   event: Event,
+  user: RegistrationUser | null,
   availability?: Availability | null,
   initialSelection?: TicketSelectionSearch,
 ) {
   const now = Date.now();
-  const tiers = (availability?.tiers ?? []).filter((tier) => !tier.isHidden);
-  const [onlyTier] = tiers;
-  const simple =
-    tiers.length === 0 ||
-    (tiers.length === 1 &&
-      Number(onlyTier?.price) === 0 &&
-      onlyTier?.name.trim().toLowerCase() === "general admission");
-  const mode = simple ? "registration" : tiers.length === 1 ? "price" : "radio";
-  const rows = tiers.map((tier) => ({
-    tier,
-    selectable: isTicketSelectable(tier, now),
-    status: getTicketStatus(tier, now),
-  }));
-  const [selectedId, setSelectedId] = useState(initialSelection?.t);
+  const rows = (availability?.tiers ?? [])
+    .filter((tier) => !tier.isHidden)
+    .map((tier) => ({
+      tier,
+      selectable: isTicketSelectable(tier, now),
+      status: getTicketStatus(tier, now),
+    }));
+  const activeRows = rows.filter(({ selectable }) => selectable);
+  const [selectedId, setSelectedId] = useState(
+    initialSelection?.t ??
+      initialSelection?.ticketTypeId ??
+      initialSelection?.ticket_id,
+  );
   const selected =
-    rows.find(({ tier, selectable }) => tier.id === selectedId && selectable) ??
-    rows.find(({ selectable }) => selectable);
+    activeRows.find(({ tier }) => tier.id === selectedId) ?? activeRows[0];
+
   const notStarted = Boolean(
     event.registrationStart && Date.parse(event.registrationStart) > now,
   );
@@ -39,23 +41,37 @@ export function useRegistrationCard(
   const soldOut =
     availability?.remaining === 0 ||
     (rows.length > 0 && rows.every(({ status }) => status === "Sold Out"));
-  const unavailable = rows.length > 0 && !selected;
+  const noActiveTickets = Boolean(availability) && !selected;
   const remaining = availability?.remaining;
   const lowSpots =
-    simple && remaining != null && remaining >= 1 && remaining <= 5
-      ? remaining
-      : null;
-  const search = selected ? { t: selected.tier.id } : undefined;
+    remaining != null && remaining >= 1 && remaining <= 5 ? remaining : null;
+
+  // The user can change on the client once a guest verifies their email.
+  const [currentUser, setCurrentUser] = useState<RegistrationUser | null>(user);
+  useEffect(() => {
+    setCurrentUser(user);
+  }, [user]);
+  const checkout = useCheckout(event.id, currentUser);
+
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const openModal = useCallback(() => setIsModalOpen(true), []);
+  const closeModal = useCallback(() => setIsModalOpen(false), []);
+
   return {
-    mode,
     rows,
+    activeRows,
     selected,
     setSelectedId,
     notStarted,
     ended,
     soldOut,
-    unavailable,
+    noActiveTickets,
     lowSpots,
-    search,
+    currentUser,
+    setCurrentUser,
+    checkout,
+    isModalOpen,
+    openModal,
+    closeModal,
   };
 }

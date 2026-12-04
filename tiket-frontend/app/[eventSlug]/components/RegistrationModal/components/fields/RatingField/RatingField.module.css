@@ -8,9 +8,9 @@
   width: 40px;
   height: 40px;
   border-radius: var(--radius-md, 8px);
-  background: var(--color-soft-bg, rgba(255, 255, 255, 0.05));
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
-  color: var(--text-secondary, rgba(255, 255, 255, 0.7));
+  background: var(--color-soft-bg);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
   font-size: 0.9rem;
   font-weight: 500;
   cursor: pointer;
@@ -25,13 +25,13 @@
 }
 
 .ratingBtn:hover {
-  background: var(--color-soft-bg-hover, rgba(255, 255, 255, 0.12));
-  color: var(--text-primary, #ffffff);
+  background: var(--color-soft-bg-hover);
+  color: var(--text-primary);
 }
 
 .ratingBtnActive {
-  background: var(--btn-primary-bg, #ffffff) !important;
-  border-color: var(--btn-primary-bg, #ffffff) !important;
-  color: var(--btn-primary-text, #000000) !important;
+  background: var(--btn-primary-bg) !important;
+  border-color: var(--btn-primary-bg) !important;
+  color: var(--btn-primary-text) !important;
   font-weight: 700;
 }
