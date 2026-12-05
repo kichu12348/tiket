@@ -40,6 +40,7 @@ export default function EditEventLayout() {
 
   const {
     setEvent,
+    setFees,
     isLoading,
     setIsLoading,
     permissions,
@@ -57,6 +58,7 @@ export default function EditEventLayout() {
         const eventData = await getEvent(eventId);
         document.title = `${eventData.title}`;
         setEvent(eventData);
+        setFees(eventData.fees ?? null);
       } catch (error) {
         console.error("Failed to fetch event data", error);
         toast.error("Failed to load event data.");
@@ -86,7 +88,7 @@ export default function EditEventLayout() {
 
     fetchEvent();
     fetchPermissions();
-  }, [eventId, setEvent, setIsLoading, setPermissions, navigate]);
+  }, [eventId, setEvent, setFees, setIsLoading, setPermissions, navigate]);
 
   useEffect(() => {
     if (!permissionsLoaded || isOwner || !eventId) return;

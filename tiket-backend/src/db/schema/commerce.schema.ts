@@ -96,6 +96,7 @@ export const orders = pgTable(
         platformFeeBps: number;
         platformFeePaise: number;
         feeTaxBps: number;
+        gatewayFeeBps?: number;
       }>()
       .notNull(),
     lastReconciledAt: timestamp("last_reconciled_at", { withTimezone: true }),

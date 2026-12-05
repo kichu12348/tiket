@@ -99,6 +99,7 @@ export const events = pgTable("events", {
   capacity: integer("capacity"), // null means unlimited
   overbookingLimit: integer("overbooking_limit").notNull().default(0),
   platformFeeBps: integer("platform_fee_bps").notNull().default(400),
+  gatewayFeeBps: integer("gateway_fee_bps").notNull().default(200),
   version: integer("version").notNull().default(0),
   status: eventStatusEnum("status").notNull().default("draft"),
   customInsightsConfig: jsonb("custom_insights_config")

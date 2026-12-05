@@ -171,6 +171,7 @@ integration("commerce against PostgreSQL", () => {
         endDate: new Date(Date.now() + 172800000),
         timezone: "Asia/Kolkata",
         platformFeeBps: Number(process.env.PLATFORM_FEE_BPS ?? 0),
+        gatewayFeeBps: Number(process.env.GATEWAY_FEE_BPS ?? 0),
       })
       .returning();
     const [tier] = await db

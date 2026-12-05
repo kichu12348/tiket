@@ -18,7 +18,9 @@ import {
   Download,
   ArrowUpRight,
 } from "lucide-react";
+import { useEventFees } from "@/hooks/useEventFees";
 import BankAccountCard from "@/app/edit/finance/components/BankAccountCard";
+import FeesCard from "@/app/edit/finance/components/FeesCard";
 import BankAccountModal from "@/app/edit/finance/components/BankAccountModal";
 import FinanceCharts from "@/app/edit/finance/components/FinanceCharts";
 import OrdersLedgerTable from "@/app/edit/finance/components/OrdersLedgerTable";
@@ -80,6 +82,8 @@ export default function FinancePage() {
     exportCsv,
   } = useFinanceManagement(eventId);
 
+  const fees = useEventFees();
+
   const isWithdrawDisabled =
     !bankAccount || summary.availableToWithdrawPaise <= 0;
   const withdrawDisabledReason = !bankAccount
@@ -89,7 +93,7 @@ export default function FinancePage() {
       : undefined;
 
   const netBreakdown = [
-    `${formatMoney(summary.platformFeesPaise)} fees`,
+    `${formatMoney(summary.platformFeesPaise + summary.gatewayFeesPaise)} fees`,
     summary.taxesPaise > 0 ? `${formatMoney(summary.taxesPaise)} taxes` : null,
     `${formatMoney(summary.totalRefundedPaise)} refunded`,
   ]
@@ -121,7 +125,7 @@ export default function FinancePage() {
               value={dateRangeFilter}
               onChange={setDateRangeFilter}
               placeholder="Date range"
-              btnWidth="100%"
+              btnWidth="maxContent"
               borderless
             />
           </div>
@@ -227,6 +231,13 @@ export default function FinancePage() {
             {formatMoney(summary.totalDiscountsPaise)}
           </span>
         </Card>
+
+        <FeesCard
+          platformFeesPaise={summary.platformFeesPaise}
+          gatewayFeesPaise={summary.gatewayFeesPaise}
+          grossSalesPaise={summary.grossSalesPaise}
+          fees={fees}
+        />
       </div>
 
       <div className={styles.mainGrid}>
@@ -262,7 +273,8 @@ export default function FinancePage() {
                 className={styles.tabsTrigger}
                 data-testid="tab-refund-requests"
               >
-                <span>Refund Requests</span>
+                <span className={styles.labelFull}>Refund Requests</span>
+                <span className={styles.labelShort}>Refunds</span>
                 {pendingRefundRequestsCount > 0 && (
                   <Badge
                     variant="secondary"

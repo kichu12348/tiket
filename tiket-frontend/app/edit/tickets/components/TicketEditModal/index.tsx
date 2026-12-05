@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { createTicketType, updateTicketType } from "@/api/tickets";
 import { getBankAccount } from "@/api/commerce";
@@ -24,10 +23,9 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { useEventStore } from "@/store/useEventStore";
+import { useTicketFeePreview } from "@/hooks/useTicketFeePreview";
 import RichTextEditor from "@/components/DescriptionModal/RichTextEditor";
 import styles from "./TicketEditModal.module.css";
-
-
 
 interface TicketEditModalProps {
   isOpen: boolean;
@@ -40,7 +38,6 @@ interface TicketEditModalProps {
   eventRegistrationStart?: string | null;
   eventRegistrationEnd?: string | null;
   eventEndDate?: string | null;
-  platformFeeBps?: number;
 }
 
 function TicketEditModalContent({
@@ -54,12 +51,8 @@ function TicketEditModalContent({
   eventRegistrationStart,
   eventRegistrationEnd,
   eventEndDate,
-  platformFeeBps,
 }: TicketEditModalProps) {
   const storeEvent = useEventStore((state) => state.event);
-  const effectiveFeeBps = platformFeeBps ?? storeEvent?.platformFeeBps ?? 400;
-  const feePercent = effectiveFeeBps / 100;
-  const gatewayFeePercent = 2; // Standard 2% gateway fee
 
   // Core State
   const [name, setName] = useState(ticket?.name ?? "");
@@ -151,9 +144,7 @@ function TicketEditModalContent({
   const [codePrefix, setCodePrefix] = useState<string>(
     ticket?.codePrefix ?? "",
   );
-  const [codeLength, setCodeLength] = useState<number>(
-    ticket?.codeLength ?? 6,
-  );
+  const [codeLength, setCodeLength] = useState<number>(ticket?.codeLength ?? 6);
   const [category, setCategory] = useState(
     ticket?.category ?? ticket?.poolName ?? "",
   );
@@ -196,14 +187,9 @@ function TicketEditModalContent({
 
   // Live Pricing Calculations
   const parsedPrice = isPaid ? Number(price) || 0 : 0;
-  const unitPricePaise = Math.round(parsedPrice * 100);
-  const feePaise = Math.round((unitPricePaise * effectiveFeeBps) / 10000);
-  const feeRupees = feePaise / 100;
+  const { fees, preview } = useTicketFeePreview(parsedPrice, passFeeToCustomer);
   const formatRupees = (val: number) =>
     val % 1 === 0 ? val.toFixed(0) : val.toFixed(2);
-  const totalPriceForUser = passFeeToCustomer
-    ? parsedPrice + feeRupees
-    : parsedPrice;
 
   const handleSave = async () => {
     if (!name.trim()) {
@@ -437,7 +423,8 @@ function TicketEditModalContent({
             {hasBankAccount === false && (
               <div className="p-3 my-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex items-center justify-between gap-2">
                 <span>
-                  Payout bank account not configured. A connected bank account is required to sell paid tickets.
+                  Payout bank account not configured. A connected bank account
+                  is required to sell paid tickets.
                 </span>
                 <a
                   href={`/edit/${eventId}/finance`}
@@ -455,7 +442,8 @@ function TicketEditModalContent({
                 {hasBankAccount === false && (
                   <div className="p-3 mb-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex items-center justify-between gap-2">
                     <span>
-                      Payout bank account not configured. A connected bank account is required to sell paid tickets.
+                      Payout bank account not configured. A connected bank
+                      account is required to sell paid tickets.
                     </span>
                     <a
                       href={`/edit/${eventId}/finance`}
@@ -490,13 +478,11 @@ function TicketEditModalContent({
                       Allow Refunds (Before Event Starts)
                     </span>
                     <span className={styles.switchSubtext}>
-                      Allow automated dashboard refunds while unsettled funds remain before event start
+                      Allow automated dashboard refunds while unsettled funds
+                      remain before event start
                     </span>
                   </div>
-                  <Switch
-                    checked={allowRefunds}
-                    onChange={setAllowRefunds}
-                  />
+                  <Switch checked={allowRefunds} onChange={setAllowRefunds} />
                 </div>
 
                 <div className={styles.switchRow}>
@@ -512,7 +498,9 @@ function TicketEditModalContent({
                 <div className={styles.switchRow}>
                   <div className={styles.switchLabelBlock}>
                     <span className={styles.switchTitle}>
-                      Include Platform Fee ( ₹{formatRupees(feeRupees)} )
+                      Include Platform Fee
+                      {preview &&
+                        ` ( ₹${formatRupees(preview.platformFeePaise / 100)} )`}
                     </span>
                     <span className={styles.switchSubtext}>
                       Pass platform processing fees to the attendee
@@ -526,32 +514,33 @@ function TicketEditModalContent({
                 </div>
 
                 {/* Live Fee Breakdown */}
-                <div
-                  className={styles.feeBreakdownBox}
-                  data-testid="fee-breakdown-preview"
-                >
-                  <div className={styles.feeBreakdownRow}>
-                    <span>Platform Fee: {feePercent}%</span>
-                    <span>Gateway Fee: {gatewayFeePercent}%</span>
-                  </div>
-                  <div className={styles.greenTotal}>
-                    {passFeeToCustomer
-                      ? `Total Price for User: ₹${formatRupees(totalPriceForUser)}`
-                      : `Total Price for User: ₹${formatRupees(parsedPrice)} (fee deducted from earnings)`}
-                  </div>
-                  {/* Preserves compatibility with existing test 6 regex assertions */}
+                {fees && preview && (
                   <div
-                    style={{
-                      fontSize: "0.75rem",
-                      opacity: 0.7,
-                      marginTop: "2px",
-                    }}
+                    className={styles.feeBreakdownBox}
+                    data-testid="fee-breakdown-preview"
                   >
-                    {passFeeToCustomer
-                      ? `Customer pays ₹${formatRupees(parsedPrice + feeRupees)} (+${feePercent}% fee) • You receive ₹${formatRupees(parsedPrice)}`
-                      : `Customer pays ₹${formatRupees(parsedPrice)} (Fee included) • You receive ₹${formatRupees(parsedPrice - feeRupees)} (${feePercent}% fee deducted)`}
+                    <div className={styles.feeBreakdownRow}>
+                      <span>Platform Fee: {fees.platformFeePercent}%</span>
+                      <span>Gateway Fee: {fees.gatewayFeePercent}%</span>
+                    </div>
+                    <div className={styles.greenTotal}>
+                      {passFeeToCustomer
+                        ? `Total Price for User: ₹${formatRupees(preview.customerPaysPaise / 100)}`
+                        : `Total Price for User: ₹${formatRupees(parsedPrice)} (fee deducted from earnings)`}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: "0.75rem",
+                        opacity: 0.7,
+                        marginTop: "2px",
+                      }}
+                    >
+                      {passFeeToCustomer
+                        ? `Customer pays ₹${formatRupees(preview.customerPaysPaise / 100)} (+${fees.platformFeePercent}% fee) • You receive ₹${formatRupees(preview.organizerReceivesPaise / 100)} after ${fees.gatewayFeePercent}% gateway fee`
+                        : `Customer pays ₹${formatRupees(preview.customerPaysPaise / 100)} (Fee included) • You receive ₹${formatRupees(preview.organizerReceivesPaise / 100)} (${fees.platformFeePercent}% fee + ${fees.gatewayFeePercent}% gateway fee deducted)`}
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             )}
           </div>

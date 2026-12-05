@@ -55,7 +55,6 @@ export default function TicketDesignStudio({
   onSaved,
 }: TicketDesignStudioProps) {
   const storeEvent = useEventStore((state) => state.event);
-  const effectiveFeeBps = storeEvent?.platformFeeBps ?? 400;
 
   const [ticketTypesList, setTicketTypesList] = useState<TicketType[]>([]);
   const [activeTicket, setActiveTicket] = useState<TicketType | null>(
@@ -79,7 +78,6 @@ export default function TicketDesignStudio({
     registrationStart: storeEvent?.registrationStart,
     registrationEnd: storeEvent?.registrationEnd,
     eventEndDate: storeEvent?.endDate,
-    platformFeeBps: effectiveFeeBps,
   });
 
   const [prevTicketProp, setPrevTicketProp] = useState<
@@ -313,12 +311,10 @@ export default function TicketDesignStudio({
           setCodeLength={settings.setCodeLength}
           tagsInput={settings.tagsInput}
           setTagsInput={settings.setTagsInput}
-          feePercent={settings.feePercent}
-          gatewayFeePercent={settings.gatewayFeePercent}
+          fees={settings.fees}
+          preview={settings.preview}
           parsedPrice={settings.parsedPrice}
-          feeRupees={settings.feeRupees}
           formatRupees={settings.formatRupees}
-          totalPriceForUser={settings.totalPriceForUser}
           timezone={timezone}
           eventCapacityDisplay={eventCapacityDisplay}
           directTicketUrl={directTicketUrl}

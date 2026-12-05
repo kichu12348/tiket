@@ -138,11 +138,27 @@
   letter-spacing: 0.04em;
 }
 
-.editorContainer {
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  background: var(--surface);
+.textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.6rem 0.8rem;
   border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-soft-bg-subtle);
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  font-family: inherit;
+  resize: vertical;
+  outline: none;
+}
+
+.textarea::placeholder {
+  color: var(--text-muted);
+}
+
+.textarea:focus {
+  border-color: var(--border-strong);
 }
 
 .switchRow {

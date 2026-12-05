@@ -1,4 +1,4 @@
-﻿
+
 import { useState, useEffect, useMemo } from "react";
 import {
   ShieldCheck,
@@ -17,7 +17,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   getBlacklist,
@@ -31,6 +30,7 @@ import AddBlacklistModal, {
 } from "./components/AddBlacklistModal";
 import { formatBlockedDate } from "./functions/blacklistHelpers";
 import styles from "./BlacklistPanel.module.css";
+import responsive from "@/components/ResponsiveTable/ResponsiveTable.module.css";
 
 interface BlacklistPanelProps {
   eventId: string;
@@ -129,35 +129,6 @@ export default function BlacklistPanel({ eventId }: BlacklistPanelProps) {
 
   return (
     <div className={styles.container}>
-      {/* Header */}
-      <div className={styles.header}>
-        <div className={styles.titleArea}>
-          <h2 className={styles.title}>Blacklist & Blocked Guests</h2>
-          <p className={styles.subtitle}>
-            Block specific email addresses or entire email domains from purchasing tickets, registering, or checking in.
-          </p>
-        </div>
-        <div className={styles.headerActions}>
-          <button
-            type="button"
-            className={styles.addBtn}
-            onClick={() => setIsModalOpen(true)}
-          >
-            <Plus size={16} />
-            <span>Add to Blacklist</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Error Alert */}
-      {error && (
-        <div className="flex items-center gap-2 rounded-lg bg-destructive/15 p-3 text-sm text-destructive">
-          <AlertCircle size={16} className="shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {/* Controls Bar */}
       <div className={styles.controlsBar}>
         <div className={styles.searchWrapper}>
           <Search size={15} className={styles.searchIcon} />
@@ -169,36 +140,39 @@ export default function BlacklistPanel({ eventId }: BlacklistPanelProps) {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <span className={styles.countBadge}>
-          {filteredEntries.length} {filteredEntries.length === 1 ? "entry" : "entries"}
-        </span>
+        <button
+          type="button"
+          className={styles.addBtn}
+          onClick={() => setIsModalOpen(true)}
+        >
+          <Plus size={16} />
+          <span>Add to Blacklist</span>
+        </button>
       </div>
 
-      {/* Table / Content */}
+      {error && (
+        <div className={styles.errorBox}>
+          <AlertCircle size={16} className="shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
       {isLoading ? (
-        <div className={styles.tableCard}>
-          <div className="flex flex-col gap-3 p-4">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="flex items-center justify-between py-2">
-                <div className="flex items-center gap-3">
-                  <Skeleton className="h-6 w-36 rounded" />
-                  <Skeleton className="h-4 w-48 rounded" />
-                </div>
-                <Skeleton className="h-8 w-20 rounded" />
-              </div>
-            ))}
-          </div>
+        <div className={styles.loadingList}>
+          {[1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-12 w-full rounded-md" />
+          ))}
         </div>
       ) : filteredEntries.length === 0 ? (
         <div className={styles.emptyState}>
-          <ShieldCheck size={42} className={styles.emptyIcon} />
+          <ShieldCheck size={32} className={styles.emptyIcon} />
           <h3 className={styles.emptyTitle}>
             {search.trim() ? "No matching entries" : "No Blacklisted Entries"}
           </h3>
           <p className={styles.emptySubtitle}>
             {search.trim()
-              ? `No blocked patterns or emails match "${search}".`
-              : "No emails or domains have been blocked for this event. Legitimate guests will be permitted to register normally."}
+              ? `Nothing matches "${search}".`
+              : "Blocked emails and domains can't register or buy tickets."}
           </p>
           {!search.trim() && (
             <button
@@ -213,54 +187,56 @@ export default function BlacklistPanel({ eventId }: BlacklistPanelProps) {
         </div>
       ) : (
         <div className={styles.tableCard}>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Pattern</TableHead>
-                <TableHead>Scope</TableHead>
-                <TableHead>Reason</TableHead>
-                <TableHead>Date Added</TableHead>
-                <TableHead className="text-right">Action</TableHead>
+          <Table className={responsive.table}>
+            <TableHeader className={responsive.head}>
+              <TableRow className={styles.headerRow}>
+                <TableHead className={styles.tableHead}>Blocked</TableHead>
+                <TableHead className={styles.tableHead}>Reason</TableHead>
+                <TableHead className={styles.tableHead}>Added</TableHead>
+                <TableHead className={styles.tableHeadRight}>Action</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className={responsive.body}>
               {filteredEntries.map((entry) => {
                 const displayPattern =
                   entry.pattern || entry.user?.email || "Unknown pattern";
                 const isDeleting = deletingId === entry.id;
 
                 return (
-                  <TableRow key={entry.id}>
-                    {/* Pattern Badge */}
-                    <TableCell>
-                      <Badge variant="outline" className={styles.patternBadge}>
-                        {displayPattern}
-                      </Badge>
+                  <TableRow
+                    key={entry.id}
+                    className={`${styles.tableRow} ${responsive.row}`}
+                  >
+                    <TableCell
+                      className={`${responsive.cell} ${responsive.cellTitle}`}
+                    >
+                      <div className={styles.patternCell}>
+                        <span className={styles.pattern}>{displayPattern}</span>
+                        <span className={styles.scope}>
+                          {entry.eventId ? "Event Only" : "Organization"}
+                        </span>
+                      </div>
                     </TableCell>
 
-                    {/* Scope */}
-                    <TableCell>
-                      <Badge variant="secondary" className="text-xs">
-                        {entry.eventId ? "Event Only" : "Organization"}
-                      </Badge>
-                    </TableCell>
-
-                    {/* Reason */}
-                    <TableCell>
-                      <span className={styles.reasonText} title={entry.reason || ""}>
-                        {entry.reason || <span className="text-muted-foreground">—</span>}
+                    <TableCell
+                      className={`${styles.reasonCell} ${responsive.cell} ${responsive.cellFull}`}
+                      data-label="Reason"
+                    >
+                      <span title={entry.reason || ""}>
+                        {entry.reason || "—"}
                       </span>
                     </TableCell>
 
-                    {/* Created Date */}
-                    <TableCell>
-                      <span className={styles.dateText}>
-                        {formatBlockedDate(entry.createdAt)}
-                      </span>
+                    <TableCell
+                      className={`${styles.dateCell} ${responsive.cell}`}
+                      data-label="Added"
+                    >
+                      {formatBlockedDate(entry.createdAt)}
                     </TableCell>
 
-                    {/* 1-Click Remove Button */}
-                    <TableCell className="text-right">
+                    <TableCell
+                      className={`${styles.actionCell} ${responsive.cell} ${responsive.cellAction}`}
+                    >
                       <button
                         type="button"
                         className={styles.removeBtn}
@@ -284,7 +260,6 @@ export default function BlacklistPanel({ eventId }: BlacklistPanelProps) {
         </div>
       )}
 
-      {/* Add Modal */}
       <AddBlacklistModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}

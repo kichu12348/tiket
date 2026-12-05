@@ -1,15 +1,6 @@
-import {
-  CheckCircle2,
-  XCircle,
-  Eye,
-  ChevronLeft,
-  ChevronRight,
-  Users,
-  Clock,
-  Check,
-  X,
-} from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Users, X } from "lucide-react";
 import type { AttendeeItem } from "@/types/attendee";
+import responsive from "@/components/ResponsiveTable/ResponsiveTable.module.css";
 import styles from "./AttendeeTable.module.css";
 
 interface AttendeeTableProps {
@@ -24,6 +15,23 @@ interface AttendeeTableProps {
   onCancelTicket: (ticketId: string) => void;
   onDecide?: (orderId: string, decision: "approve" | "decline") => void;
   isLoading: boolean;
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  used: "Checked In",
+  active: "Active",
+  transferred: "Transferred",
+  refunded: "Refunded",
+  pending_approval: "Pending Approval",
+  cancelled: "Cancelled",
+};
+
+function formatRegistered(iso: string): string {
+  return new Date(iso).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 
 export default function AttendeeTable({
@@ -41,181 +49,103 @@ export default function AttendeeTable({
   if (!isLoading && attendees.length === 0) {
     return (
       <div className={styles.emptyContainer}>
-        <div className={styles.emptyIconWrapper}>
-          <Users size={28} className={styles.emptyIcon} />
-        </div>
-        <h3 className={styles.emptyTitle}>No Attendees Found</h3>
+        <Users size={28} className={styles.emptyIcon} />
+        <h3 className={styles.emptyTitle}>No attendees found</h3>
         <p className={styles.emptySubtitle}>
-          There are no registered attendees matching your current search or
-          filters.
+          Nothing matches your search or filters.
         </p>
       </div>
     );
   }
 
-  const renderStatusBadge = (status: string) => {
-    switch (status) {
-      case "used":
-        return (
-          <span className={styles.statusBadge} data-status="used">
-            <CheckCircle2 size={12} />
-            <span>Checked In</span>
-          </span>
-        );
-      case "active":
-        return (
-          <span className={styles.statusBadge} data-status="active">
-            <span>Active</span>
-          </span>
-        );
-      case "transferred":
-        return (
-          <span className={styles.statusBadge} data-status="transferred">
-            <span>Transferred</span>
-          </span>
-        );
-      case "refunded":
-        return (
-          <span className={styles.statusBadge} data-status="refunded">
-            <span>Refunded</span>
-          </span>
-        );
-      case "pending_approval":
-        return (
-          <span className={styles.statusBadge} data-status="pending_approval">
-            <Clock size={12} />
-            <span>Pending Approval</span>
-          </span>
-        );
-      case "cancelled":
-        return (
-          <span className={styles.statusBadge} data-status="cancelled">
-            <XCircle size={12} />
-            <span>Cancelled</span>
-          </span>
-        );
-      default:
-        return (
-          <span className={styles.statusBadge} data-status="default">
-            {status}
-          </span>
-        );
-    }
-  };
-
   return (
     <div className={styles.tableCard}>
       <div className={styles.tableResponsive}>
-        <table className={styles.table}>
-          <thead>
+        <table className={`${styles.table} ${responsive.table}`}>
+          <thead className={responsive.head}>
             <tr>
               <th>Attendee</th>
-              <th>Ticket Type</th>
-              <th>Price</th>
-              <th>Registered</th>
+              <th>Ticket</th>
               <th>Status</th>
-              <th>Check-in Action</th>
-              <th className={styles.alignRight}>Actions</th>
+              <th className={styles.alignRight}>Action</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className={responsive.body}>
             {attendees.map((item) => {
               const isCheckedIn = item.status === "used";
               const isPending = item.status === "pending_approval";
-              const isCancelled =
+              const isClosed =
                 item.status === "cancelled" || item.status === "refunded";
 
               return (
-                <tr key={item.id} className={styles.row}>
-                  {/* Attendee Info */}
-                  <td className={styles.cellAttendee}>
-                    <div
-                      className={styles.attendeeClickable}
+                <tr key={item.id} className={`${styles.row} ${responsive.row}`}>
+                  <td className={`${responsive.cell} ${responsive.cellTitle}`}>
+                    <button
+                      type="button"
+                      className={styles.attendeeBtn}
                       onClick={() => onSelectAttendee(item.id)}
                     >
                       <span className={styles.name}>{item.user.name}</span>
                       <span className={styles.email}>{item.user.email}</span>
-                    </div>
-                  </td>
-
-                  {/* Ticket Type */}
-                  <td>
-                    <span className={styles.typeName}>
-                      {item.ticketType.name}
-                    </span>
-                  </td>
-
-                  {/* Price */}
-                  <td>
-                    <span className={styles.typePrice}>
-                      ₹{item.ticketType.price}
-                    </span>
-                  </td>
-
-                  {/* Date */}
-                  <td>
-                    <span className={styles.dateText}>
-                      {new Date(item.createdAt).toLocaleDateString(undefined, {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      })}
-                    </span>
-                  </td>
-
-                  {/* Status Badge */}
-                  <td>{renderStatusBadge(item.status)}</td>
-
-                  {/* Quick Check-In Action Toggle */}
-                  <td>
-                    <button
-                      onClick={() => onToggleCheckIn(item.id)}
-                      disabled={isCancelled || isPending}
-                      className={`${styles.checkInBtn} ${isCheckedIn ? styles.checkedIn : styles.notCheckedIn}`}
-                      title={
-                        isPending
-                          ? "Registration is pending host approval"
-                          : isCheckedIn
-                            ? "Click to undo check-in"
-                            : "Click to check-in"
-                      }
-                    >
-                      <CheckCircle2 size={13} />
-                      <span>{isCheckedIn ? "Checked In" : "Check In"}</span>
                     </button>
                   </td>
 
-                  {/* Actions column */}
-                  <td className={styles.alignRight}>
+                  <td className={responsive.cell} data-label="Ticket">
+                    <div className={styles.ticketCell}>
+                      <span className={styles.typeName}>
+                        {item.ticketType.name}
+                      </span>
+                      <span className={styles.dateText}>
+                        {formatRegistered(item.createdAt)}
+                      </span>
+                    </div>
+                  </td>
+
+                  <td className={responsive.cell} data-label="Status">
+                    <span
+                      className={styles.statusBadge}
+                      data-status={item.status}
+                    >
+                      {STATUS_LABELS[item.status] ?? item.status}
+                    </span>
+                  </td>
+
+                  <td
+                    className={`${styles.alignRight} ${responsive.cell} ${responsive.cellAction}`}
+                  >
                     <div className={styles.actionsGroup}>
-                      {isPending && onDecide && (
+                      {isPending && onDecide ? (
                         <>
                           <button
-                            onClick={() => onDecide(item.order.id, "approve")}
-                            className={styles.iconBtn}
-                            title="Approve Registration"
-                            aria-label="Approve Registration"
-                          >
-                            <Check size={14} className="text-emerald-400" />
-                          </button>
-                          <button
                             onClick={() => onDecide(item.order.id, "decline")}
-                            className={styles.iconBtn}
+                            className={styles.declineBtn}
                             title="Decline Registration"
                             aria-label="Decline Registration"
                           >
-                            <X size={14} className="text-red-400" />
+                            <X size={14} />
+                            <span>Decline</span>
+                          </button>
+                          <button
+                            onClick={() => onDecide(item.order.id, "approve")}
+                            className={styles.approveBtn}
+                            title="Approve Registration"
+                            aria-label="Approve Registration"
+                          >
+                            <Check size={14} />
+                            <span>Approve</span>
                           </button>
                         </>
+                      ) : (
+                        <button
+                          onClick={() => onToggleCheckIn(item.id)}
+                          disabled={isClosed || isPending}
+                          className={
+                            isCheckedIn ? styles.undoBtn : styles.checkInBtn
+                          }
+                        >
+                          {isCheckedIn ? "Undo" : "Check In"}
+                        </button>
                       )}
-                      <button
-                        onClick={() => onSelectAttendee(item.id)}
-                        className={styles.iconBtn}
-                        title="View Details"
-                        aria-label="View Details"
-                      >
-                        <Eye size={15} />
-                      </button>
                     </div>
                   </td>
                 </tr>
@@ -225,12 +155,10 @@ export default function AttendeeTable({
         </table>
       </div>
 
-      {/* Pagination Footer */}
       {totalPages > 1 && (
         <div className={styles.pagination}>
           <span className={styles.paginationText}>
-            Showing {(page - 1) * limit + 1} to {Math.min(page * limit, total)}{" "}
-            of {total} attendees
+            {(page - 1) * limit + 1}–{Math.min(page * limit, total)} of {total}
           </span>
           <div className={styles.paginationBtns}>
             <button
@@ -239,7 +167,7 @@ export default function AttendeeTable({
               className={styles.pageBtn}
               aria-label="Previous Page"
             >
-              <ChevronLeft size={16} />
+              <ChevronLeft size={18} />
             </button>
             <span className={styles.currentPageText}>
               {page} / {totalPages}
@@ -250,7 +178,7 @@ export default function AttendeeTable({
               className={styles.pageBtn}
               aria-label="Next Page"
             >
-              <ChevronRight size={16} />
+              <ChevronRight size={18} />
             </button>
           </div>
         </div>

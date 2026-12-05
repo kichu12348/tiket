@@ -1,178 +1,220 @@
 .page {
-  padding: 2.5rem;
   display: flex;
   flex-direction: column;
-  gap: 2rem;
-  color: var(--text-primary);
-  max-width: 800px;
+  gap: 1.5rem;
+  width: 100%;
+  max-width: 760px;
   margin: 0 auto;
+  padding: 2rem 1.5rem;
+  min-width: 0;
+  box-sizing: border-box;
+  color: var(--text-primary);
 }
 
+/* ── Header ── */
 .header {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  flex-direction: column;
+  gap: 0.35rem;
 }
 
 .title {
-  font-size: 2rem;
-  font-weight: 700;
   margin: 0;
+  font-size: 1.5rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
 }
 
-.saveBtn {
+.subtitle {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+/* ── Buttons ── */
+.btnPrimary,
+.btnSecondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.6rem 0.9rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+  line-height: 1.2;
+  font-weight: var(--font-weight-medium);
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    opacity 0.2s;
+}
+
+.btnPrimary {
   background: var(--btn-primary-bg);
   color: var(--btn-primary-text);
-  border: none;
-  border-radius: 8px;
-  padding: 0.75rem 1.25rem;
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: opacity 0.2s;
-  width: 100%;
-  margin-top: 1rem;
+  font-weight: var(--font-weight-semibold);
 }
 
-.saveBtn:disabled {
+.btnPrimary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.btnSecondary {
+  background: var(--color-soft-bg);
+  color: var(--color-text-soft);
+}
+
+.btnSecondary:hover:not(:disabled) {
+  background: var(--color-soft-bg-hover);
+  color: var(--text-primary);
+}
+
+.btnPrimary:disabled,
+.btnSecondary:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
-.card {
-  background: rgba(255, 255, 255, 0.02);
-  backdrop-filter: blur(16px) saturate(180%);
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
-  border: none;
-  border-radius: 16px;
-  padding: 1.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.cardHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.cardHeader > div {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.sectionTitle {
-  font-size: 1.15rem;
-  font-weight: 600;
-  margin: 0;
-  color: var(--text-primary);
-}
-
-.sectionSubtitle {
-  font-size: 0.85rem;
+/* The soft button is already low contrast, so a disabled one keeps a readable label. */
+.btnSecondary:disabled {
+  opacity: 1;
+  background: var(--color-soft-bg-subtle);
   color: var(--text-muted);
-  font-weight: 400;
-  margin: 0;
 }
 
-.formGroup {
+/* ── Event link ── */
+.slugRow {
   display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.sectionLabel {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.slugContainer {
-  display: flex;
-  align-items: stretch;
   gap: 0.5rem;
 }
 
-.slugInputWrapper {
+.slugField {
   flex: 1;
   display: flex;
   align-items: center;
-  background-color: var(--bg-opacity-100, transparent);
-  border: 1px solid var(--color-border-light, var(--border-subtle));
-  border-radius: var(--radius-sm, 6px);
+  min-width: 0;
   overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-soft-bg-subtle);
   transition: border-color 0.2s;
 }
 
-.slugInputWrapper:focus-within {
-  border-color: var(--color-border, var(--border-strong));
+.slugField:focus-within {
+  border-color: var(--border-strong);
 }
 
 .slugPrefix {
-  padding: 0.4rem 0.6rem;
-  background: var(--color-soft-bg, rgba(255, 255, 255, 0.05));
-  color: var(--color-text-soft, var(--text-muted));
-  font-size: 1rem;
-  border-right: 1px solid var(--color-border-light, var(--border-subtle));
-  height: 100%;
-  display: flex;
-  align-items: center;
+  flex-shrink: 1;
+  max-width: 50%;
+  overflow: hidden;
+  padding: 0.6rem 0 0.6rem 0.8rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .slugInput {
   flex: 1;
-  padding: 0.4rem 0.6rem;
-  background: transparent;
+  min-width: 0;
+  padding: 0.6rem 0.8rem 0.6rem 0;
   border: none;
-  color: var(--color-text-primary, var(--text-primary));
-  font-size: 1rem;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  line-height: 1.3;
   font-family: inherit;
   outline: none;
 }
 
-.slugSaveBtn {
-  background: var(--white-opacity-100);
-  color: var(--color-black);
-  border: none;
-  border-radius: var(--radius-sm, 6px);
-  padding: 0 1rem;
-  font-size: 0.9rem;
-  font-weight: var(--font-weight-semibold);
-  cursor: pointer;
-  transition: all 0.2s;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.slugSaveBtn:hover:not(:disabled) {
-  background: var(--white-opacity-100);
-}
-
-.slugSaveBtn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 .helpText {
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   color: var(--text-muted);
 }
 
-.switchGroup {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 2rem;
+/* ── Registration controls ── */
+.statusControl {
+  width: 200px;
 }
 
-.switchInfo {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+.numberInput {
+  width: 96px;
+  box-sizing: border-box;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-soft-bg);
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  line-height: 1.3;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+
+.numberInput:focus {
+  border-color: var(--border-strong);
+}
+
+.unsaved {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+/* ── Responsive ── */
+@media (max-width: 640px) {
+  .page {
+    padding: 1.25rem 1rem;
+    gap: 1.25rem;
+  }
+
+  .title {
+    font-size: 1.35rem;
+  }
+
+  .slugRow {
+    flex-direction: column;
+  }
+
+  .slugRow .btnSecondary {
+    width: 100%;
+  }
+
+  /* Larger touch targets come from padding. 16px text also stops iOS zooming on focus. */
+  .slugPrefix,
+  .slugInput,
+  .numberInput {
+    padding-top: 0.6rem;
+    padding-bottom: 0.6rem;
+    font-size: 1rem;
+  }
+
+  .slugPrefix {
+    padding-left: 0.9rem;
+  }
+
+  .numberInput {
+    padding-left: 0.9rem;
+    padding-right: 0.9rem;
+  }
+
+  .btnPrimary,
+  .btnSecondary {
+    padding: 0.8rem 1rem;
+    font-size: 0.95rem;
+  }
+
+  .helpText {
+    font-size: 0.85rem;
+  }
+
+  .statusControl,
+  .numberInput {
+    width: 100%;
+  }
 }

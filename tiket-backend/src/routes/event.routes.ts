@@ -6,7 +6,6 @@ import {
   getEventById,
   updateEvent,
   updateEventSlug,
-  deleteEvent,
   getEventBySlug,
   getEventHosts,
 } from "@controllers/event";
@@ -16,7 +15,6 @@ import {
   updateEventSlugSchema,
   getEventsSchema,
   getEventByIdSchema,
-  deleteEventSchema,
   getEventBySlugSchema,
   getEventHostsSchema,
 } from "@schemas/event";
@@ -32,6 +30,5 @@ export default async function eventRoutes(fastify: FastifyInstance) {
   fastify.get("/:id", getEventByIdSchema, getEventById);
   fastify.patch("/:id", updateEventSchema, updateEvent);
   fastify.patch("/:id/slug", updateEventSlugSchema, updateEventSlug);
-  fastify.delete("/:id", deleteEventSchema, deleteEvent);
   fastify.get("/:id/hosts", getEventHostsSchema, getEventHosts);
 }

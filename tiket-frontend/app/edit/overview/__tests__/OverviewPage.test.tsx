@@ -39,7 +39,7 @@ try {
 }
 
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import type { EventInsightsData, CustomInsightWidget } from "@/types/attendee";
+import type { EventInsightsData } from "@/types/attendee";
 import type { EventHost } from "@/api/events";
 import EditOverviewPage from "@/app/edit/overview/page";
 
@@ -400,18 +400,10 @@ mock.module("@/store/useEventStore", () => ({
 
 const mockGetEventInsights = mock(async () => mockInsights);
 const mockGetEventHosts = mock(async () => mockHosts);
-const mockUpdateCustomInsights = mock(
-  async (_eventId: string, widgets: CustomInsightWidget[]) => ({
-    message: "Custom insights saved successfully.",
-    customInsightsConfig: widgets,
-  }),
-);
-
 mock.module("@/api/attendees", () => ({
   getEventInsights: mockGetEventInsights,
   getAttendees: mock(async () => ({ attendees: [], total: 0 })),
   getAttendeeStats: mock(async () => ({})),
-  updateCustomInsights: mockUpdateCustomInsights,
 }));
 
 mock.module("@/api/events", () => ({
@@ -429,167 +421,100 @@ describe("OverviewPage (Lu.ma / MakeMyPass caliber Dashboard)", () => {
   beforeEach(() => {
     mockGetEventInsights.mockClear();
     mockGetEventHosts.mockClear();
-    mockUpdateCustomInsights.mockClear();
   });
 
-  test("1. Renders event title, status, and all 4 KPI summary cards", async () => {
+  test("1. Renders event title, status and the At a Glance card", async () => {
     render(<EditOverviewPage />);
 
-    // Verify Title & Status
     expect(screen.getByText("Global AI Summit 2026")).toBeInTheDocument();
     expect(screen.getByText("Published")).toBeInTheDocument();
 
-    // Wait for insights data to load
     await waitFor(() => {
-      expect(screen.getAllByText("75").length).toBeGreaterThan(0);
+      expect(screen.getByText("/ 100")).toBeInTheDocument();
     });
 
-    // KPI 1: Total Registrations
-    expect(screen.getByText("Total Registrations")).toBeInTheDocument();
-    expect(
-      screen.getByText("65 confirmed · 10 pending"),
-    ).toBeInTheDocument();
+    // Guests against capacity, with pending folded into the caption
+    expect(screen.getByText("65% full and 10 pending")).toBeInTheDocument();
 
-    // KPI 2: Net Revenue
-    expect(screen.getByText("Net Revenue")).toBeInTheDocument();
-    expect(screen.getByText("₹49,900")).toBeInTheDocument();
+    // Check-ins
+    expect(screen.getByText("Checked in")).toBeInTheDocument();
+    expect(screen.getByText("of 65")).toBeInTheDocument();
+    expect(screen.getByText("42")).toBeInTheDocument();
 
-    // KPI 3: Check-In Rate
-    expect(screen.getByText("Check-In Rate")).toBeInTheDocument();
-    expect(screen.getAllByText("65%").length).toBeGreaterThan(0);
-    expect(screen.getByText("42 of 65 checked in")).toBeInTheDocument();
-
-    // KPI 4: Remaining Capacity
-    expect(screen.getByText("Remaining Capacity")).toBeInTheDocument();
-    expect(screen.getAllByText("35").length).toBeGreaterThan(0);
-    expect(
-      screen.getByText("of 100 total allocated spots"),
-    ).toBeInTheDocument();
+    // Money lives on the Finance page
+    expect(screen.queryByText("Net Revenue")).toBeNull();
+    expect(screen.queryByText("Remaining Capacity")).toBeNull();
   });
 
-  test("2. Displays pending approvals alert banner with link to attendees", async () => {
+  test("2. Shows approvals under Needs attention with a link to pending attendees", async () => {
     render(<EditOverviewPage />);
 
-    await waitFor(() => {
-      expect(screen.getAllByText("Review Approvals").length).toBeGreaterThan(0);
-    });
-
-    const approvalLinks = screen.getAllByRole("link", {
-      name: /Review Approvals/i,
-    });
-    expect(approvalLinks.length).toBeGreaterThan(0);
-    expect(approvalLinks[0]?.getAttribute("href")).toBe(
+    const link = await screen.findByRole("link", { name: /Review/i });
+    expect(link.getAttribute("href")).toBe(
       "/edit/evt-test-101/attendees?status=pending_approval",
     );
+    expect(
+      screen.getByText("10 registrations are waiting for your approval."),
+    ).toBeInTheDocument();
+    // A published event with a venue and tickets has nothing else to flag.
+    expect(screen.queryByText(/venue is missing/i)).toBeNull();
+    expect(screen.queryByText(/is a draft/i)).toBeNull();
   });
 
-  test("3. Switches chart metric between Registrations and Revenue", async () => {
+  test("3. Does not render the registrations trend chart", async () => {
     render(<EditOverviewPage />);
 
     await waitFor(() => {
-      expect(
-        screen.getByRole("button", { name: /Registrations/i }),
-      ).toBeInTheDocument();
+      expect(screen.getByText("Recent Registrations")).toBeInTheDocument();
     });
 
-    const revenueTab = screen.getByRole("button", { name: /Revenue/i });
-    expect(revenueTab).toBeInTheDocument();
-
-    // Click on Revenue tab
-    fireEvent.click(revenueTab);
-
-    // Headline metric changes to revenue
-    await waitFor(() => {
-      expect(screen.getByText(/total revenue \(last 30d\)/i)).toBeInTheDocument();
-    });
-
-    // Click back to Registrations tab
-    const registrationsTab = screen.getByRole("button", {
-      name: /Registrations/i,
-    });
-    fireEvent.click(registrationsTab);
-
-    await waitFor(() => {
-      expect(screen.getByText(/total registrations \(last 30d\)/i)).toBeInTheDocument();
-    });
+    expect(screen.queryByText(/total registrations/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: "7D" })).toBeNull();
   });
 
-  test("4. Toggles time-series chart range (7D / 30D / ALL)", async () => {
+  test("5. Splits guests by ticket tier and marks a sold out tier", async () => {
     render(<EditOverviewPage />);
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "7D" })).toBeInTheDocument();
+      expect(screen.getByRole("img", { name: "Guests by ticket tier" })).toBeInTheDocument();
     });
 
-    const btn7d = screen.getByRole("button", { name: "7D" });
-    const btnAll = screen.getByRole("button", { name: "ALL" });
-
-    fireEvent.click(btn7d);
-    await waitFor(() => {
-      expect(screen.getByText(/last 7d/i)).toBeInTheDocument();
-    });
-
-    fireEvent.click(btnAll);
-    await waitFor(() => {
-      expect(screen.getByText(/all time/i)).toBeInTheDocument();
-    });
-  });
-
-  test("5. Renders capacity meter and ticket tier breakdown with Sold Out badges", async () => {
-    render(<EditOverviewPage />);
-
-    await waitFor(() => {
-      expect(screen.getByText("Capacity Utilization")).toBeInTheDocument();
-    });
-
-    // Overall capacity percentage
-    expect(screen.getByText("65% filled")).toBeInTheDocument();
-
-    // Tier 1: Early Bird VIP (sold out 40 / 40)
     expect(screen.getAllByText("Early Bird VIP").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Sold Out").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("40").length).toBeGreaterThan(0);
-
-    // Tier 2: General Admission (25 / 60)
     expect(screen.getAllByText("General Admission").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Active").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("25").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Sold out").length).toBe(1);
+
+    // Replaced by the segmented bar above.
+    expect(screen.queryByText("Ticket Tiers")).toBeNull();
+    expect(screen.queryByText("Capacity Utilization")).toBeNull();
   });
 
-  test("6. Renders check-in velocity and peak velocity indicator", async () => {
+  test("6. No longer renders check-in velocity or the admission funnel", async () => {
     render(<EditOverviewPage />);
 
     await waitFor(() => {
-      expect(screen.getByText("Check-In Velocity")).toBeInTheDocument();
+      expect(screen.getByText("Checked in")).toBeInTheDocument();
     });
 
-    // Peak badge
-    expect(screen.getByText("Peak: 24 at 10:00")).toBeInTheDocument();
-
-    // Hours
-    expect(screen.getByText("09:00")).toBeInTheDocument();
-    expect(screen.getByText("10:00")).toBeInTheDocument();
-    expect(screen.getByText("11:00")).toBeInTheDocument();
+    expect(screen.queryByText("Check-In Velocity")).toBeNull();
+    expect(screen.queryByText("Admission Funnel")).toBeNull();
   });
 
-  test("7. Renders recent activity feed with attendee details", async () => {
+  test("7. Renders recent registrations without email addresses", async () => {
     render(<EditOverviewPage />);
 
     await waitFor(() => {
-      expect(screen.getByText("Recent Activity")).toBeInTheDocument();
+      expect(screen.getByText("Recent Registrations")).toBeInTheDocument();
     });
 
     expect(screen.getByText("Alice Wonderland")).toBeInTheDocument();
-    expect(screen.getByText("alice@example.com")).toBeInTheDocument();
-    expect(screen.getByText("Checked In")).toBeInTheDocument();
-
     expect(screen.getByText("Bob Builder")).toBeInTheDocument();
-    expect(screen.getByText("bob@example.com")).toBeInTheDocument();
+    expect(screen.queryByText("alice@example.com")).toBeNull();
+    expect(screen.getAllByText("Checked In").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Active").length).toBeGreaterThan(0);
   });
 
-  test("8. Copies event public link when clicking Copy Link button", async () => {
-    const writeTextMock = mock(async () => {});
+  test("8. Share opens a modal with the copy link, share links and a QR code", async () => {
+    const writeTextMock = mock(async (_text: string) => {});
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText: writeTextMock },
       writable: true,
@@ -598,130 +523,42 @@ describe("OverviewPage (Lu.ma / MakeMyPass caliber Dashboard)", () => {
 
     render(<EditOverviewPage />);
 
-    const copyBtn = screen.getByRole("button", { name: /Copy Link/i });
-    expect(copyBtn).toBeInTheDocument();
+    // Nothing is shown inline until Share is clicked.
+    expect(screen.queryByRole("button", { name: /Copy link/i })).toBeNull();
+    expect(screen.queryByTestId("event-qr")).toBeNull();
 
+    fireEvent.click(screen.getByRole("button", { name: "Share event" }));
+
+    const copyBtn = await screen.findByRole("button", { name: /Copy link/i });
     fireEvent.click(copyBtn);
 
     await waitFor(() => {
       expect(writeTextMock).toHaveBeenCalled();
     });
-  });
+    expect(String(writeTextMock.mock.calls[0]?.[0])).toContain(
+      "/global-ai-summit-2026",
+    );
 
-  test("9. Renders Custom Form Insights with aggregated single_select, multi_select, and rating responses", async () => {
-    render(<EditOverviewPage />);
-
-    await waitFor(() => {
-      expect(screen.getByText("Custom Form Insights")).toBeInTheDocument();
-    });
-
-    // Check widget titles
-    expect(screen.getByText("Dietary Preferences")).toBeInTheDocument();
-    expect(screen.getByText("Workshop Track Selection")).toBeInTheDocument();
-    expect(screen.getByText("Attendee Rating")).toBeInTheDocument();
-
-    // Verify Donut widget choices
-    expect(screen.getByText("Vegetarian")).toBeInTheDocument();
-    expect(screen.getByText("Non-Vegetarian")).toBeInTheDocument();
-
-    // Verify multi_select answers counted
-    expect(screen.getByText("AI Agents")).toBeInTheDocument();
-    expect(screen.getByText("Next.js 16")).toBeInTheDocument();
-
-    // Verify rating average
-    expect(screen.getByText("4.5")).toBeInTheDocument();
-    expect(screen.getByText("Average Rating")).toBeInTheDocument();
-  });
-
-  test("10. Opens + Add Form Insight modal, configures Donut chart with Checked-In Only filter, and updates counts accurately", async () => {
-    render(<EditOverviewPage />);
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole("button", { name: /Add Form Insight/i }),
-      ).toBeInTheDocument();
-    });
-
-    // Click Add Form Insight button
-    const addBtn = screen.getByRole("button", { name: /Add Form Insight/i });
-    fireEvent.click(addBtn);
-
-    // Modal opens
-    await waitFor(() => {
-      expect(screen.getByRole("dialog")).toBeInTheDocument();
-      expect(
-        screen.getByRole("heading", { name: "Add Form Insight" }),
-      ).toBeInTheDocument();
-    });
-
-    // Select Field: Dietary Preference
-    const fieldSelect = screen.getByLabelText(/Registration Form Question/i);
-    fireEvent.change(fieldSelect, { target: { value: "field-diet" } });
-
-    // Set title
-    const titleInput = screen.getByLabelText(/Widget Title/i);
-    fireEvent.change(titleInput, {
-      target: { value: "Checked-In Food Requirements" },
-    });
-
-    // Select Donut Chart style
-    const donutBtn = screen.getByRole("button", { name: /Donut Chart/i });
-    fireEvent.click(donutBtn);
-
-    // Select Audience filter: Checked-In Attendees Only
-    const audienceSelect = screen.getByLabelText(/Audience Filter/i);
-    fireEvent.change(audienceSelect, { target: { value: "checked_in" } });
-
-    // Submit modal
-    const saveBtn = screen.getByRole("button", { name: /Save Insight/i });
-    fireEvent.click(saveBtn);
-
-    // Verify update API called
-    await waitFor(() => {
-      expect(mockUpdateCustomInsights).toHaveBeenCalled();
-    });
-
-    // Modal closed
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    });
-
-    // Verify new widget rendered with Checked-In Only badge
+    expect(screen.getByTestId("event-qr")).toBeInTheDocument();
     expect(
-      screen.getByText("Checked-In Food Requirements"),
+      screen.getByRole("button", { name: /Download QR/i }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Checked-In Only")).toBeInTheDocument();
-
-    // Verified checked-in count: among checked-in attendees (t1, t2, t4), Vegetarian is 2 (67%), Non-Vegetarian is 1 (33%)
-    expect(screen.getByText("2 (67%)")).toBeInTheDocument();
-    expect(screen.getByText("1 (33%)")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "WhatsApp" }).getAttribute("href"),
+    ).toContain("https://wa.me/");
   });
 
-  test("11. Reorders and deletes custom insight widgets", async () => {
+  test("9. Stacks Recent Registrations above Hosts and leaves registration answers to the Operations tab", async () => {
     render(<EditOverviewPage />);
 
-    await waitFor(() => {
-      expect(screen.getByText("Custom Form Insights")).toBeInTheDocument();
-    });
+    const recent = await screen.findByText("Recent Registrations");
+    const hosts = screen.getByText("Hosts");
+    expect(
+      recent.compareDocumentPosition(hosts) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
 
-    // Move first widget down
-    const moveDownBtns = screen.getAllByRole("button", { name: /Move Down/i });
-    expect(moveDownBtns.length).toBeGreaterThan(0);
-    fireEvent.click(moveDownBtns[0]!);
-
-    await waitFor(() => {
-      expect(mockUpdateCustomInsights).toHaveBeenCalled();
-    });
-
-    // Delete a widget
-    const deleteBtns = screen.getAllByRole("button", {
-      name: /Delete Insight/i,
-    });
-    expect(deleteBtns.length).toBeGreaterThan(0);
-    fireEvent.click(deleteBtns[0]!);
-
-    await waitFor(() => {
-      expect(mockUpdateCustomInsights).toHaveBeenCalledTimes(2);
-    });
+    expect(screen.queryByText("Registration Answers")).toBeNull();
+    expect(screen.queryByText("Custom Form Insights")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Add Form Insight/i })).toBeNull();
   });
 });

@@ -56,7 +56,13 @@ describe("Finance & Payouts Backend Logic", () => {
 
   describe("2. calculateFinanceSummary ledger calculations", () => {
     interface MockData {
-      orders: { id: string; eventId: string; paymentStatus: string; totalPaise: number }[];
+      orders: {
+        id: string;
+        eventId: string;
+        paymentStatus: string;
+        totalPaise: number;
+        pricingPolicy?: { gatewayFeeBps?: number };
+      }[];
       orderItems: {
         orderId: string;
         unitPricePaise: number;
@@ -310,6 +316,52 @@ describe("Finance & Payouts Backend Logic", () => {
       expect(summary.netEarningsPaise).toBe(75000);
       expect(summary.availableToWithdrawPaise).toBe(60000);
     });
-  });
+    test("deducts the gateway fee saved on each order from net earnings and the withdrawable balance", async () => {
+      const mockData: MockData = {
+        orders: [
+          { id: "ord-1", eventId: "evt-1", paymentStatus: "success", totalPaise: 100000, pricingPolicy: { gatewayFeeBps: 200 } },
+        ],
+        orderItems: [
+          { orderId: "ord-1", unitPricePaise: 100000, discountPaise: 0, platformFeePaise: 0, ticketTaxPaise: 0, feeTaxPaise: 0 },
+        ],
+        refunds: [],
+        payoutRequests: [],
+      };
+      const summary = await calculateFinanceSummary(createMockExecutor(mockData), "evt-1");
+      expect(summary.gatewayFeesPaise).toBe(2000);
+      expect(summary.netEarningsPaise).toBe(98000);
+      expect(summary.availableToWithdrawPaise).toBe(98000);
+    });
+    test("treats orders without a saved gateway rate as having no gateway fee", async () => {
+      const mockData: MockData = {
+        orders: [
+          { id: "ord-1", eventId: "evt-1", paymentStatus: "success", totalPaise: 100000 },
+        ],
+        orderItems: [
+          { orderId: "ord-1", unitPricePaise: 100000, discountPaise: 0, platformFeePaise: 0, ticketTaxPaise: 0, feeTaxPaise: 0 },
+        ],
+        refunds: [],
+        payoutRequests: [],
+      };
+      const summary = await calculateFinanceSummary(createMockExecutor(mockData), "evt-1");
+      expect(summary.gatewayFeesPaise).toBe(0);
+      expect(summary.availableToWithdrawPaise).toBe(100000);
+    });
+    test("still counts the gateway fee of a fully refunded order", async () => {
+      const mockData: MockData = {
+        orders: [
+          { id: "ord-1", eventId: "evt-1", paymentStatus: "refunded", totalPaise: 100000, pricingPolicy: { gatewayFeeBps: 250 } },
+        ],
+        orderItems: [
+          { orderId: "ord-1", unitPricePaise: 100000, discountPaise: 0, platformFeePaise: 0, ticketTaxPaise: 0, feeTaxPaise: 0 },
+        ],
+        refunds: [{ orderId: "ord-1", amountPaise: 100000, status: "processed" }],
+        payoutRequests: [],
+      };
+      const summary = await calculateFinanceSummary(createMockExecutor(mockData), "evt-1");
+      expect(summary.gatewayFeesPaise).toBe(2500);
+      expect(summary.netEarningsPaise).toBe(0);
+      expect(summary.availableToWithdrawPaise).toBe(0);
+    });  });
 });
 

@@ -235,7 +235,7 @@ async function cart(
     allEventTiers,
     event.overbookingLimit ?? 0,
   );
-  const policy = pricingPolicy(event.platformFeeBps);
+  const policy = pricingPolicy(event.platformFeeBps, event.gatewayFeeBps);
   const pricing = priceCart(
     [
       {

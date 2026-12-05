@@ -26,6 +26,11 @@ export interface EventTheme {
   fontFamily: string;
 }
 
+export interface EventFees {
+  platformFeePercent: number;
+  gatewayFeePercent: number;
+}
+
 export interface Event {
   id: string;
   title: string;
@@ -43,6 +48,8 @@ export interface Event {
   requireApproval: boolean;
   capacity: number | null;
   platformFeeBps?: number;
+  /** Server-owned fee rates as percent numbers (e.g. 2.7). Sent by GET /events/:id only. */
+  fees?: EventFees;
   status: "draft" | "published" | "completed" | "cancelled";
   slug: string;
   organizationId: string;

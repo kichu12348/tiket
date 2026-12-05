@@ -120,6 +120,7 @@ export interface FinanceSummary {
   grossSalesPaise: number;
   totalDiscountsPaise: number;
   platformFeesPaise: number;
+  gatewayFeesPaise: number;
   taxesPaise: number;
   totalRefundedPaise: number;
   netEarningsPaise: number;

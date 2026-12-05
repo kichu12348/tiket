@@ -15,9 +15,6 @@ import {
   users,
   eventRoles,
   eventTeamMembers,
-  orders,
-  domainEvents,
-  uploads,
   ticketTypes,
   DEFAULT_EVENT_THEME,
 } from "@db/schema";
@@ -25,6 +22,7 @@ import type { EventSocialLinks, EventTheme } from "@db/schema";
 import { generateSlug } from "@utils";
 import { seedDefaultTemplatesForEvent } from "../utils/emailService";
 import { seedDefaultFormForEvent } from "./form.controller";
+import { defaultEventFeeBps, eventFeePercents } from "../services/fees.service";
 import { eq, and, ne, asc } from "drizzle-orm";
 
 interface CreateEventBody {
@@ -142,7 +140,7 @@ export const createEvent = async (
         status: "draft",
         organizationId: user.id,
         slug: slug,
-        platformFeeBps: Number(process.env.PLATFORM_FEE_BPS ?? 400),
+        ...defaultEventFeeBps(),
       })
       .returning();
 
@@ -281,7 +279,7 @@ export const getEventById = async (
       }
     }
 
-    return reply.send(event);
+    return reply.send({ ...event, fees: eventFeePercents(event) });
   } catch (error) {
     request.log.error(error);
     return reply.status(500).send({ error: "Internal Server Error" });
@@ -379,6 +377,9 @@ export const updateEvent = async (
       ...details,
       updatedAt: new Date(),
     };
+    // Fee rates are server-owned; never accept them from the client.
+    delete payload.platformFeeBps;
+    delete payload.gatewayFeeBps;
     if (body.description !== undefined)
       payload.description = sanitizeRichText(body.description);
     if (body.startDate) payload.startDate = new Date(body.startDate);
@@ -392,8 +393,7 @@ export const updateEvent = async (
       payload.requireApproval = body.requireApproval;
     if (body.capacity !== undefined) payload.capacity = body.capacity;
     if (body.status !== undefined) payload.status = body.status;
-    if (body.socialLinks !== undefined)
-      payload.socialLinks = body.socialLinks;
+    if (body.socialLinks !== undefined) payload.socialLinks = body.socialLinks;
 
     const updatedEventList = await db.transaction(async (tx) => {
       const current = await lockEvent(tx, eventId);
@@ -442,58 +442,6 @@ export const updateEvent = async (
     }
 
     return reply.send(updatedEvent);
-  } catch (error) {
-    return handleControllerError(request, reply, error);
-  }
-};
-
-export const deleteEvent = async (
-  request: FastifyRequest<{ Params: { id: string } }>,
-  reply: FastifyReply,
-) => {
-  try {
-    await request.jwtVerify();
-    const user = request.user as { id: string };
-    const eventId = request.params.id;
-
-    const eventList = await db
-      .select({ organizationId: events.organizationId })
-      .from(events)
-      .where(eq(events.id, eventId));
-
-    const eventToDelete = eventList[0];
-    if (!eventToDelete) {
-      return reply.status(404).send({ error: "Event not found" });
-    }
-
-    if (eventToDelete.organizationId !== user.id) {
-      return reply
-        .status(403)
-        .send({ error: "Unauthorized to delete this event" });
-    }
-
-    await db.transaction(async (tx) => {
-      await lockEvent(tx, eventId);
-      const [sale] = await tx
-        .select({ id: orders.id })
-        .from(orders)
-        .where(eq(orders.eventId, eventId))
-        .limit(1);
-      const [file] = await tx
-        .select({ id: uploads.id })
-        .from(uploads)
-        .where(eq(uploads.eventId, eventId))
-        .limit(1);
-      if (sale || file)
-        throw new HttpError(
-          409,
-          "Events with orders or registration files must be cancelled, not deleted.",
-        );
-      await tx.delete(domainEvents).where(eq(domainEvents.eventId, eventId));
-      await tx.delete(events).where(eq(events.id, eventId));
-    });
-
-    return reply.send({ message: "Event deleted successfully" });
   } catch (error) {
     return handleControllerError(request, reply, error);
   }

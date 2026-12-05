@@ -214,6 +214,7 @@ const mockFinanceData: Finance = {
     grossRevenuePaise: 250000,
     totalDiscountsPaise: 10000,
     platformFeesPaise: 15000,
+    gatewayFeesPaise: 5000,
     taxesPaise: 0,
     totalRefundedPaise: 25000,
     netEarningsPaise: 210000,
@@ -328,7 +329,11 @@ describe("Finance Module Components & Integration", () => {
       eventId: "evt-test-101",
     };
     currentFinanceResponse = mockFinanceData;
-    useEventStore.setState({ isOwner: true, permissions: [] });
+    useEventStore.setState({
+      isOwner: true,
+      permissions: [],
+      fees: { platformFeePercent: 4, gatewayFeePercent: 2.7 },
+    });
     mockSaveBankAccount.mockClear();
     mockGetFinance.mockClear();
     mockRequestPayout.mockClear();
@@ -512,11 +517,32 @@ describe("Finance Module Components & Integration", () => {
       expect(getByText("₹2,100.00")).toBeDefined();
       expect(getByText("₹1,100.00")).toBeDefined();
       // Fees and refunds are folded into the Net Earnings caption.
-      expect(getByText("After ₹150.00 fees, ₹250.00 refunded")).toBeDefined();
+      expect(getByText("After ₹200.00 fees, ₹250.00 refunded")).toBeDefined();
       expect(getByTestId("pending-refund-requests-badge").textContent).toBe("1");
     });
 
-    test("WithdrawModal validates against availableToWithdrawPaise and submits requestPayout", async () => {
+    test("shows platform and gateway fees with their rates and share of gross sales", async () => {
+      const { getByTestId } = render(<FinancePage />);
+      await waitFor(() => {
+        expect(getByTestId("fees-total").textContent).toBe("₹200.00");
+      });
+      expect(getByTestId("platform-fees-amount").textContent).toBe("₹150.00");
+      expect(getByTestId("gateway-fees-amount").textContent).toBe("₹50.00");
+      expect(getByTestId("platform-rate").textContent).toBe("4%");
+      expect(getByTestId("gateway-rate").textContent).toBe("2.7%");
+      expect(getByTestId("fees-share").textContent).toBe(
+        "8.00% of gross sales",
+      );
+    });
+    test("omits the fee rates until they are loaded but still shows amounts", async () => {
+      useEventStore.setState({ fees: null });
+      const { getByTestId, queryByTestId } = render(<FinancePage />);
+      await waitFor(() => {
+        expect(getByTestId("fees-total").textContent).toBe("₹200.00");
+      });
+      expect(queryByTestId("platform-rate")).toBeNull();
+      expect(queryByTestId("gateway-rate")).toBeNull();
+    });    test("WithdrawModal validates against availableToWithdrawPaise and submits requestPayout", async () => {
       render(<FinancePage />);
 
       await waitFor(() => {

@@ -1,0 +1,166 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  min-width: 0;
+  padding: 1.25rem 1.5rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  backdrop-filter: blur(var(--blur-md));
+}
+
+.top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.guests,
+.checkedIn {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.checkedIn {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.label {
+  font-size: 0.8rem;
+  font-weight: var(--font-weight-medium);
+  color: var(--text-secondary);
+}
+
+.valueRow {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.value {
+  font-size: clamp(2rem, 6vw, 2.75rem);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.valueSmall {
+  font-size: clamp(1.4rem, 4vw, 1.75rem);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.capacity {
+  font-size: 1rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.caption {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+/* ── Segmented bar by ticket tier ── */
+.bar {
+  display: flex;
+  height: 10px;
+  gap: 2px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--color-soft-bg);
+}
+
+.segment {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}
+
+.segment[data-tone="0"],
+.dot[data-tone="0"] {
+  background: var(--text-primary);
+}
+
+.segment[data-tone="1"],
+.dot[data-tone="1"] {
+  background: var(--text-secondary);
+}
+
+.segment[data-tone="2"],
+.dot[data-tone="2"] {
+  background: var(--status-info);
+}
+
+.segment[data-tone="3"],
+.dot[data-tone="3"] {
+  background: var(--text-muted);
+}
+
+.segment[data-tone="4"],
+.dot[data-tone="4"] {
+  background: var(--status-success);
+}
+
+/* ── Legend ── */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  font-size: 0.825rem;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: var(--radius-full);
+}
+
+.legendName {
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.legendCount {
+  color: var(--text-primary);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.soldOut {
+  padding: 0.05rem 0.4rem;
+  border-radius: calc(var(--radius-sm) - 4px);
+  background: var(--status-danger-bg);
+  color: var(--status-danger);
+  font-size: 0.7rem;
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .card {
+    padding: 1rem;
+  }
+}

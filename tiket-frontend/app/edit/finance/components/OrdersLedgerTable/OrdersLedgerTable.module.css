@@ -346,7 +346,6 @@
   }
 
   .statusFilter {
-  width: 180px;
-  flex-shrink: 0;
-}
+    width: 100%;
+  }
 }

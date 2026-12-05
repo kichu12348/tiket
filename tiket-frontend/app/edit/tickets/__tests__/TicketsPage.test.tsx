@@ -40,7 +40,7 @@ try {
 
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import type { TicketType, CreateTicketTypePayload } from "@/types/ticketType";
-import type { Event } from "@/types/event";
+import type { Event, EventFees } from "@/types/event";
 import EditTicketsPage from "@/app/edit/tickets/page";
 
 // --- Mock Data ---
@@ -73,6 +73,11 @@ const mockEvent: Event = {
   updatedAt: "2026-01-01T00:00:00.000Z",
 };
 
+const defaultFees: EventFees = {
+  platformFeePercent: 4,
+  gatewayFeePercent: 2.7,
+};
+let mockFees: EventFees | null = defaultFees;
 let currentTiers: TicketType[] = [];
 
 const initialTiers: TicketType[] = [
@@ -158,13 +163,21 @@ mock.module("@/api/tickets", () => ({
 }));
 
 mock.module("@/store/useEventStore", () => ({
-  useEventStore: (selector?: (state: { event: Event | null; isLoading: boolean }) => unknown) => {
+  useEventStore: (
+    selector?: (state: {
+      event: Event | null;
+      fees: EventFees | null;
+      isLoading: boolean;
+    }) => unknown,
+  ) => {
     const state = {
       event: mockEvent,
+      fees: mockFees,
       isLoading: false,
       permissions: [],
       isOwner: true,
       setEvent: mock(),
+      setFees: mock(),
       setPermissions: mock(),
       updateEventLocally: mock(),
       setIsLoading: mock(),
@@ -184,6 +197,7 @@ mock.module("sonner", () => ({
 describe("TicketsPage Integration", () => {
   beforeEach(() => {
     currentTiers = JSON.parse(JSON.stringify(initialTiers));
+    mockFees = defaultFees;
     mockGetTicketTypes.mockClear();
     mockCreateTicketType.mockClear();
   });
@@ -354,7 +368,7 @@ describe("TicketsPage Integration", () => {
     await waitFor(() => {
       const preview = screen.getByTestId("fee-breakdown-preview");
       expect(preview.textContent).toContain(
-        "Customer pays ₹104 (+4% fee) • You receive ₹100",
+        "Customer pays ₹104 (+4% fee) • You receive ₹97.19 after 2.7% gateway fee",
       );
     });
 
@@ -369,7 +383,7 @@ describe("TicketsPage Integration", () => {
     await waitFor(() => {
       const preview = screen.getByTestId("fee-breakdown-preview");
       expect(preview.textContent).toContain(
-        "Customer pays ₹100 (Fee included) • You receive ₹96 (4% fee deducted)",
+        "Customer pays ₹100 (Fee included) • You receive ₹93.30 (4% fee + 2.7% gateway fee deducted)",
       );
     });
 
@@ -383,4 +397,18 @@ describe("TicketsPage Integration", () => {
     expect(callArgs[1].name).toBe("Pro Workshop");
     expect(callArgs[1].passFeeToCustomer).toBe(false);
   });
-});
+  test("7. Hides the fee breakdown until the server fee rates are loaded", async () => {
+    mockFees = null;
+    render(<EditTicketsPage />);
+    await waitFor(() => {
+      expect(screen.getByText("General Admission")).toBeDefined();
+    });
+    fireEvent.click(screen.getByTestId("add-ticket-btn"));
+    await waitFor(() => {
+      expect(screen.getByTestId("ticket-price-input")).toBeDefined();
+    });
+    fireEvent.change(screen.getByTestId("ticket-price-input"), {
+      target: { value: "100" },
+    });
+    expect(screen.queryByTestId("fee-breakdown-preview")).toBeNull();
+  });});

@@ -24,6 +24,12 @@ export default function SidebarNav({ eventId }: SidebarNavProps) {
   const pathname = useLocation({ select: (l) => l.pathname });
   const { isCollapsed, setIsCollapsed } = useSidebarStore();
 
+  // On phones the menu is an overlay, so close it once a destination is picked.
+  const closeMenuOnMobile = () => {
+    if (typeof window.matchMedia !== "function") return;
+    if (window.matchMedia("(max-width: 768px)").matches) setIsCollapsed(true);
+  };
+
   const links = [
     {
       to: "/edit/$eventId/overview" as const,
@@ -95,61 +101,75 @@ export default function SidebarNav({ eventId }: SidebarNavProps) {
   ];
 
   return (
-    <nav
-      className={`${styles.sidebar} ${isCollapsed ? styles.collapsed : styles.expanded}`}
-    >
-      <div className={styles.header}>
-        <h2 className={styles.title}>Manage Event</h2>
-        <button
-          className={styles.toggleBtn}
-          onClick={() => setIsCollapsed(!isCollapsed)}
-          aria-label="Toggle Sidebar"
-          title="Toggle Sidebar"
-        >
-          <ChevronLeft size={18} className={styles.chevron} />
-          <span className={styles.mobileMenuText}>Menu</span>
-        </button>
-      </div>
+    <>
+      <div
+        className={`${styles.backdrop} ${isCollapsed ? "" : styles.backdropOpen}`}
+        onClick={() => setIsCollapsed(true)}
+        aria-hidden="true"
+      />
+      <nav
+        className={`${styles.sidebar} ${isCollapsed ? styles.collapsed : styles.expanded}`}
+        data-sidebar-open={!isCollapsed}
+      >
+        <div className={styles.header}>
+          <h2 className={styles.title}>Manage Event</h2>
+          <button
+            className={styles.toggleBtn}
+            onClick={() => setIsCollapsed(!isCollapsed)}
+            aria-label="Toggle Sidebar"
+            title="Toggle Sidebar"
+          >
+            <ChevronLeft size={18} className={styles.chevron} />
+            <span className={styles.mobileMenuText}>Menu</span>
+          </button>
+        </div>
 
-      <div className={styles.menuContent}>
-        <div className={styles.menuInner}>
-          <ul className={styles.navList}>
-            {links.map((link) => {
-              const isActive = pathname === link.path;
-              const Icon = link.icon;
+        <div className={styles.menuContent}>
+          <div className={styles.menuInner}>
+            <ul className={styles.navList}>
+              {links.map((link) => {
+                const isActive = pathname === link.path;
+                const Icon = link.icon;
 
-              return (
-                <li key={link.to} className={styles.navItemWrapper}>
-                  <Link
-                    to={link.to}
-                    params={{ eventId }}
-                    className={`${styles.navItem} ${isActive ? styles.active : ""}`}
-                    title={link.label}
-                  >
-                    <Icon
-                      size={18}
-                      strokeWidth={isActive ? 2.5 : 2}
-                      className={styles.icon}
-                    />
-                    <span className={styles.label}>{link.label}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+                return (
+                  <li key={link.to} className={styles.navItemWrapper}>
+                    <Link
+                      to={link.to}
+                      params={{ eventId }}
+                      className={`${styles.navItem} ${isActive ? styles.active : ""}`}
+                      title={link.label}
+                      onClick={closeMenuOnMobile}
+                    >
+                      <Icon
+                        size={18}
+                        strokeWidth={isActive ? 2.5 : 2}
+                        className={styles.icon}
+                      />
+                      <span className={styles.label}>{link.label}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
 
-          <div className={styles.footer}>
-            <Link
-              to="/home"
-              className={styles.backToDashboard}
-              title="Back to Dashboard"
-            >
-              <ChevronLeft size={18} strokeWidth={2} className={styles.icon} />
-              <span className={styles.label}>Back to Dashboard</span>
-            </Link>
+            <div className={styles.footer}>
+              <Link
+                to="/home"
+                className={styles.backToDashboard}
+                title="Back to Dashboard"
+                onClick={closeMenuOnMobile}
+              >
+                <ChevronLeft
+                  size={18}
+                  strokeWidth={2}
+                  className={styles.icon}
+                />
+                <span className={styles.label}>Back to Dashboard</span>
+              </Link>
+            </div>
           </div>
         </div>
-      </div>
-    </nav>
+      </nav>
+    </>
   );
 }

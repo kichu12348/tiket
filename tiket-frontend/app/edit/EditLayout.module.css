@@ -38,3 +38,19 @@
   position: relative;
   z-index: 10;
 }
+
+/* While the phone menu is open its backdrop must cover the navbar too, so lift the whole layout above it. The delay keeps the navbar covered until the backdrop has faded out. */
+@media screen and (max-width: 768px) {
+  .layout {
+    transition: z-index 0s linear 0.45s;
+  }
+
+  .layout:has([data-sidebar-open="true"]) {
+    z-index: 30;
+    transition-delay: 0s;
+  }
+
+  .mainContent {
+    padding-bottom: 5rem;
+  }
+}

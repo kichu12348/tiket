@@ -2,15 +2,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.6rem;
-  width: 100%;
+  gap: 0.75rem;
   flex-wrap: wrap;
 }
 
-.leftFilters {
+.filters {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 0.5rem;
   flex: 1;
   min-width: 0;
@@ -19,107 +17,110 @@
 
 .searchWrapper {
   position: relative;
-  display: flex;
-  align-items: center;
-  flex: 1;
-  min-width: 200px;
+  flex: 1 1 220px;
+  min-width: 0;
   max-width: 320px;
 }
 
 .searchIcon {
   position: absolute;
-  left: 0.65rem;
-  color: var(--text-muted, rgba(255, 255, 255, 0.4));
+  left: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
   pointer-events: none;
 }
 
 .searchInput {
-  width: 100%;
-  padding: 0.3rem 1.8rem 0.3rem 2.2rem;
-  border-radius: var(--radius-sm, 8px);
-  background-color: var(--color-soft-bg, rgba(255, 255, 255, 0.05));
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
-  color: var(--text-primary, #ffffff);
-  font-size: 0.88rem;
-  font-family: inherit;
-  outline: none;
-  transition: all 0.2s ease;
-  height: auto;
+  height: 36px;
+  padding-left: 2.25rem !important;
+  padding-right: 2rem !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: var(--radius-sm) !important;
+  background: var(--color-soft-bg-subtle) !important;
+  color: var(--text-primary) !important;
+  font-size: 0.85rem;
 }
 
 .searchInput:focus {
-  border-color: rgba(255, 255, 255, 0.2);
-  background-color: rgba(255, 255, 255, 0.08);
+  border-color: var(--border-strong) !important;
 }
 
 .clearSearchBtn {
   position: absolute;
   right: 0.5rem;
-  background: none;
-  border: none;
-  color: var(--text-muted, rgba(255, 255, 255, 0.4));
-  cursor: pointer;
+  top: 50%;
+  transform: translateY(-50%);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0.2rem;
-  border-radius: 4px;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: calc(var(--radius-sm) - 2px);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
 }
 
 .clearSearchBtn:hover {
-  color: var(--text-primary, #ffffff);
+  background: var(--color-soft-bg);
+  color: var(--text-primary);
 }
 
 .dropdown {
-  width: max-content;
-}
-
-.dropdownsWrapper {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.5rem;
+  width: 170px;
+  flex-shrink: 0;
 }
 
 .resetBtn {
-  background: none;
+  height: 36px;
+  padding: 0 0.5rem;
   border: none;
-  color: var(--status-warning, #ffc107);
-  font-size: 0.82rem;
-  font-weight: 500;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.825rem;
+  font-weight: var(--font-weight-medium);
+  font-family: inherit;
   cursor: pointer;
-  padding: 0.3rem 0.5rem;
-  white-space: nowrap;
+  transition: color 0.2s;
 }
 
 .resetBtn:hover {
-  text-decoration: underline;
+  color: var(--text-primary);
 }
 
-.rightActions {
+.actions {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   flex-shrink: 0;
 }
 
-.btnPrimary {
-  background: var(--btn-primary-bg, #ffffff);
-  color: var(--btn-primary-text, #000000);
-  border: none;
-  border-radius: var(--radius-sm, 8px);
-  padding: 0.3rem 0.5rem;
-  font-size: 0.88rem;
-  font-weight: 600;
-  font-family: inherit;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: opacity 0.2s ease;
+.btnPrimary,
+.btnSecondary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  height: auto;
+  height: 36px;
+  padding: 0 0.85rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+  font-weight: var(--font-weight-medium);
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    opacity 0.2s;
+}
+
+.btnPrimary {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  font-weight: var(--font-weight-semibold);
 }
 
 .btnPrimary:hover {
@@ -127,53 +128,35 @@
 }
 
 .btnSecondary {
-  background: var(--color-soft-bg, rgba(255, 255, 255, 0.05));
-  color: var(--color-text-soft, rgba(255, 255, 255, 0.65));
-  border: none;
-  border-radius: var(--radius-sm, 8px);
-  padding: 0.3rem 0.5rem;
-  font-size: 0.88rem;
-  font-weight: 500;
-  font-family: inherit;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  height: auto;
+  background: var(--color-soft-bg);
+  color: var(--color-text-soft);
 }
 
 .btnSecondary:hover {
-  background: var(--color-soft-bg-hover, rgba(255, 255, 255, 0.12));
-  color: var(--text-primary, #ffffff);
+  background: var(--color-soft-bg-hover);
+  color: var(--text-primary);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 760px) {
   .container {
     flex-direction: column;
     align-items: stretch;
-    gap: 0.65rem;
-  }
-
-  .leftFilters {
-    width: 100%;
-    gap: 0.6rem;
   }
 
   .searchWrapper {
-    width: 100%;
-    max-width: 100%;
-    flex: 1 1 100%;
+    max-width: none;
+    flex-basis: 100%;
   }
 
   .dropdown {
     flex: 1;
     min-width: 0;
+    width: auto;
   }
+}
 
-  .rightActions {
+@media (max-width: 600px) {
+  .actions {
     width: 100%;
   }
 

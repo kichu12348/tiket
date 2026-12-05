@@ -104,7 +104,8 @@ export function useFinanceManagement(eventId: string) {
     null,
   );
 
-  const [dateRangeFilter, setDateRangeFilter] = useState<DateRangeOption>("30d");
+  const [dateRangeFilter, setDateRangeFilter] =
+    useState<DateRangeOption>("30d");
   const [ledgerTab, setLedgerTabState] = useState<LedgerTabOption>("orders");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -251,7 +252,12 @@ export function useFinanceManagement(eventId: string) {
       if (!eventId) return false;
       setDecidingRequestId(refundRequestId);
       try {
-        await apiDecideRefundRequest(eventId, refundRequestId, decision, reason);
+        await apiDecideRefundRequest(
+          eventId,
+          refundRequestId,
+          decision,
+          reason,
+        );
         toast.success(
           decision === "approve"
             ? "Refund request approved & refund queued"
@@ -456,6 +462,7 @@ export function useFinanceManagement(eventId: string) {
       s?.totalDiscountsPaise ?? finance?.totalDiscountsPaise ?? 0;
     const platformFeesPaise =
       s?.platformFeesPaise ?? finance?.platformFeesPaise ?? 0;
+    const gatewayFeesPaise = s?.gatewayFeesPaise ?? 0;
     const taxesPaise = s?.taxesPaise ?? 0;
     const totalRefundedPaise =
       s?.totalRefundedPaise ?? finance?.totalRefundedPaise ?? 0;
@@ -476,11 +483,11 @@ export function useFinanceManagement(eventId: string) {
       grossRevenuePaise: s?.grossRevenuePaise ?? grossSalesPaise,
       totalDiscountsPaise,
       platformFeesPaise,
+      gatewayFeesPaise,
       taxesPaise,
       totalRefundedPaise,
       netEarningsPaise,
-      netOrganizerRevenuePaise:
-        s?.netOrganizerRevenuePaise ?? netEarningsPaise,
+      netOrganizerRevenuePaise: s?.netOrganizerRevenuePaise ?? netEarningsPaise,
       withdrawnOrPendingPaise,
       availableToWithdrawPaise,
       paidOrdersCount,
@@ -502,6 +509,7 @@ export function useFinanceManagement(eventId: string) {
       ["Gross Sales", (summary.grossSalesPaise / 100).toFixed(2)],
       ["Total Discounts", (summary.totalDiscountsPaise / 100).toFixed(2)],
       ["Platform Fees", (summary.platformFeesPaise / 100).toFixed(2)],
+      ["Gateway Fees", (summary.gatewayFeesPaise / 100).toFixed(2)],
       ["Taxes", (summary.taxesPaise / 100).toFixed(2)],
       ["Total Refunded", (summary.totalRefundedPaise / 100).toFixed(2)],
       ["Net Earnings", (summary.netEarningsPaise / 100).toFixed(2)],

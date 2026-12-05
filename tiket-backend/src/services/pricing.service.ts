@@ -6,13 +6,18 @@ export interface PricingPolicy {
   platformFeeBps: number;
   platformFeePaise: number;
   feeTaxBps: number;
+  /** Gateway rate saved on the order. Absent on orders created before it existed (treated as 0). */
+  gatewayFeeBps?: number;
 }
 export interface Discount {
   kind: "percent" | "fixed" | "access";
   value: number;
   ticketTypeIds: string[];
 }
-export function pricingPolicy(eventPlatformFeeBps?: number): PricingPolicy {
+export function pricingPolicy(
+  eventPlatformFeeBps?: number,
+  eventGatewayFeeBps?: number,
+): PricingPolicy {
   const integer = (key: string, max: number) => {
     const value = Number(process.env[key] || 0);
     if (!Number.isInteger(value) || value < 0 || value > max)
@@ -29,6 +34,9 @@ export function pricingPolicy(eventPlatformFeeBps?: number): PricingPolicy {
     platformFeeBps,
     platformFeePaise: integer("PLATFORM_FEE_PAISE", 100000),
     feeTaxBps: integer("FEE_TAX_BPS", 10000),
+    ...(eventGatewayFeeBps !== undefined && {
+      gatewayFeeBps: eventGatewayFeeBps,
+    }),
   };
 }
 export function priceCart(

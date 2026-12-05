@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { Globe, CalendarIcon, Clock, Copy, Check } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -10,8 +9,9 @@ import {
 } from "@/components/ui/popover";
 import Switch from "@/components/Switch";
 import Dropdown from "@/components/Dropdown";
-import RichTextEditor from "@/components/DescriptionModal/RichTextEditor";
 import { format } from "date-fns";
+import type { EventFees } from "@/types/event";
+import type { FeePreview } from "@/lib/fees";
 import { toast } from "sonner";
 import styles from "./TicketSettingsPanel.module.css";
 import { cn } from "@/lib/utils";
@@ -97,12 +97,10 @@ interface TicketSettingsPanelProps {
   setCodeLength: (v: number) => void;
   tagsInput: string;
   setTagsInput: (v: string) => void;
-  feePercent: number;
-  gatewayFeePercent: number;
+  fees: EventFees | null;
+  preview: FeePreview | null;
   parsedPrice: number;
-  feeRupees: number;
   formatRupees: (v: number) => string;
-  totalPriceForUser: number;
   timezone: string;
   eventCapacityDisplay: string | number;
   directTicketUrl: string;
@@ -155,12 +153,10 @@ export default function TicketSettingsPanel({
   setCodeLength,
   tagsInput,
   setTagsInput,
-  feePercent,
-  gatewayFeePercent,
+  fees,
+  preview,
   parsedPrice,
-  feeRupees,
   formatRupees,
-  totalPriceForUser,
   timezone,
   eventCapacityDisplay,
   directTicketUrl,
@@ -207,17 +203,17 @@ export default function TicketSettingsPanel({
             </div>
 
             <div className={styles.formGroup}>
-              <label className={styles.label}>Description</label>
-              <div className={styles.editorContainer}>
-                <RichTextEditor
-                  initialValue={description}
-                  onChange={setDescription}
-                />
-              </div>
-              <input
-                type="hidden"
-                data-testid="ticket-description-input"
+              <label htmlFor="ticket-description" className={styles.label}>
+                Description
+              </label>
+              <textarea
+                id="ticket-description"
+                className={styles.textarea}
+                rows={5}
+                placeholder="What does this ticket include?"
                 value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                data-testid="ticket-description-input"
               />
             </div>
           </div>
@@ -285,7 +281,9 @@ export default function TicketSettingsPanel({
                 <div className={styles.switchRow}>
                   <div className={styles.switchLabelBlock}>
                     <span className={styles.switchTitle}>
-                      Include Platform Fee ( ₹{formatRupees(feeRupees)} )
+                      Include Platform Fee
+                      {preview &&
+                        ` ( ₹${formatRupees(preview.platformFeePaise / 100)} )`}
                     </span>
                     <span className={styles.switchSubtext}>
                       Pass platform processing fees to the attendee
@@ -299,25 +297,27 @@ export default function TicketSettingsPanel({
                 </div>
 
                 {/* Live Fee Breakdown Preview */}
-                <div
-                  className={styles.feeBreakdownBox}
-                  data-testid="fee-breakdown-preview"
-                >
-                  <div className={styles.feeBreakdownRow}>
-                    <span>Platform Fee: {feePercent}%</span>
-                    <span>Gateway Fee: {gatewayFeePercent}%</span>
+                {fees && preview && (
+                  <div
+                    className={styles.feeBreakdownBox}
+                    data-testid="fee-breakdown-preview"
+                  >
+                    <div className={styles.feeBreakdownRow}>
+                      <span>Platform Fee: {fees.platformFeePercent}%</span>
+                      <span>Gateway Fee: {fees.gatewayFeePercent}%</span>
+                    </div>
+                    <div className={styles.greenTotal}>
+                      {passFeeToCustomer
+                        ? `Total Price for User: ₹${formatRupees(preview.customerPaysPaise / 100)}`
+                        : `Total Price for User: ₹${formatRupees(parsedPrice)} (fee deducted from earnings)`}
+                    </div>
+                    <div className={styles.feeBreakdownDetail}>
+                      {passFeeToCustomer
+                        ? `Customer pays ₹${formatRupees(preview.customerPaysPaise / 100)} (+${fees.platformFeePercent}% fee) • You receive ₹${formatRupees(preview.organizerReceivesPaise / 100)} after ${fees.gatewayFeePercent}% gateway fee`
+                        : `Customer pays ₹${formatRupees(preview.customerPaysPaise / 100)} (Fee included) • You receive ₹${formatRupees(preview.organizerReceivesPaise / 100)} (${fees.platformFeePercent}% fee + ${fees.gatewayFeePercent}% gateway fee deducted)`}
+                    </div>
                   </div>
-                  <div className={styles.greenTotal}>
-                    {passFeeToCustomer
-                      ? `Total Price for User: ₹${formatRupees(totalPriceForUser)}`
-                      : `Total Price for User: ₹${formatRupees(parsedPrice)} (fee deducted from earnings)`}
-                  </div>
-                  <div className={styles.feeBreakdownDetail}>
-                    {passFeeToCustomer
-                      ? `Customer pays ₹${formatRupees(parsedPrice + feeRupees)} (+${feePercent}% fee) • You receive ₹${formatRupees(parsedPrice)}`
-                      : `Customer pays ₹${formatRupees(parsedPrice)} (Fee included) • You receive ₹${formatRupees(parsedPrice - feeRupees)} (${feePercent}% fee deducted)`}
-                  </div>
-                </div>
+                )}
               </div>
             )}
           </div>

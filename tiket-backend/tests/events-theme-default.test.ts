@@ -111,11 +111,11 @@ const STATEMENT_BREAKPOINT = /-->\s*statement-breakpoint/;
 const isThemeLine = (line: string): boolean => /"theme"\s+jsonb/.test(line);
 
 /**
- * Columns and tables added by migrations after 0000 (0001_host_invitations).
+ * Columns and tables added by migrations after 0000 (0001_host_invitations, 0002_round_post).
  * The 0000 baseline predates them, so they are excluded from the comparison.
  */
 const isAddedAfterBaselineLine = (line: string): boolean =>
-  /"(show_creator_as_host|is_public|display_title)"/.test(line);
+  /"(show_creator_as_host|is_public|display_title|gateway_fee_bps)"/.test(line);
 
 const isAddedAfterBaselineStatement = (statement: string): boolean =>
   statement.includes("event_host_invitations");

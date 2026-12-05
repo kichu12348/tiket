@@ -1,26 +1,32 @@
 import { getErrorMessage } from "@/lib/errors";
 import { useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import type { ReactNode } from "react";
+
 import { useEventStore } from "@/store/useEventStore";
 import { updateEvent, updateEventSlug } from "@/api/events";
-import api from "@/lib/api";
-import { API_ENDPOINTS } from "@/constants/config";
-import { confirm } from "@/components/ConfirmModal";
 import { toast } from "sonner";
-import { Activity, Globe, CheckCircle2, XCircle, Trash2 } from "lucide-react";
+import { Activity, Globe, CheckCircle2 } from "lucide-react";
 import Switch from "@/components/Switch";
 import Dropdown from "@/components/Dropdown";
+import SettingsSection from "./components/SettingsSection";
+import SettingRow from "./components/SettingRow";
+import { prepareSlug, sanitizeSlugInput } from "./functions/slug";
 import styles from "./Settings.module.css";
 import type { Event } from "@/types/event";
 
 type EventStatus = Event["status"];
+
+const STATUS_OPTIONS: { label: string; value: EventStatus; LeftComponent: ReactNode }[] = [
+  { label: "Draft", value: "draft", LeftComponent: <Activity size={14} /> },
+  { label: "Published", value: "published", LeftComponent: <Globe size={14} /> },
+  { label: "Completed", value: "completed", LeftComponent: <CheckCircle2 size={14} /> },
+];
 
 interface SettingsEvent extends Event {
   overbookingLimit?: number;
 }
 
 function SettingsForm({ event }: { event: Event }) {
-  const navigate = useNavigate();
   const { updateEventLocally } = useEventStore();
   const settingsEvent = event as SettingsEvent;
 
@@ -32,7 +38,6 @@ function SettingsForm({ event }: { event: Event }) {
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmittingSlug, setIsSubmittingSlug] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
 
   const hasChanges = () => {
     if (!event) return false;
@@ -47,21 +52,9 @@ function SettingsForm({ event }: { event: Event }) {
   const handleSaveSlug = async () => {
     if (!event || slug === event.slug) return;
 
-    if (!slug.trim()) {
-      toast.error("Slug cannot be empty.");
-      return;
-    }
-
-    let newSlug = slug.trim();
-    if (newSlug.startsWith("-")) {
-      newSlug = newSlug.slice(1);
-    }
-    if (newSlug.endsWith("-")) {
-      newSlug = newSlug.slice(0, -1);
-    }
-
-    if (newSlug.length < 3) {
-      toast.error("Slug must be at least 3 characters long.");
+    const { slug: newSlug, error } = prepareSlug(slug);
+    if (error) {
+      toast.error(error);
       return;
     }
 
@@ -69,7 +62,6 @@ function SettingsForm({ event }: { event: Event }) {
     if (newSlug === event.slug) {
       return;
     }
-
     try {
       setIsSubmittingSlug(true);
       const { message, slug: newSlugVal } = await updateEventSlug(
@@ -107,223 +99,117 @@ function SettingsForm({ event }: { event: Event }) {
     }
   };
 
-  const handleDelete = async () => {
-    if (!event) return;
-
-    await confirm(
-      "Are you sure you want to permanently delete this event? This action cannot be undone.",
-      {
-        confirmText: "Delete Event",
-        cancelText: "Cancel",
-        danger: true,
-        onConfirm: async () => {
-          try {
-            setIsDeleting(true);
-            await api.delete(API_ENDPOINTS.EVENTS.UPDATE(event.id));
-            toast.success("Event deleted successfully.");
-            navigate({ to: "/home" });
-          } catch (error: unknown) {
-            toast.error(getErrorMessage(error) || "Failed to delete event.");
-          } finally {
-            setIsDeleting(false);
-          }
-        },
-      },
-    );
-  };
-
   if (!event) return null;
+
+  const eventHost =
+    typeof window !== "undefined" ? window.location.host : "";
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
+      <header className={styles.header}>
         <h1 className={styles.title}>Settings</h1>
-      </div>
+        <p className={styles.subtitle}>
+          The link, registration rules and visibility of this event.
+        </p>
+      </header>
 
-      <div className={styles.card}>
-        <div className={styles.cardHeader}>
-          <div>
-            <h2 className={styles.sectionTitle}>Custom URL Slug</h2>
-            <span className={styles.sectionSubtitle}>
-              Personalize the link to your event page.
-            </span>
-          </div>
-        </div>
-        <div className={styles.formGroup}>
-          <div className={styles.slugContainer}>
-            <div className={styles.slugInputWrapper}>
-              <span className={styles.slugPrefix}>{"Event URL /"}</span>
-              <input
-                type="text"
-                className={styles.slugInput}
-                value={slug}
-                onChange={(e) =>
-                  setSlug(
-                    e.target.value
-                      .toLowerCase()
-                      .replace(/\s/g, "-")
-                      .replace(/-{2,}/g, "-")
-                      .replace(/[^a-z0-9-]/g, ""),
-                  )
-                }
-                placeholder="my-awesome-event"
-              />
-            </div>
-            <button
-              className={styles.slugSaveBtn}
-              onClick={handleSaveSlug}
-              disabled={isSubmittingSlug || slug === event.slug}
-            >
-              {isSubmittingSlug ? "Saving..." : "Update"}
-            </button>
-          </div>
-          <span className={styles.helpText}>
-            Only alphanumeric characters and hyphens allowed.
-          </span>
-        </div>
-      </div>
-
-      <div className={styles.card}>
-        <div className={styles.cardHeader}>
-          <div>
-            <h2 className={styles.sectionTitle}>Event Status</h2>
-            <span className={styles.sectionSubtitle}>
-              Manage the visibility and registration state of your event.
-            </span>
-          </div>
-          <div style={{ maxWidth: "200px" }}>
-            <Dropdown
-              options={[
-                {
-                  label: "Draft",
-                  value: "draft",
-                  LeftComponent: <Activity size={14} />,
-                },
-                {
-                  label: "Published",
-                  value: "published",
-                  LeftComponent: <Globe size={14} />,
-                },
-                {
-                  label: "Completed",
-                  value: "completed",
-                  LeftComponent: <CheckCircle2 size={14} />,
-                },
-                {
-                  label: "Cancelled",
-                  value: "cancelled",
-                  LeftComponent: <XCircle size={14} />,
-                },
-              ]}
-              value={status}
-              onChange={(value: EventStatus) => setStatus(value)}
-            />
-          </div>
-        </div>
-      </div>
-
-      <div className={styles.card}>
-        <div className={styles.switchGroup}>
-          <div className={styles.switchInfo}>
-            <span
-              style={{
-                fontSize: "0.95rem",
-                fontWeight: 500,
-                color: "var(--text-primary)",
-              }}
-            >
-              Require Manual Approval
-            </span>
-            <p className={styles.helpText} style={{ marginTop: "0.25rem" }}>
-              If enabled, attendees must be manually approved by the organizer
-              before receiving a ticket.
-            </p>
-          </div>
-          <Switch checked={requireApproval} onChange={setRequireApproval} />
-        </div>
-      </div>
-
-      <div className={styles.card}>
-        <div className={styles.cardHeader}>
-          <div>
-            <h2 className={styles.sectionTitle}>Overbooking</h2>
-            <span className={styles.sectionSubtitle}>
-              Configure the overbooking buffer for this event.
-            </span>
-          </div>
-        </div>
-
-        <div className={styles.formGroup}>
-          <label className={styles.sectionLabel}>Overbooking Limit</label>
-          <div className={styles.slugInputWrapper}>
-            <input
-              type="number"
-              min={0}
-              className={styles.slugInput}
-              value={overbookingLimit}
-              onChange={(e) =>
-                setOverbookingLimit(
-                  Math.max(0, parseInt(e.target.value, 10) || 0),
-                )
-              }
-              placeholder="0"
-            />
-          </div>
-          <span className={styles.helpText}>
-            Additional registrations allowed beyond the event capacity before
-            checkout is cut off. Default is 0.
-          </span>
-        </div>
-      </div>
-
-      <button
-        className={styles.saveBtn}
-        onClick={handleSave}
-        disabled={isSubmitting || !hasChanges()}
+      <SettingsSection
+        title="Event link"
+        description="Personalize the link to your event page."
       >
-        {isSubmitting ? "Saving..." : "Save Changes"}
-      </button>
-
-      {/* Danger Zone */}
-      <div className={styles.card} style={{ marginTop: "1rem" }}>
-        <div className={styles.cardHeader}>
-          <div>
-            <h2
-              className={styles.sectionTitle}
-              style={{ color: "var(--status-danger)" }}
-            >
-              Danger Zone
-            </h2>
-            <span className={styles.sectionSubtitle}>
-              Permanently delete this event. Events with orders or registration
-              files must be cancelled, not deleted.
-            </span>
+        <div className={styles.slugRow}>
+          <div className={styles.slugField}>
+            <span className={styles.slugPrefix}>{eventHost}/</span>
+            <input
+              type="text"
+              className={styles.slugInput}
+              value={slug}
+              onChange={(e) => setSlug(sanitizeSlugInput(e.target.value))}
+              placeholder="my-awesome-event"
+              aria-label="Event URL slug"
+            />
           </div>
           <button
             type="button"
-            onClick={handleDelete}
-            disabled={isDeleting}
-            style={{
-              background: "var(--status-danger-bg)",
-              color: "var(--status-danger)",
-              border: "none",
-              borderRadius: "var(--radius-md, 8px)",
-              padding: "0.5rem 1rem",
-              fontSize: "0.9rem",
-              fontWeight: 600,
-              cursor: isDeleting ? "not-allowed" : "pointer",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "0.5rem",
-              opacity: isDeleting ? 0.6 : 1,
-              transition: "all 0.2s ease",
-            }}
+            className={styles.btnSecondary}
+            onClick={handleSaveSlug}
+            disabled={isSubmittingSlug || slug === event.slug}
           >
-            <Trash2 size={16} />
-            {isDeleting ? "Deleting..." : "Delete Event"}
+            {isSubmittingSlug ? "Saving..." : "Update"}
           </button>
         </div>
-      </div>
+        <span className={styles.helpText}>
+          Only lowercase letters, numbers and hyphens, at least 3 characters.
+        </span>
+      </SettingsSection>
+
+      <SettingsSection
+        title="Registration"
+        description="Who can sign up and what state the event is in."
+        footer={
+          <>
+            {hasChanges() && (
+              <span className={styles.unsaved}>You have unsaved changes</span>
+            )}
+            <button
+              type="button"
+              className={styles.btnPrimary}
+              onClick={handleSave}
+              disabled={isSubmitting || !hasChanges()}
+            >
+              {isSubmitting ? "Saving..." : "Save changes"}
+            </button>
+          </>
+        }
+      >
+        <SettingRow
+          title="Event status"
+          description="Draft events are hidden. Published events accept registrations."
+          stackOnMobile
+        >
+          <div className={styles.statusControl}>
+            <Dropdown<EventStatus>
+              borderless
+              btnWidth="100%"
+              options={STATUS_OPTIONS}
+              value={status}
+              onChange={setStatus}
+            />
+          </div>
+        </SettingRow>
+
+        <SettingRow
+          title="Require manual approval"
+          description="Attendees must be approved by you before they receive a ticket."
+          controlId="require-approval"
+        >
+          <Switch
+            id="require-approval"
+            checked={requireApproval}
+            onChange={setRequireApproval}
+          />
+        </SettingRow>
+
+        <SettingRow
+          title="Overbooking limit"
+          description="Extra registrations allowed beyond capacity before checkout closes."
+          controlId="overbooking-limit"
+          stackOnMobile
+        >
+          <input
+            id="overbooking-limit"
+            type="number"
+            min={0}
+            className={styles.numberInput}
+            value={overbookingLimit}
+            onChange={(e) =>
+              setOverbookingLimit(Math.max(0, parseInt(e.target.value, 10) || 0))
+            }
+            placeholder="0"
+          />
+        </SettingRow>
+      </SettingsSection>
+
     </div>
   );
 }

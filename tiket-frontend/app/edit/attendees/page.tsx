@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useParams } from "@tanstack/react-router";
-import { Users, ShieldAlert } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useAttendees } from "@/hooks/useAttendees";
 import AttendeeStats from "@/app/edit/attendees/components/AttendeeStats";
@@ -58,38 +57,39 @@ export default function AttendeesPage() {
 
   return (
     <div className={styles.page}>
-      {/* Page Header */}
       <div className={styles.header}>
         <h1 className={styles.title}>Attendees</h1>
         <p className={styles.subtitle}>
-          Track live check-ins, view registered attendees, manage blocked
-          guests, inspect custom registration answers, and issue manual passes.
+          See who registered, check people in and block bad actors.
         </p>
       </div>
 
-      {/* Top Sliding Tabs Menu */}
       <Tabs
         value={activeTab}
         onValueChange={setActiveTab}
         className={styles.tabsRoot}
       >
         <TabsList className={styles.tabsList}>
-          <TabsTrigger value="attendees" className={styles.tabTrigger}>
-            <Users size={15} />
-            <span>Attendees</span>
+          <TabsTrigger
+            value="attendees"
+            onClick={() => setActiveTab("attendees")}
+            className={styles.tabTrigger}
+          >
+            Attendees
           </TabsTrigger>
-          <TabsTrigger value="blacklist" className={styles.tabTrigger}>
-            <ShieldAlert size={15} />
-            <span>Blacklist</span>
+          <TabsTrigger
+            value="blacklist"
+            onClick={() => setActiveTab("blacklist")}
+            className={styles.tabTrigger}
+          >
+            Blacklist
           </TabsTrigger>
         </TabsList>
 
         {/* Attendees View */}
         <TabsContent value="attendees" className={styles.tabContent}>
-          {/* Summary Stats */}
           <AttendeeStats stats={stats} isLoading={isStatsLoading} />
 
-          {/* Filters & Actions */}
           <AttendeeFilters
             filters={filters}
             onFilterChange={(newFilters) =>
@@ -100,7 +100,6 @@ export default function AttendeesPage() {
             onExport={handleExport}
           />
 
-          {/* Attendees Table / List */}
           <AttendeeTable
             attendees={attendees}
             total={total}

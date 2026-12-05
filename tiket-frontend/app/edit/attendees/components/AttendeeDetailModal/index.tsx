@@ -1,24 +1,10 @@
 import { useFileDownload } from "@/hooks/useFileDownload";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import {
-  Mail,
-  Ticket,
-  Calendar,
-  CheckCircle2,
-  XCircle,
-  ExternalLink,
-  ClipboardList,
-  Clock,
-  ChevronDown,
-  ChevronUp,
-  Check,
-  X,
-  Download,
-  Ban,
-  RotateCcw,
-} from "lucide-react";
+import { ExternalLink, ChevronDown, Download, Ban } from "lucide-react";
 import Modal from "@/components/Modal";
+import Dropdown from "@/components/Dropdown";
+import { Checkbox } from "@/components/ui/checkbox";
 import type {
   AttendeeDetailResponse,
   FormResponseItem,
@@ -29,6 +15,11 @@ import { useEventStore } from "@/store/useEventStore";
 import { getErrorMessage } from "@/lib/errors";
 import { toast } from "sonner";
 import styles from "./AttendeeDetailModal.module.css";
+
+const BLOCK_SCOPE_OPTIONS: { label: string; value: "event" | "organization" }[] = [
+  { label: "This event only", value: "event" },
+  { label: "All events (organization-wide)", value: "organization" },
+];
 
 interface AttendeeDetailModalProps {
   eventId: string;
@@ -161,204 +152,128 @@ export default function AttendeeDetailModal({
     onClose();
   };
 
+  const status = detail?.attendee.status ?? "";
+  const isClosed = status === "cancelled" || status === "refunded";
+  const isPending = status === "pending_approval";
+  const isCheckedIn = status === "used";
+
   return (
     <Modal
       isOpen={isOpen}
       onClose={handleModalClose}
       title="Attendee Details"
-      width={465}
-      className={styles.modalContent}
-      headerClassName={styles.modalHeaderStyle}
+      width={500}
+      className={styles.shell}
+      headerClassName={styles.header}
+      withoutPadding
     >
-      <div className={styles.modalScrollWrapper}>
-        {isLoading || !detail ? (
-          <div className={styles.skeletonBody}>
-            {/* Profile Skeleton */}
-            <div className={styles.skeletonProfileCard}>
-              <div className={`${styles.skeleton} ${styles.skeletonAvatar}`} />
-              <div className={styles.skeletonProfileInfo}>
-                <div className={`${styles.skeleton} ${styles.skeletonName}`} />
-                <div className={`${styles.skeleton} ${styles.skeletonEmail}`} />
-              </div>
-            </div>
-
-            {/* Grid Metadata Skeleton */}
-            <div className={styles.skeletonMetaGrid}>
-              <div
-                className={`${styles.skeleton} ${styles.skeletonMetaItem}`}
-              />
-              <div
-                className={`${styles.skeleton} ${styles.skeletonMetaItem}`}
-              />
-              <div
-                className={`${styles.skeleton} ${styles.skeletonMetaItem}`}
-              />
-              <div
-                className={`${styles.skeleton} ${styles.skeletonMetaItem}`}
-              />
-            </div>
-          </div>
-        ) : (
-          <div className={styles.body}>
-            {/* Profile Summary Header */}
-            <div className={styles.profileCard}>
-              <div className={styles.avatar}>
-                {detail.attendee.user.name.charAt(0).toUpperCase()}
-              </div>
-              <div className={styles.profileInfo}>
-                <h3 className={styles.attendeeName}>
-                  {detail.attendee.user.name}
-                </h3>
-                <span className={styles.attendeeEmail}>
-                  <Mail size={13} />
+      {isLoading || !detail ? (
+        <div className={styles.body}>
+          <div className={`${styles.skeleton} ${styles.skeletonLine}`} />
+          <div className={`${styles.skeleton} ${styles.skeletonBlock}`} />
+        </div>
+      ) : (
+        <>
+          <div className={`${styles.body} scrollbar`}>
+            <div className={styles.person}>
+              <div className={styles.personText}>
+                <h3 className={styles.name}>{detail.attendee.user.name}</h3>
+                <span className={styles.email}>
                   {detail.attendee.user.email}
                 </span>
               </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                <span
-                  className={styles.statusBadge}
-                  data-status={detail.attendee.status}
-                >
-                  {detail.attendee.status === "used" ? (
-                    <>
-                      <CheckCircle2 size={12} /> Checked In
-                    </>
-                  ) : (
-                    detail.attendee.status.toUpperCase()
-                  )}
-                </span>
-                {detail.checkIns && detail.checkIns.length > 0 && (
-                  <span className={styles.scanCountBadge}>
-                    {detail.checkIns.length} scan
-                    {detail.checkIns.length > 1 ? "s" : ""}
-                  </span>
-                )}
-              </div>
+              <span className={styles.statusBadge} data-status={status}>
+                {isCheckedIn ? "Checked In" : status.replace("_", " ")}
+              </span>
             </div>
 
-            {/* Ticket Metadata Grid */}
-            <div className={styles.metaGrid}>
-              <div className={styles.metaItem}>
-                <span className={styles.metaLabel}>Ticket Type</span>
-                <span className={styles.metaValue}>
-                  <Ticket size={13} /> {detail.attendee.ticketType.name}
-                </span>
+            <dl className={styles.facts}>
+              <div className={styles.fact}>
+                <dt>Ticket</dt>
+                <dd>{detail.attendee.ticketType.name}</dd>
               </div>
-
-              <div className={styles.metaItem}>
-                <span className={styles.metaLabel}>Price Paid</span>
-                <span className={styles.metaValuePrice}>
-                  ₹{detail.attendee.ticketType.price}
-                </span>
+              <div className={styles.fact}>
+                <dt>Paid</dt>
+                <dd>
+                  {isPaidTicket ? `₹${detail.attendee.ticketType.price}` : "Free"}
+                </dd>
               </div>
-
-              <div className={styles.metaItem}>
-                <span className={styles.metaLabel}>Payment Status</span>
-                <span className={styles.metaValue}>
-                  {detail.attendee.order.paymentStatus.toUpperCase()}
-                </span>
-              </div>
-
-              <div className={styles.metaItem}>
-                <span className={styles.metaLabel}>Registered Date</span>
-                <span className={styles.metaValue}>
-                  <Calendar size={13} />
+              <div className={styles.fact}>
+                <dt>Registered</dt>
+                <dd>
                   {new Date(detail.attendee.createdAt).toLocaleDateString(
                     undefined,
-                    {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    },
+                    { month: "short", day: "numeric", year: "numeric" },
                   )}
-                </span>
+                </dd>
               </div>
-            </div>
+            </dl>
 
-            {/* Lazy-Loaded Registration Form Answers Accordion */}
             <div className={styles.section}>
               <button
                 type="button"
                 onClick={handleToggleFormResponses}
-                className={styles.accordionHeaderBtn}
+                className={styles.accordionBtn}
+                aria-expanded={isResponsesExpanded}
               >
-                <div className={styles.accordionTitle}>
-                  <ClipboardList size={15} />
-                  <span>Registration Form Answers</span>
-                </div>
-                {isResponsesExpanded ? (
-                  <ChevronUp size={16} />
-                ) : (
-                  <ChevronDown size={16} />
-                )}
+                <span>Registration Form Answers</span>
+                <ChevronDown
+                  size={16}
+                  className={
+                    isResponsesExpanded ? styles.chevronOpen : styles.chevron
+                  }
+                />
               </button>
 
-              {isResponsesExpanded && (
-                <div className={styles.accordionContent}>
-                  {isLoadingResponses ? (
-                    <div className={styles.inlineSkeletonList}>
-                      <div
-                        className={`${styles.skeleton} ${styles.skeletonAnswerBox}`}
-                      />
-                      <div
-                        className={`${styles.skeleton} ${styles.skeletonAnswerBox}`}
-                      />
-                    </div>
-                  ) : formResponses && formResponses.length > 0 ? (
-                    <div className={styles.formResponseList}>
-                      {formResponses.map((resp, idx) => (
-                        <div key={idx} className={styles.responseItem}>
-                          <span className={styles.responseLabel}>
-                            {resp.label}
-                          </span>
-                          <span className={styles.responseValue}>
-                            {resp.value.startsWith("file:") ? (
-                              <button
-                                type="button"
-                                onClick={() => downloadFile(resp.value)}
-                                className="inline-flex items-center gap-1.5 text-xs text-blue-400 hover:text-blue-300 underline font-medium cursor-pointer"
-                              >
-                                <Download size={13} />
-                                <span>Download file</span>
-                              </button>
-                            ) : (
-                              resp.value || "(No answer provided)"
-                            )}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <span className={styles.noAnswersText}>
-                      No custom form responses for this ticket.
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Check-In History */}
-            {detail.checkIns && detail.checkIns.length > 0 && (
-              <div className={styles.section}>
-                <div className={styles.sectionHeader}>
-                  <Clock size={15} />
-                  <h4>Check-In Log ({detail.checkIns.length})</h4>
-                </div>
-                <div className={styles.checkInList}>
-                  {detail.checkIns.map((ci, idx) => (
-                    <div key={ci.id} className={styles.checkInItem}>
-                      <div className="flex items-center gap-2">
-                        <span className={styles.checkInIndex}>
-                          #{detail.checkIns.length - idx}
+              {isResponsesExpanded &&
+                (isLoadingResponses ? (
+                  <div className={`${styles.skeleton} ${styles.skeletonBlock}`} />
+                ) : formResponses && formResponses.length > 0 ? (
+                  <div className={styles.responseList}>
+                    {formResponses.map((resp, idx) => (
+                      <div key={idx} className={styles.responseItem}>
+                        <span className={styles.responseLabel}>
+                          {resp.label}
                         </span>
-                        <span>
-                          {new Date(ci.checkedInAt).toLocaleString(undefined, {
-                            dateStyle: "medium",
-                            timeStyle: "short",
-                          })}
+                        <span className={styles.responseValue}>
+                          {resp.value.startsWith("file:") ? (
+                            <button
+                              type="button"
+                              onClick={() => downloadFile(resp.value)}
+                              className={styles.fileLink}
+                            >
+                              <Download size={13} />
+                              <span>Download file</span>
+                            </button>
+                          ) : (
+                            resp.value || "(No answer provided)"
+                          )}
                         </span>
                       </div>
+                    ))}
+                  </div>
+                ) : (
+                  <span className={styles.muted}>
+                    No custom form responses for this ticket.
+                  </span>
+                ))}
+            </div>
+
+            {detail.checkIns && detail.checkIns.length > 0 && (
+              <div className={styles.section}>
+                <h4 className={styles.sectionTitle}>
+                  Check-ins ({detail.checkIns.length})
+                </h4>
+                <div className={styles.logList}>
+                  {detail.checkIns.map((ci, idx) => (
+                    <div key={ci.id} className={styles.logItem}>
+                      <span>
+                        #{detail.checkIns.length - idx}{" "}
+                        {new Date(ci.checkedInAt).toLocaleString(undefined, {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        })}
+                      </span>
                       {ci.loggedBy && <span>by {ci.loggedBy.name}</span>}
                     </div>
                   ))}
@@ -368,48 +283,49 @@ export default function AttendeeDetailModal({
 
             {showBlockConfirm ? (
               <div className={styles.blockCard}>
-                <div className={styles.blockTitle}>
-                  <Ban size={16} />
-                  <span>Block Attendee</span>
-                </div>
-                <p className={styles.blockDesc}>
-                  Restricts <strong>{detail.attendee.user.name}</strong> (
-                  {detail.attendee.user.email}) from purchasing tickets or
-                  receiving transfers for this organizer.
+                <h4 className={styles.sectionTitle}>
+                  Block {detail.attendee.user.name}?
+                </h4>
+                <p className={styles.muted}>
+                  They won&apos;t be able to buy tickets or receive transfers.
                 </p>
-                <div className={styles.blockField}>
-                  <label className={styles.blockLabel}>Block Scope</label>
-                  <select
-                    className={styles.blockInput}
+
+                <div className={styles.field}>
+                  <span className={styles.fieldLabel}>Block scope</span>
+                  <Dropdown<"event" | "organization">
+                    borderless
+                    options={BLOCK_SCOPE_OPTIONS}
                     value={blockScope}
-                    onChange={(e) =>
-                      setBlockScope(e.target.value as "event" | "organization")
-                    }
-                  >
-                    <option value="event">This Event Only</option>
-                    <option value="organization">
-                      All Events (Organization-wide)
-                    </option>
-                  </select>
+                    onChange={setBlockScope}
+                    btnWidth="100%"
+                  />
                 </div>
-                <div className={styles.blockField}>
-                  <label className={styles.blockLabel}>Reason (Optional)</label>
+
+                <div className={styles.field}>
+                  <label htmlFor="block-reason" className={styles.fieldLabel}>
+                    Reason (optional)
+                  </label>
                   <input
+                    id="block-reason"
                     type="text"
-                    className={styles.blockInput}
+                    className={styles.input}
                     value={blockReason}
                     onChange={(e) => setBlockReason(e.target.value)}
-                    placeholder="e.g. Chargeback risk, violation"
+                    placeholder="e.g. Chargeback risk"
                   />
                 </div>
-                <label className={styles.blockCheckboxLabel}>
-                  <input
-                    type="checkbox"
+
+                <label htmlFor="block-cancel" className={styles.checkRow}>
+                  <Checkbox
+                    id="block-cancel"
                     checked={cancelExisting}
-                    onChange={(e) => setCancelExisting(e.target.checked)}
+                    onCheckedChange={(checked) =>
+                      setCancelExisting(checked === true)
+                    }
                   />
-                  <span>Cancel existing active & pending tickets</span>
+                  <span>Cancel their active and pending tickets</span>
                 </label>
+
                 <div className={styles.blockActions}>
                   <button
                     type="button"
@@ -431,19 +347,37 @@ export default function AttendeeDetailModal({
                 </div>
               </div>
             ) : (
-              /* Footer Action Row */
-              <div className={styles.footerActions}>
-                <Link
-                  to="/passes/$ticketId"
-                  params={{ ticketId: detail.attendee.id }}
-                  target="_blank"
-                  className={styles.passLinkBtn}
-                >
-                  <ExternalLink size={14} />
-                  <span>Public Pass</span>
-                </Link>
-
-                <div className={styles.rightActionBtns}>
+              !isClosed && (
+                <div className={styles.dangerRow}>
+                  {!isPending &&
+                    (isPaidTicket ? (
+                      <div className={styles.refundGroup}>
+                        <button
+                          type="button"
+                          onClick={handleRefundTicket}
+                          disabled={!isEligibleForRefund || isRefunding}
+                          className={styles.btnDanger}
+                          title={refundUnavailableReason || "Refund Ticket"}
+                        >
+                          <span>
+                            {isRefunding ? "Refunding..." : "Refund Ticket"}
+                          </span>
+                        </button>
+                        {refundUnavailableReason && (
+                          <span className={styles.hint}>
+                            {refundUnavailableReason}
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onCancelTicket(detail.attendee.id)}
+                        className={styles.btnDanger}
+                      >
+                        <span>Cancel Ticket</span>
+                      </button>
+                    ))}
                   <button
                     type="button"
                     onClick={() => setShowBlockConfirm(true)}
@@ -453,99 +387,54 @@ export default function AttendeeDetailModal({
                     <Ban size={14} />
                     <span>Block User</span>
                   </button>
-
-                  {detail.attendee.status === "pending_approval" && onDecide ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onDecide(detail.attendee.order.id, "decline")
-                        }
-                        className={styles.btnDanger}
-                      >
-                        <X size={14} />
-                        <span>Decline</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onDecide(detail.attendee.order.id, "approve")
-                        }
-                        className={styles.btnPrimary}
-                      >
-                        <Check size={14} />
-                        <span>Approve</span>
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      {detail.attendee.status !== "cancelled" &&
-                        detail.attendee.status !== "refunded" &&
-                        (isPaidTicket ? (
-                          <div className="flex flex-col items-end gap-1">
-                            <button
-                              type="button"
-                              onClick={handleRefundTicket}
-                              disabled={!isEligibleForRefund || isRefunding}
-                              className={
-                                isEligibleForRefund
-                                  ? styles.btnDanger
-                                  : `${styles.btnDanger} opacity-50 cursor-not-allowed`
-                              }
-                              title={
-                                refundUnavailableReason || "Refund Ticket"
-                              }
-                            >
-                              <RotateCcw size={14} />
-                              <span>
-                                {isRefunding
-                                  ? "Refunding..."
-                                  : "Refund Ticket"}
-                              </span>
-                            </button>
-                            {refundUnavailableReason && (
-                              <span className="text-[10px] text-amber-400/80 max-w-[200px] text-right">
-                                {refundUnavailableReason}
-                              </span>
-                            )}
-                          </div>
-                        ) : (
-                          <button
-                            onClick={() => onCancelTicket(detail.attendee.id)}
-                            className={styles.btnDanger}
-                          >
-                            <XCircle size={14} />
-                            <span>Cancel Ticket</span>
-                          </button>
-                        ))}
-
-                      <button
-                        onClick={() => onToggleCheckIn(detail.attendee.id)}
-                        disabled={
-                          detail.attendee.status === "cancelled" ||
-                          detail.attendee.status === "refunded"
-                        }
-                        className={
-                          detail.attendee.status === "used"
-                            ? styles.btnSecondary
-                            : styles.btnPrimary
-                        }
-                      >
-                        <CheckCircle2 size={14} />
-                        <span>
-                          {detail.attendee.status === "used"
-                            ? "Undo Check-In"
-                            : "Check In"}
-                        </span>
-                      </button>
-                    </>
-                  )}
                 </div>
-              </div>
+              )
             )}
           </div>
-        )}
-      </div>
+
+          <div className={styles.footer}>
+            <Link
+              to="/passes/$ticketId"
+              params={{ ticketId: detail.attendee.id }}
+              target="_blank"
+              className={styles.passLink}
+            >
+              <ExternalLink size={14} />
+              <span>Public Pass</span>
+            </Link>
+
+            <div className={styles.footerActions}>
+              {isPending && onDecide ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onDecide(detail.attendee.order.id, "decline")}
+                    className={styles.btnDanger}
+                  >
+                    Decline
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDecide(detail.attendee.order.id, "approve")}
+                    className={styles.btnPrimary}
+                  >
+                    Approve
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onToggleCheckIn(detail.attendee.id)}
+                  disabled={isClosed}
+                  className={isCheckedIn ? styles.btnSecondary : styles.btnPrimary}
+                >
+                  {isCheckedIn ? "Undo Check-In" : "Check In"}
+                </button>
+              )}
+            </div>
+          </div>
+        </>
+      )}
     </Modal>
   );
 }

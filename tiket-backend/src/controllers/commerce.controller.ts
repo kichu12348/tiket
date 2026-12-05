@@ -31,12 +31,10 @@ import {
   lockEvent,
 } from "../services/inventory.service";
 import { commandKey } from "../services/checkout.service";
-import {
-  requestRefund,
-  type RefundCommand,
-} from "../services/refund.service";
+import { requestRefund, type RefundCommand } from "../services/refund.service";
 import { enqueueOrderEmail } from "../services/notifications.service";
 import { fromPaise, toPaise } from "../utils/money";
+import { gatewayFeePaise } from "../services/fees.service";
 
 type EventRequest = FastifyRequest<{ Params: { eventId: string } }>;
 export async function getPermissions(request: EventRequest) {
@@ -134,7 +132,11 @@ export async function calculateFinanceSummary(
   eventId: string,
 ) {
   const paidOrders = await executor
-    .select({ id: orders.id, totalPaise: orders.totalPaise })
+    .select({
+      id: orders.id,
+      totalPaise: orders.totalPaise,
+      pricingPolicy: orders.pricingPolicy,
+    })
     .from(orders)
     .where(
       and(
@@ -147,6 +149,12 @@ export async function calculateFinanceSummary(
       ),
     );
   const paidOrderIds = paidOrders.map((o) => o.id);
+  // Providers keep their fee on refunds, so refunded orders still count.
+  const gatewayFeesPaise = paidOrders.reduce(
+    (sum, o) =>
+      sum + gatewayFeePaise(o.totalPaise, o.pricingPolicy?.gatewayFeeBps),
+    0,
+  );
 
   let grossSalesPaise = 0;
   let totalDiscountsPaise = 0;
@@ -173,7 +181,8 @@ export async function calculateFinanceSummary(
       platformFeesPaise += item.platformFeePaise;
       taxesPaise += item.ticketTaxPaise + item.feeTaxPaise;
       const net =
-        item.organizerNetPaise !== undefined && !Number.isNaN(item.organizerNetPaise)
+        item.organizerNetPaise !== undefined &&
+        !Number.isNaN(item.organizerNetPaise)
           ? item.organizerNetPaise
           : item.unitPricePaise - item.discountPaise;
       totalOrganizerNetPaise += net;
@@ -227,18 +236,22 @@ export async function calculateFinanceSummary(
 
   const netEarningsPaise = Math.max(
     0,
-    totalOrganizerNetPaise - totalRefundedPaise,
+    totalOrganizerNetPaise - gatewayFeesPaise - totalRefundedPaise,
   );
   // Deduct both processed and in-flight refunds so concurrent refund/withdrawal requests cannot overdraw.
   const availableToWithdrawPaise = Math.max(
     0,
-    totalOrganizerNetPaise - activeRefundsPaise - withdrawnOrPendingPaise,
+    totalOrganizerNetPaise -
+      gatewayFeesPaise -
+      activeRefundsPaise -
+      withdrawnOrPendingPaise,
   );
 
   return {
     grossSalesPaise,
     totalDiscountsPaise,
     platformFeesPaise,
+    gatewayFeesPaise,
     taxesPaise,
     totalRefundedPaise,
     netEarningsPaise,
@@ -252,7 +265,11 @@ export async function calculateFinanceSummary(
 }
 
 export async function getFinance(request: EventRequest) {
-  const actor = await authorize(request, request.params.eventId, "view_payments");
+  const actor = await authorize(
+    request,
+    request.params.eventId,
+    "view_payments",
+  );
   const [event] = await db
     .select()
     .from(events)
@@ -289,17 +306,11 @@ export async function getFinance(request: EventRequest) {
     .orderBy(desc(payoutRequests.createdAt));
 
   const items = ids.length
-    ? await db
-        .select()
-        .from(orderItems)
-        .where(inArray(orderItems.orderId, ids))
+    ? await db.select().from(orderItems).where(inArray(orderItems.orderId, ids))
     : [];
 
   const orderRefunds = ids.length
-    ? await db
-        .select()
-        .from(refunds)
-        .where(inArray(refunds.orderId, ids))
+    ? await db.select().from(refunds).where(inArray(refunds.orderId, ids))
     : [];
 
   const eventRefundRequests = await db
@@ -369,7 +380,8 @@ export async function getFinance(request: EventRequest) {
         ? ordItems.reduce(
             (sum, it) =>
               sum +
-              (it.organizerNetPaise !== undefined && !Number.isNaN(it.organizerNetPaise)
+              (it.organizerNetPaise !== undefined &&
+              !Number.isNaN(it.organizerNetPaise)
                 ? it.organizerNetPaise
                 : it.unitPricePaise - it.discountPaise),
             0,
@@ -392,7 +404,10 @@ export async function getFinance(request: EventRequest) {
 
   // Process refunds into daily buckets
   for (const r of orderRefunds) {
-    if (r.createdAt && ["processed", "processing", "requested", "uncertain"].includes(r.status)) {
+    if (
+      r.createdAt &&
+      ["processed", "processing", "requested", "uncertain"].includes(r.status)
+    ) {
       const dateKey = r.createdAt.toISOString().slice(0, 10);
       const existing = dailyMap.get(dateKey) || {
         date: dateKey,
@@ -454,7 +469,8 @@ export async function getFinance(request: EventRequest) {
       stats.ticketsSold += 1;
       stats.grossPaise += it.unitPricePaise;
       stats.netPaise +=
-        it.organizerNetPaise !== undefined && !Number.isNaN(it.organizerNetPaise)
+        it.organizerNetPaise !== undefined &&
+        !Number.isNaN(it.organizerNetPaise)
           ? it.organizerNetPaise
           : it.unitPricePaise - it.discountPaise;
       tierStatsMap.set(it.ticketTypeId, stats);
@@ -586,7 +602,10 @@ export async function updateBankAccount(
 
   const phone = (request.body.phone || "").trim();
   if (!phone || phone.length < 10) {
-    throw new HttpError(400, "Valid phone number is required for bank verification.");
+    throw new HttpError(
+      400,
+      "Valid phone number is required for bank verification.",
+    );
   }
 
   const ifsc = request.body.ifscCode.trim().toUpperCase();
@@ -640,10 +659,7 @@ export async function requestPayout(
   const result = await db.transaction(async (tx) => {
     const event = await lockEvent(tx, request.params.eventId);
     if (event.organizationId !== actor) {
-      throw new HttpError(
-        403,
-        "Only the event owner can request withdrawals.",
-      );
+      throw new HttpError(403, "Only the event owner can request withdrawals.");
     }
 
     const bankAccount = event.bankAccount;
@@ -827,11 +843,7 @@ export async function decideRegistration(
     Body: { decision: "approve" | "decline" };
   }>,
 ) {
-  await authorize(
-    request,
-    request.params.eventId,
-    "manage_guests",
-  );
+  await authorize(request, request.params.eventId, "manage_guests");
   return db.transaction(async (tx) => {
     const event = await lockEvent(tx, request.params.eventId);
     const [order] = await tx
@@ -1102,10 +1114,7 @@ export async function getAvailability(
           const tierRemainingVal =
             tier.quantityLimit === null
               ? Infinity
-              : Math.max(
-                  0,
-                  tier.quantityLimit - (allocated.get(tier.id) || 0),
-                );
+              : Math.max(0, tier.quantityLimit - (allocated.get(tier.id) || 0));
           const poolRemainingVal =
             tier.poolName && poolCapacities.has(tier.poolName)
               ? Math.max(

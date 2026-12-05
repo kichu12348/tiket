@@ -219,7 +219,20 @@ export const getEventByIdSchema = {
       properties: { id: { type: "string" } },
     },
     response: {
-      200: eventResponseObj,
+      200: {
+        ...eventResponseObj,
+        properties: {
+          ...eventResponseObj.properties,
+          fees: {
+            type: "object",
+            required: ["platformFeePercent", "gatewayFeePercent"],
+            properties: {
+              platformFeePercent: { type: "number" },
+              gatewayFeePercent: { type: "number" },
+            },
+          },
+        },
+      },
       404: errorResponseSchema,
       500: errorResponseSchema,
     },
@@ -235,25 +248,6 @@ export const getEventBySlugSchema = {
     },
     response: {
       200: eventResponseObj,
-      404: errorResponseSchema,
-      500: errorResponseSchema,
-    },
-  },
-};
-
-export const deleteEventSchema = {
-  schema: {
-    params: {
-      type: "object",
-      required: ["id"],
-      properties: { id: { type: "string" } },
-    },
-    response: {
-      200: {
-        type: "object",
-        properties: { message: { type: "string" } },
-      },
-      401: errorResponseSchema,
       404: errorResponseSchema,
       500: errorResponseSchema,
     },

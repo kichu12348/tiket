@@ -1,4 +1,3 @@
-import { Users, UserCheck, IndianRupee } from "lucide-react";
 import type { AttendeeStatsData } from "@/types/attendee";
 import styles from "./AttendeeStats.module.css";
 
@@ -22,53 +21,16 @@ export default function AttendeeStats({
 
   return (
     <div className={styles.grid}>
-      {/* Total Registered */}
       <div className={styles.card}>
-        <div className={styles.cardInfo}>
-          <span className={styles.label}>Total Registered</span>
-          <div className={styles.valueRow}>
-            <span className={styles.value}>{stats.totalAttendees}</span>
-            <span className={styles.subtext}>Attendees</span>
-          </div>
-        </div>
-        <div className={styles.iconWrapper}>
-          <Users size={16} className={styles.icon} />
-        </div>
+        <span className={styles.label}>Total Registered</span>
+        <span className={styles.value}>{stats.totalAttendees}</span>
       </div>
 
-      {/* Checked In */}
       <div className={styles.card}>
-        <div className={styles.cardInfo}>
-          <span className={styles.label}>Checked In</span>
-          <div className={styles.valueRow}>
-            <span className={styles.value}>{stats.checkedInCount}</span>
-            <span className={styles.percentBadge}>
-              {checkInPercent}% checked in
-            </span>
-          </div>
-        </div>
-        <div className={styles.iconWrapperSuccess}>
-          <UserCheck size={16} className={styles.iconSuccess} />
-        </div>
-      </div>
-
-      {/* Total Revenue */}
-      <div className={styles.card}>
-        <div className={styles.cardInfo}>
-          <span className={styles.label}>Total Revenue</span>
-          <div className={styles.valueRow}>
-            <span className={styles.value}>
-              ₹
-              {stats.totalRevenue.toLocaleString(undefined, {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
-            </span>
-            <span className={styles.subtext}>Gross Sales</span>
-          </div>
-        </div>
-        <div className={styles.iconWrapper}>
-          <IndianRupee size={16} className={styles.icon} />
+        <span className={styles.label}>Checked In</span>
+        <div className={styles.valueRow}>
+          <span className={styles.value}>{stats.checkedInCount}</span>
+          <span className={styles.subtext}>{checkInPercent}%</span>
         </div>
       </div>
     </div>

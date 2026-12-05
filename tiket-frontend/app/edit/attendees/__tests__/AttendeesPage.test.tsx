@@ -395,8 +395,10 @@ describe("AttendeesPage Integration", () => {
     await waitFor(() => {
       expect(screen.getByText("Total Registered")).toBeInTheDocument();
       expect(screen.getAllByText("Checked In").length).toBeGreaterThan(0);
-      expect(screen.getByText("Total Revenue")).toBeInTheDocument();
     });
+
+    // Revenue lives on the Finance page, not here.
+    expect(screen.queryByText("Total Revenue")).toBeNull();
 
     expect(screen.getByText("4")).toBeInTheDocument(); // total registered
     expect(screen.getByText("Alice Johnson")).toBeInTheDocument();
@@ -559,13 +561,13 @@ describe("AttendeesPage Integration", () => {
     });
   });
 
-  test("8. Triggers CSV and JSON roster export", async () => {
+  test("8. Triggers CSV roster export and offers no JSON export", async () => {
     render(<AttendeesPage />);
 
     await waitFor(() => {
       expect(screen.getByText("Export CSV")).toBeInTheDocument();
-      expect(screen.getByText("Export JSON")).toBeInTheDocument();
     });
+    expect(screen.queryByText("Export JSON")).toBeNull();
 
     // Export CSV
     fireEvent.click(screen.getByText("Export CSV"));
@@ -573,10 +575,5 @@ describe("AttendeesPage Integration", () => {
       expect(mockExportAttendees).toHaveBeenCalledWith("evt-test-101", "csv");
     });
 
-    // Export JSON
-    fireEvent.click(screen.getByText("Export JSON"));
-    await waitFor(() => {
-      expect(mockExportAttendees).toHaveBeenCalledWith("evt-test-101", "json");
-    });
   });
 });

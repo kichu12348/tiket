@@ -13,6 +13,16 @@ interface AttendeeFiltersProps {
   onExport: (format: "csv" | "json") => void;
 }
 
+const STATUS_OPTIONS = [
+  { label: "All Statuses", value: "" },
+  { label: "Active", value: "active" },
+  { label: "Checked In", value: "used" },
+  { label: "Pending Approval", value: "pending_approval" },
+  { label: "Transferred", value: "transferred" },
+  { label: "Refunded", value: "refunded" },
+  { label: "Cancelled", value: "cancelled" },
+];
+
 export default function AttendeeFilters({
   filters,
   onFilterChange,
@@ -38,26 +48,12 @@ export default function AttendeeFilters({
 
   const ticketTypeOptions = [
     { label: "All Ticket Types", value: "" },
-    ...ticketTypes.map((t) => ({
-      label: `${t.name} (₹${t.price})`,
-      value: t.id,
-    })),
-  ];
-
-  const statusOptions = [
-    { label: "All Statuses", value: "" },
-    { label: "Active", value: "active" },
-    { label: "Checked In", value: "used" },
-    { label: "Pending Approval", value: "pending_approval" },
-    { label: "Transferred", value: "transferred" },
-    { label: "Refunded", value: "refunded" },
-    { label: "Cancelled", value: "cancelled" },
+    ...ticketTypes.map((t) => ({ label: t.name, value: t.id })),
   ];
 
   return (
     <div className={styles.container}>
-      <div className={styles.leftFilters}>
-        {/* Search Bar */}
+      <div className={styles.filters}>
         <div className={styles.searchWrapper}>
           <Search size={16} className={styles.searchIcon} />
           <Input
@@ -80,52 +76,45 @@ export default function AttendeeFilters({
           )}
         </div>
 
-        <div className={styles.dropdownsWrapper}>
-          {/* Radix UI Ticket Type Dropdown */}
+        <div className={styles.dropdown}>
           <Dropdown
+            borderless
             options={ticketTypeOptions}
             value={filters.ticketTypeId}
             onChange={(val) => onFilterChange({ ticketTypeId: val, page: 1 })}
             placeholder="All Ticket Types"
-            className={styles.dropdown}
+            btnWidth="100%"
           />
+        </div>
 
-          {/* Radix UI Ticket Status Dropdown */}
+        <div className={styles.dropdown}>
           <Dropdown
-            options={statusOptions}
+            borderless
+            options={STATUS_OPTIONS}
             value={filters.status}
             onChange={(val) => onFilterChange({ status: val, page: 1 })}
             placeholder="All Statuses"
-            className={styles.dropdown}
+            btnWidth="100%"
           />
         </div>
+
         {hasActiveFilters && (
           <button onClick={clearFilters} className={styles.resetBtn}>
-            Reset Filters
+            Reset
           </button>
         )}
       </div>
 
-      <div className={styles.rightActions}>
-        {/* Export Buttons */}
+      <div className={styles.actions}>
         <button
           onClick={() => onExport("csv")}
           className={styles.btnSecondary}
-          title="Export CSV Roster"
+          title="Export attendee list as CSV"
         >
           <Download size={16} />
           <span>Export CSV</span>
         </button>
-        <button
-          onClick={() => onExport("json")}
-          className={styles.btnSecondary}
-          title="Export JSON Roster"
-        >
-          <Download size={16} />
-          <span>Export JSON</span>
-        </button>
 
-        {/* Add Attendee Button */}
         <button onClick={onOpenRegisterModal} className={styles.btnPrimary}>
           <UserPlus size={16} />
           <span>Add Attendee</span>

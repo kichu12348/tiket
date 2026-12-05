@@ -1,13 +1,13 @@
-
 import { useState, useCallback } from "react";
 import type { TicketType } from "@/types/ticketType";
+import { useTicketFeePreview } from "@/hooks/useTicketFeePreview";
+import { toPlainText } from "../functions/plainText";
 
 interface UseTicketSettingsStateParams {
   initialTicket?: TicketType | null;
   registrationStart?: string | null;
   registrationEnd?: string | null;
   eventEndDate?: string | null;
-  platformFeeBps?: number;
 }
 
 export function useTicketSettingsState({
@@ -15,11 +15,10 @@ export function useTicketSettingsState({
   registrationStart,
   registrationEnd,
   eventEndDate,
-  platformFeeBps = 400,
 }: UseTicketSettingsStateParams) {
   const [name, setName] = useState(initialTicket?.name ?? "");
   const [description, setDescription] = useState(
-    initialTicket?.description ?? "",
+    toPlainText(initialTicket?.description),
   );
   const [enableWaitlist, setEnableWaitlist] = useState(
     initialTicket?.enableWaitlist ?? false,
@@ -30,9 +29,7 @@ export function useTicketSettingsState({
   const [maxCheckInsPerDay, setMaxCheckInsPerDay] = useState<number | null>(
     initialTicket?.maxCheckInsPerDay ?? 1,
   );
-  const [codePrefix, setCodePrefix] = useState(
-    initialTicket?.codePrefix ?? "",
-  );
+  const [codePrefix, setCodePrefix] = useState(initialTicket?.codePrefix ?? "");
   const [codeLength, setCodeLength] = useState<number>(
     initialTicket?.codeLength ?? 6,
   );
@@ -68,9 +65,7 @@ export function useTicketSettingsState({
 
   const [saleStart, setSaleStart] = useState(
     () =>
-      initialTicket?.saleStart ||
-      registrationStart ||
-      new Date().toISOString(),
+      initialTicket?.saleStart || registrationStart || new Date().toISOString(),
   );
   const [saleEnd, setSaleEnd] = useState(
     () =>
@@ -101,17 +96,10 @@ export function useTicketSettingsState({
   );
 
   // Live pricing calculations
-  const feePercent = platformFeeBps / 100;
-  const gatewayFeePercent = 2;
   const parsedPrice = isPaid ? Number(price) || 0 : 0;
-  const unitPricePaise = Math.round(parsedPrice * 100);
-  const feePaise = Math.round((unitPricePaise * platformFeeBps) / 10000);
-  const feeRupees = feePaise / 100;
+  const { fees, preview } = useTicketFeePreview(parsedPrice, passFeeToCustomer);
   const formatRupees = (val: number) =>
     val % 1 === 0 ? val.toFixed(0) : val.toFixed(2);
-  const totalPriceForUser = passFeeToCustomer
-    ? parsedPrice + feeRupees
-    : parsedPrice;
 
   const validateSettings = useCallback((): {
     valid: boolean;
@@ -168,7 +156,7 @@ export function useTicketSettingsState({
         setMaxCheckInsPerDay(1);
       } else {
         setName(t.name);
-        setDescription(t.description ?? "");
+        setDescription(toPlainText(t.description));
         const priceNum = Number(t.price);
         setIsPaid(priceNum > 0);
         setPrice(t.price?.toString() ?? "");
@@ -184,9 +172,7 @@ export function useTicketSettingsState({
         setIsClosed(t.isClosed ?? false);
         setIsHidden(t.isHidden ?? false);
         setSaleStart(t.saleStart || new Date().toISOString());
-        setSaleEnd(
-          t.saleEnd || new Date(Date.now() + 86400000).toISOString(),
-        );
+        setSaleEnd(t.saleEnd || new Date(Date.now() + 86400000).toISOString());
         setIsRefundable(t.isRefundable ?? false);
         setIsTransferable(t.isTransferable ?? true);
         setMaxTransfers(t.maxTransfers?.toString() ?? "1");
@@ -250,12 +236,10 @@ export function useTicketSettingsState({
     setPoolCapacity,
     tagsInput,
     setTagsInput,
-    feePercent,
-    gatewayFeePercent,
+    fees,
+    preview,
     parsedPrice,
-    feeRupees,
     formatRupees,
-    totalPriceForUser,
     validateSettings,
     resetSettingsState,
   };
