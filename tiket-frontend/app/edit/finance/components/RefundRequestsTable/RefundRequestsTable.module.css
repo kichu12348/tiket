@@ -39,39 +39,38 @@
   color: var(--text-primary);
 }
 
-.statusSelectTrigger {
+.statusFilter {
   width: 180px;
-  height: 36px;
-  background: var(--color-soft-bg);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  font-size: 0.825rem;
-  color: var(--text-primary);
+  flex-shrink: 0;
 }
 
 .tableWrapper {
   overflow-x: auto;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
+  background: var(--color-soft-bg-subtle);
 }
 
 .tableHeaderRow {
   border-bottom: 1px solid var(--border-subtle);
-  background: var(--color-soft-bg-subtle);
+  background: transparent;
 }
 
 .tableHead {
-  color: var(--text-secondary);
-  font-size: 0.775rem;
+  color: var(--text-muted);
+  font-size: 0.7rem;
   font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
   padding: 0.75rem 0.85rem;
   white-space: nowrap;
 }
 
 .tableHeadRight {
-  color: var(--text-secondary);
-  font-size: 0.775rem;
+  color: var(--text-muted);
+  font-size: 0.7rem;
   font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
   padding: 0.75rem 0.85rem;
   text-align: right;
   white-space: nowrap;
@@ -116,11 +115,23 @@
   white-space: nowrap;
 }
 
+.amountStack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.tierText {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
 .amountCell {
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--text-primary);
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -266,4 +277,31 @@
   color: var(--status-danger);
   border: none;
   border-radius: var(--radius-sm);
+}
+
+@media (max-width: 760px) {
+  .tableWrapper {
+    overflow: visible;
+    background: transparent;
+    border-radius: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .searchWrapper {
+    flex: none;
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+  }
+
+  .statusFilter {
+  width: 180px;
+  flex-shrink: 0;
+}
 }

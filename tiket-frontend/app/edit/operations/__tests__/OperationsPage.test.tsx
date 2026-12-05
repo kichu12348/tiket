@@ -211,36 +211,38 @@ describe("OperationsPage Integration", () => {
     mockToast.error.mockClear();
   });
 
-  test("1. Renders operations header, live sync badge, and stats cards", async () => {
+  test("1. Renders operations header and stats cards without a live badge", async () => {
     render(<OperationsPage />);
 
     await waitFor(() => {
       expect(screen.getByText("Event Operations")).toBeInTheDocument();
-      expect(screen.getByText("Live Sync Connected")).toBeInTheDocument();
-      expect(screen.getByText("Total Checked In")).toBeInTheDocument();
+      expect(screen.queryByText("Live Sync Connected")).toBeNull();
+      expect(screen.getByText("Checked In")).toBeInTheDocument();
       expect(screen.getByText("Remaining Arrivals")).toBeInTheDocument();
       expect(screen.getByText("Pending Approvals")).toBeInTheDocument();
     });
   });
 
-  test("2. Renders Tabs for Gate & Check-Ins and Approvals", async () => {
+  test("2. Renders Tabs for Check-Ins and Approvals", async () => {
     render(<OperationsPage />);
 
     await waitFor(() => {
-      expect(screen.getByText("Gate & Check-Ins")).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: /Check-Ins/i })).toBeInTheDocument();
       expect(screen.getByRole("tab", { name: /Approvals/i })).toBeInTheDocument();
     });
   });
 
-  test("3. DoorScanner & CheckInFeed render in Gate & Check-Ins Tab", async () => {
+  test("3. CheckInFeed renders in the Check-Ins tab and the door scanner is gone", async () => {
     render(<OperationsPage />);
 
     await waitFor(() => {
-      expect(screen.getByText("Door Check-in")).toBeInTheDocument();
-      expect(screen.getByPlaceholderText(/Scan pass or paste ticket QR code/i)).toBeInTheDocument();
       expect(screen.getByText("Alice Johnson")).toBeInTheDocument();
       expect(screen.getByText("EXO-482910")).toBeInTheDocument();
     });
+
+    // The scanner now lives on its own Scan page.
+    expect(screen.queryByText("Door Check-in")).toBeNull();
+    expect(screen.queryByPlaceholderText(/Scan pass or paste ticket QR code/i)).toBeNull();
   });
 
   test("4. Switches to Approvals tab and renders pending registrations", async () => {
@@ -287,6 +289,14 @@ describe("OperationsPage Integration", () => {
         "approve",
       );
     });
+  });
+
+  test("5b. Links to the standalone scanner page", async () => {
+    render(<OperationsPage />);
+
+    const link = await screen.findByTestId("open-scanner-link");
+    expect(link.getAttribute("href")).toBe("/edit/evt-test-101/scan");
+    expect(link.textContent).toContain("Scan Tickets");
   });
 
   test("6. Manual refresh button triggers fresh data fetch", async () => {

@@ -1,5 +1,4 @@
-﻿
-import React, { useRef, useEffect, useState, useMemo } from "react";
+﻿import React, { useRef, useEffect, useState, useMemo } from "react";
 import { Upload } from "lucide-react";
 import { getImageUrl } from "@/constants/config";
 import {
@@ -12,6 +11,7 @@ import {
 import type { TicketDesignerLayer } from "../../types";
 import type { StudioMode } from "../../types";
 import type { ResizeHandle } from "../../hooks/useLayerInteraction";
+import type { SnapGuides } from "../../utils/snapping";
 import CanvasLayer from "../CanvasLayer";
 import styles from "./CanvasViewport.module.css";
 import { cn } from "@/lib/utils";
@@ -24,6 +24,7 @@ interface CanvasViewportProps {
   canvasHeight: number;
   layers: TicketDesignerLayer[];
   selectedLayerId: string | null;
+  snapGuides?: SnapGuides;
   ticketName: string;
   eventTitle: string;
   isSaving: boolean;
@@ -57,6 +58,7 @@ export default function CanvasViewport({
   canvasHeight,
   layers,
   selectedLayerId,
+  snapGuides,
   ticketName,
   eventTitle,
   isSaving,
@@ -276,6 +278,24 @@ export default function CanvasViewport({
                     ? (e, l, h) => onResizeMouseDown(e, l, h, scale)
                     : undefined
                 }
+              />
+            ))}
+
+            {/* Snap guides shown while dragging a layer */}
+            {snapGuides?.vertical.map((x) => (
+              <div
+                key={`v-${x}`}
+                className={styles.guideVertical}
+                style={{ left: `${x}px` }}
+                data-testid={`snap-guide-v-${x}`}
+              />
+            ))}
+            {snapGuides?.horizontal.map((y) => (
+              <div
+                key={`h-${y}`}
+                className={styles.guideHorizontal}
+                style={{ top: `${y}px` }}
+                data-testid={`snap-guide-h-${y}`}
               />
             ))}
           </div>

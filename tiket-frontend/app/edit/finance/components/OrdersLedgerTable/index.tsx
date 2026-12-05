@@ -12,13 +12,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from "@/components/ui/select";
+import Dropdown from "@/components/Dropdown";
 import {
   Search,
   ChevronDown,
@@ -27,6 +21,14 @@ import {
   Receipt,
 } from "lucide-react";
 import styles from "./OrdersLedgerTable.module.css";
+import responsive from "@/components/ResponsiveTable/ResponsiveTable.module.css";
+
+const ORDER_STATUS_OPTIONS: { label: string; value: string }[] = [
+  { label: "All Statuses", value: "all" },
+  { label: "Captured", value: "success" },
+  { label: "Partially Refunded", value: "partially_refunded" },
+  { label: "Refunded", value: "refunded" },
+];
 
 export interface OrdersLedgerTableProps {
   orders: OrderLedgerRow[];
@@ -110,23 +112,21 @@ export default function OrdersLedgerTable({
           />
         </div>
 
-        <Select value={statusFilter} onValueChange={onStatusFilterChange}>
-          <SelectTrigger
-            className={styles.statusSelectTrigger}
-            aria-label="Filter order payment status"
-            data-testid="orders-status-filter"
-          >
-            <SelectValue placeholder="All Statuses" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Statuses</SelectItem>
-            <SelectItem value="success">Captured</SelectItem>
-            <SelectItem value="partially_refunded">
-              Partially Refunded
-            </SelectItem>
-            <SelectItem value="refunded">Refunded</SelectItem>
-          </SelectContent>
-        </Select>
+        <div
+          className={styles.statusFilter}
+          role="group"
+          aria-label="Filter order payment status"
+          data-testid="orders-status-filter"
+        >
+          <Dropdown<string>
+            options={ORDER_STATUS_OPTIONS}
+            value={statusFilter}
+            onChange={onStatusFilterChange}
+            placeholder="All Statuses"
+            btnWidth="100%"
+            borderless
+          />
+        </div>
       </div>
 
       {orders.length === 0 ? (
@@ -136,54 +136,51 @@ export default function OrdersLedgerTable({
         </div>
       ) : (
         <div className={`${styles.tableWrapper} scrollbar`}>
-          <Table>
-            <TableHeader>
+          <Table className={responsive.table}>
+            <TableHeader className={responsive.head}>
               <TableRow className={styles.tableHeaderRow}>
                 <TableHead className={styles.expandHead} />
-                <TableHead className={styles.tableHead}>Order ID</TableHead>
                 <TableHead className={styles.tableHead}>Attendee</TableHead>
                 <TableHead className={styles.tableHead}>Ticket(s)</TableHead>
-                <TableHead className={styles.tableHead}>Gross</TableHead>
-                <TableHead className={styles.tableHead}>Platform Fee</TableHead>
                 <TableHead className={styles.tableHead}>Net</TableHead>
-                <TableHead className={styles.tableHead}>Refunded</TableHead>
                 <TableHead className={styles.tableHead}>Status</TableHead>
                 <TableHead className={styles.tableHead}>Date</TableHead>
                 <TableHead className={styles.tableHeadRight}>Action</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className={responsive.body}>
               {orders.map((order) => {
                 const isExpanded = expandedOrderIds.has(order.orderId);
                 return (
                   <Fragment key={order.orderId}>
-                    <TableRow className={styles.tableRow}>
-                      <TableCell className={styles.expandCell}>
+                    <TableRow
+                      className={`${styles.tableRow} ${responsive.row}`}
+                    >
+                      <TableCell
+                        className={`${styles.expandCell} ${responsive.cell} ${responsive.cellCorner}`}
+                      >
                         <button
                           type="button"
                           className={styles.expandBtn}
                           onClick={() => toggleExpand(order.orderId)}
                           aria-label={
                             isExpanded
-                              ? "Collapse order items"
-                              : "Expand order items"
+                              ? "Collapse order details"
+                              : "Expand order details"
                           }
                           aria-expanded={isExpanded}
                           data-testid={`expand-order-${order.orderId}`}
                         >
                           {isExpanded ? (
-                            <ChevronDown size={14} />
+                            <ChevronDown size={16} />
                           ) : (
-                            <ChevronRight size={14} />
+                            <ChevronRight size={16} />
                           )}
                         </button>
                       </TableCell>
-                      <TableCell className={styles.fontMonoCell}>
-                        <span title={order.orderId}>
-                          {order.orderId.slice(0, 8)}...
-                        </span>
-                      </TableCell>
-                      <TableCell>
+                      <TableCell
+                        className={`${responsive.cell} ${responsive.cellTitle}`}
+                      >
                         <div className={styles.buyerCell}>
                           <span className={styles.buyerName}>
                             {order.buyerName}
@@ -193,32 +190,42 @@ export default function OrdersLedgerTable({
                           </span>
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell
+                        className={responsive.cell}
+                        data-label="Ticket(s)"
+                      >
                         <Badge variant="secondary" className={styles.tierBadge}>
                           {order.ticketSummary}
                         </Badge>
                       </TableCell>
-                      <TableCell className={styles.amountCell}>
-                        {formatMoney(order.grossPaise)}
+                      <TableCell
+                        className={`${styles.amountCell} ${responsive.cell}`}
+                        data-label="Net"
+                      >
+                        <div className={styles.amountStack}>
+                          <span className={styles.netAmount}>
+                            {formatMoney(order.netPaise)}
+                          </span>
+                          <span className={styles.paidAmount}>
+                            Paid {formatMoney(order.grossPaise)}
+                          </span>
+                        </div>
                       </TableCell>
-                      <TableCell className={styles.mutedAmountCell}>
-                        {formatMoney(order.platformFeePaise)}
-                      </TableCell>
-                      <TableCell className={styles.netAmountCell}>
-                        {formatMoney(order.netPaise)}
-                      </TableCell>
-                      <TableCell className={styles.refundedCell}>
-                        {order.refundedPaise > 0
-                          ? formatMoney(order.refundedPaise)
-                          : "—"}
-                      </TableCell>
-                      <TableCell>
+                      <TableCell
+                        className={responsive.cell}
+                        data-label="Status"
+                      >
                         {renderStatusBadge(order.paymentStatus)}
                       </TableCell>
-                      <TableCell className={styles.dateCell}>
+                      <TableCell
+                        className={`${styles.dateCell} ${responsive.cell}`}
+                        data-label="Date"
+                      >
                         {formatDate(order.createdAt)}
                       </TableCell>
-                      <TableCell className={styles.actionCell}>
+                      <TableCell
+                        className={`${styles.actionCell} ${responsive.cell} ${responsive.cellAction}`}
+                      >
                         {order.canRefund ? (
                           <Button
                             type="button"
@@ -238,9 +245,35 @@ export default function OrdersLedgerTable({
                     </TableRow>
 
                     {isExpanded && (
-                      <TableRow className={styles.expandedRow}>
-                        <TableCell colSpan={11} className={styles.expandedCell}>
+                      <TableRow
+                        className={`${styles.expandedRow} ${responsive.expanded}`}
+                      >
+                        <TableCell
+                          colSpan={7}
+                          className={`${styles.expandedCell} ${responsive.cell}`}
+                        >
                           <div className={styles.expandedContent}>
+                            <dl className={styles.summaryGrid}>
+                              <div className={styles.summaryItem}>
+                                <dt>Order ID</dt>
+                                <dd className={styles.orderId}>
+                                  {order.orderId}
+                                </dd>
+                              </div>
+                              <div className={styles.summaryItem}>
+                                <dt>Platform fee</dt>
+                                <dd>{formatMoney(order.platformFeePaise)}</dd>
+                              </div>
+                              <div className={styles.summaryItem}>
+                                <dt>Refunded</dt>
+                                <dd>
+                                  {order.refundedPaise > 0
+                                    ? formatMoney(order.refundedPaise)
+                                    : "—"}
+                                </dd>
+                              </div>
+                            </dl>
+
                             <div className={styles.subSection}>
                               <span className={styles.subTitle}>
                                 Line Items ({order.items.length})
@@ -308,8 +341,7 @@ export default function OrdersLedgerTable({
               })}
             </TableBody>
           </Table>
-        </div>
-      )}
+        </div>      )}
     </div>
   );
 }

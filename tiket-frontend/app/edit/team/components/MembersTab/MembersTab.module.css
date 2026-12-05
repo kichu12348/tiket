@@ -152,109 +152,6 @@
   margin: 0;
 }
 
-/* Modal styles removed in favor of standard Modal component */
-
-.modalContent {
-  padding: 0.2rem;
-  overflow: hidden;
-}
-
-.modalHeaderStyle {
-  padding: 1rem;
-  padding-bottom: 0;
-}
-
-.modalScrollWrapper {
-  padding: 0.8rem;
-  max-height: calc(100vh - 180px);
-  overflow-y: auto;
-}
-
-.formBody {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-  padding: 1rem;
-}
-
-.formGroup {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.formGroup label {
-  font-size: 0.95rem;
-  font-weight: 500;
-  color: var(--color-text-primary);
-}
-
-.switchRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.switchRow label,
-.switchRow span {
-  font-size: 0.95rem;
-  font-weight: 500;
-  color: var(--color-text-primary);
-  margin: 0;
-}
-
-.input,
-.select {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 0.4rem 0.6rem;
-  border-radius: var(--radius-sm);
-  background-color: var(--bg-opacity-100);
-  border: 1px solid var(--color-border-light);
-  color: var(--color-text-primary);
-  font-size: 1rem;
-  font-family: inherit;
-  outline: none;
-  transition: border-color 0.2s;
-}
-
-.input:focus,
-.select:focus {
-  border-color: var(--color-border);
-}
-
-.select option {
-  background: var(--color-bg-base);
-}
-
-.footer {
-  display: flex;
-  gap: 0.5rem;
-  margin-top: 0.25rem;
-}
-
-.submitBtn {
-  flex: 1;
-  background: var(--color-text-primary);
-  color: var(--color-background);
-  border: none;
-  padding: 0.4rem;
-  border-radius: var(--radius-sm);
-  font-size: 0.95rem;
-  font-weight: 600;
-  font-family: inherit;
-  cursor: pointer;
-  transition: opacity 0.2s;
-}
-
-.submitBtn:hover {
-  opacity: 0.9;
-}
-
-.submitBtn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
 .displayTitle {
   font-size: 0.8rem;
   color: var(--text-muted);
@@ -285,9 +182,4 @@
   border-radius: 6px;
   font-size: 0.8rem;
   font-weight: 600;
-}
-
-.helpText {
-  font-size: 0.8rem;
-  color: var(--text-muted);
 }

@@ -11,6 +11,7 @@ import {
   Mail,
   IndianRupeeIcon,
   SquareKanban,
+  ScanLine,
 } from "lucide-react";
 import styles from "./SidebarNav.module.css";
 import { useSidebarStore } from "@/store/useSidebarStore";
@@ -53,6 +54,12 @@ export default function SidebarNav({ eventId }: SidebarNavProps) {
       path: `/edit/${eventId}/operations`,
       label: "Operations",
       icon: SquareKanban,
+    },
+    {
+      to: "/edit/$eventId/scan" as const,
+      path: `/edit/${eventId}/scan`,
+      label: "Scan",
+      icon: ScanLine,
     },
     {
       to: "/edit/$eventId/finance" as const,

@@ -27,7 +27,7 @@
 }
 
 .balanceValue {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 1.05rem;
   font-weight: 700;
   color: var(--text-primary);
@@ -61,7 +61,7 @@
 }
 
 .bankMeta {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 0.75rem;
   color: var(--text-muted);
 }
@@ -104,7 +104,7 @@
 }
 
 .monoInput {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .inputError {

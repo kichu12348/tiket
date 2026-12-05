@@ -34,7 +34,7 @@
 }
 
 .modalContent {
-  background: var(--color-soft-bg);
+  background: var(--surface-popover);
   backdrop-filter: blur(var(--blur-lg));
   border: 1px solid var(--color-border-light);
   border-radius: var(--radius-lg);

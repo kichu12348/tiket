@@ -1,4 +1,4 @@
-﻿import { getErrorMessage } from "@/lib/errors";
+import { getErrorMessage } from "@/lib/errors";
 import { useState, useEffect, useCallback } from "react";
 import {
   getTeamMembers,
@@ -11,11 +11,11 @@ import {
 } from "@/api/team";
 import type { TeamMember, EventRole, HostInvitation } from "@/types/team";
 import { toast } from "sonner";
-import { Plus, Trash2, Mail, Users, Link2, X } from "lucide-react";
+import { Plus, Trash2, Users, Link2, X } from "lucide-react";
 import styles from "./MembersTab.module.css";
 import { confirm } from "@/components/ConfirmModal";
-import Modal from "@/components/Modal";
-import Dropdown from "@/components/Dropdown";
+import InviteModal from "./components/InviteModal";
+import type { InviteFormValues } from "./components/InviteModal";
 import { Switch } from "@/components/ui/switch";
 
 const formatExpiry = (value: string) =>
@@ -30,11 +30,6 @@ export default function MembersTab({ eventId }: { eventId: string }) {
   const [invitations, setInvitations] = useState<HostInvitation[]>([]);
   const [inviteUrls, setInviteUrls] = useState<Record<string, string>>({});
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [email, setEmail] = useState("");
-  const [displayTitle, setDisplayTitle] = useState("");
-  const [isPublic, setIsPublic] = useState(true);
-  const [selectedRoleId, setSelectedRoleId] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
   const fetchData = useCallback(async () => {
@@ -47,7 +42,6 @@ export default function MembersTab({ eventId }: { eventId: string }) {
         setMembers(membersData);
         setRoles(rolesData);
         setInvitations(invitationsData);
-        setSelectedRoleId((previous) => previous || rolesData[0]?.id || "");
       })
       .catch((error: unknown) => {
         console.error(error);
@@ -85,17 +79,9 @@ export default function MembersTab({ eventId }: { eventId: string }) {
     return result;
   };
 
-  const handleInvite = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email || !selectedRoleId || isSubmitting) return;
-    setIsSubmitting(true);
+  const handleInvite = async (values: InviteFormValues) => {
     try {
-      const result = await sendInvitation({
-        email,
-        roleId: selectedRoleId,
-        isPublic,
-        displayTitle: displayTitle.trim() || undefined,
-      });
+      const result = await sendInvitation(values);
       if (result.emailSent) {
         toast.success(`Invitation sent to ${result.email}`);
       } else {
@@ -104,14 +90,9 @@ export default function MembersTab({ eventId }: { eventId: string }) {
         );
       }
       setIsModalOpen(false);
-      setEmail("");
-      setDisplayTitle("");
-      setIsPublic(true);
       void fetchData();
     } catch (error: unknown) {
       toast.error(getErrorMessage(error) || "Failed to invite member");
-    } finally {
-      setIsSubmitting(false);
     }
   };
 
@@ -318,109 +299,12 @@ export default function MembersTab({ eventId }: { eventId: string }) {
         </div>
       )}
 
-      <Modal
+      <InviteModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title="Invite Team Member"
-        width={465}
-        className={styles.modalContent}
-        headerClassName={styles.modalHeaderStyle}
-      >
-        <div className={styles.modalScrollWrapper}>
-          <div className={styles.formBody}>
-            <div className={styles.formGroup}>
-              <label>Email Address</label>
-              <div style={{ position: "relative" }}>
-                <Mail
-                  size={16}
-                  style={{
-                    position: "absolute",
-                    left: "10px",
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                    color: "var(--color-text-primary)",
-                  }}
-                />
-                <input
-                  type="email"
-                  className={styles.input}
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="teammate@example.com"
-                  style={{ paddingLeft: "32px" }}
-                  required
-                  data-testid="member-email-input"
-                />
-              </div>
-              <span className={styles.helpText}>
-                They will get an email with a link to accept. They can sign in
-                or create an account with this address.
-              </span>
-            </div>
-            <div className={styles.switchRow}>
-              <label>Assign Role</label>
-              <Dropdown
-                options={roles.map((role) => ({
-                  label: role.name,
-                  value: role.id,
-                }))}
-                value={selectedRoleId}
-                onChange={(val) => setSelectedRoleId(val as string)}
-                placeholder="Select a role"
-                btnWidth="maxContent"
-              />
-            </div>
-            {roles.length === 0 && (
-              <span
-                style={{
-                  fontSize: "0.8rem",
-                  color: "var(--status-warning)",
-                  marginTop: "-0.5rem",
-                }}
-              >
-                You need to create a Role first.
-              </span>
-            )}
-            <div className={styles.formGroup}>
-              <label htmlFor="invite-display-title">
-                Display Title (optional)
-              </label>
-              <input
-                id="invite-display-title"
-                type="text"
-                className={styles.input}
-                value={displayTitle}
-                onChange={(e) => setDisplayTitle(e.target.value)}
-                placeholder="e.g. Co-organizer"
-                maxLength={100}
-                data-testid="member-display-title-input"
-              />
-            </div>
-            <div className={styles.switchRow}>
-              <label htmlFor="invite-public-switch">
-                Show as Host on Event Page
-              </label>
-              <Switch
-                id="invite-public-switch"
-                checked={isPublic}
-                onCheckedChange={setIsPublic}
-                data-testid="invite-public-switch"
-              />
-            </div>
-            <div className={styles.footer}>
-              <button
-                type="submit"
-                className={styles.submitBtn}
-                onClick={handleInvite}
-                disabled={roles.length === 0 || isSubmitting}
-                data-testid="member-submit-btn"
-              >
-                Send Invite
-              </button>
-            </div>
-          </div>
-        </div>
-      </Modal>
+        roles={roles}
+        onSubmit={handleInvite}
+      />
     </div>
   );
 }

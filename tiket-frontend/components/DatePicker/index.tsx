@@ -38,6 +38,12 @@ export default function DatePicker({
   const selectedDate = date ? new Date(date) : null;
   const [viewDate, setViewDate] = useState(() => selectedDate || new Date());
 
+  // Always open on the month of the current value, not where it was last browsed.
+  const handleOpenChange = (open: boolean) => {
+    if (open) setViewDate(selectedDate || new Date());
+    setIsOpen(open);
+  };
+
   const today = startOfDay(new Date());
   const minDay =
     minDate && startOfDay(new Date(minDate)) > today
@@ -129,7 +135,7 @@ export default function DatePicker({
     isSameMonth(viewDate, minDay) || isBefore(viewDate, startOfMonth(minDay));
 
   return (
-    <PopoverPrimitive.Root open={isOpen} onOpenChange={setIsOpen}>
+    <PopoverPrimitive.Root open={isOpen} onOpenChange={handleOpenChange}>
       <PopoverPrimitive.Trigger asChild>
         <button
           type="button"

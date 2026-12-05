@@ -1,22 +1,20 @@
-﻿
-import { useCallback } from "react";
+﻿import { useCallback, useEffect, useRef, useState } from "react";
 import type { TicketDesignerLayer } from "../types";
 import type { StudioMode } from "../types";
+import {
+  EMPTY_GUIDES,
+  computeSnap,
+  getLayerBox,
+  type SnapGuides,
+} from "../utils/snapping";
 
-export type ResizeHandle =
-  | "nw"
-  | "n"
-  | "ne"
-  | "e"
-  | "se"
-  | "s"
-  | "sw"
-  | "w";
+export type ResizeHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 
 interface UseLayerInteractionParams {
   artboardW: number;
   artboardH: number;
   mode: StudioMode;
+  layers: TicketDesignerLayer[];
   setLayers: React.Dispatch<React.SetStateAction<TicketDesignerLayer[]>>;
   setSelectedLayerId: (id: string | null) => void;
 }
@@ -25,9 +23,16 @@ export function useLayerInteraction({
   artboardW,
   artboardH,
   mode,
+  layers,
   setLayers,
   setSelectedLayerId,
 }: UseLayerInteractionParams) {
+  const [snapGuides, setSnapGuides] = useState<SnapGuides>(EMPTY_GUIDES);
+  const layersRef = useRef(layers);
+  useEffect(() => {
+    layersRef.current = layers;
+  }, [layers]);
+
   // Move layer via drag
   const handleLayerMouseDown = useCallback(
     (
@@ -49,29 +54,38 @@ export function useLayerInteraction({
         const dx = (moveEvent.clientX - startMouseX) / effectiveScale;
         const dy = (moveEvent.clientY - startMouseY) / effectiveScale;
 
+        const current = layersRef.current.find((l) => l.id === layerId);
+        if (!current) return;
+        const box = getLayerBox(current);
+        const rawX = Math.max(
+          0,
+          Math.min(artboardW - box.width, Math.round(initialX + dx)),
+        );
+        const rawY = Math.max(
+          0,
+          Math.min(artboardH - box.height, Math.round(initialY + dy)),
+        );
+        const others = layersRef.current
+          .filter((l) => l.id !== layerId)
+          .map(getLayerBox);
+        const snapped = computeSnap(
+          { ...box, x: rawX, y: rawY },
+          others,
+          artboardW,
+          artboardH,
+          effectiveScale,
+        );
+
+        setSnapGuides(snapped.guides);
         setLayers((prev) =>
-          prev.map((l) => {
-            if (l.id !== layerId) return l;
-            const w = l.width || (l.type === "qr" ? l.size : 320);
-            const h = l.height || (l.type === "qr" ? l.size : 80);
-            const newX = Math.max(
-              0,
-              Math.min(artboardW - w, Math.round(initialX + dx)),
-            );
-            const newY = Math.max(
-              0,
-              Math.min(artboardH - h, Math.round(initialY + dy)),
-            );
-            return {
-              ...l,
-              x: newX,
-              y: newY,
-            };
-          }),
+          prev.map((l) =>
+            l.id === layerId ? { ...l, x: snapped.x, y: snapped.y } : l,
+          ),
         );
       };
 
       const onMouseUp = () => {
+        setSnapGuides(EMPTY_GUIDES);
         window.removeEventListener("mousemove", onMouseMove);
         window.removeEventListener("mouseup", onMouseUp);
       };
@@ -122,22 +136,34 @@ export function useLayerInteraction({
 
             // Horizontal pulling: only moves the targeted horizontal side
             if (handle === "e" || handle === "se" || handle === "ne") {
-              newW = Math.max(minW, Math.min(artboardW - startX, Math.round(startW + dx)));
+              newW = Math.max(
+                minW,
+                Math.min(artboardW - startX, Math.round(startW + dx)),
+              );
             } else if (handle === "w" || handle === "sw" || handle === "nw") {
               const rightEdge = startX + startW;
               const candidateX = Math.round(startX + dx);
-              const clampedX = Math.max(0, Math.min(rightEdge - minW, candidateX));
+              const clampedX = Math.max(
+                0,
+                Math.min(rightEdge - minW, candidateX),
+              );
               newX = clampedX;
               newW = rightEdge - clampedX;
             }
 
             // Vertical pulling: only moves the targeted vertical side
             if (handle === "s" || handle === "se" || handle === "sw") {
-              newH = Math.max(minH, Math.min(artboardH - startY, Math.round(startH + dy)));
+              newH = Math.max(
+                minH,
+                Math.min(artboardH - startY, Math.round(startH + dy)),
+              );
             } else if (handle === "n" || handle === "ne" || handle === "nw") {
               const bottomEdge = startY + startH;
               const candidateY = Math.round(startY + dy);
-              const clampedY = Math.max(0, Math.min(bottomEdge - minH, candidateY));
+              const clampedY = Math.max(
+                0,
+                Math.min(bottomEdge - minH, candidateY),
+              );
               newY = clampedY;
               newH = bottomEdge - clampedY;
             }
@@ -194,5 +220,6 @@ export function useLayerInteraction({
   return {
     handleLayerMouseDown,
     handleResizeMouseDown,
+    snapGuides,
   };
 }

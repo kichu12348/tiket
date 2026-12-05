@@ -76,24 +76,23 @@ const mockSummary: OperationsSummary = {
 };
 
 describe("OperationsStats Component", () => {
-  test("renders 4-card KPI grid with accurate calculations", () => {
+  test("renders the KPI cards with accurate calculations", () => {
     render(<OperationsStats summary={mockSummary} />);
 
-    // KPI 1: Total Checked In
-    expect(screen.getByText("Total Checked In")).toBeDefined();
+    // KPI 1: Checked In
+    expect(screen.getByText("Checked In")).toBeDefined();
     expect(screen.getByText("40")).toBeDefined();
-    expect(screen.getByText("/ 100 total")).toBeDefined();
+    expect(screen.getByText("of 100")).toBeDefined();
     expect(screen.getByText("40%")).toBeDefined();
 
-    // KPI 2: Checked In Today
-    expect(screen.getByText("Checked In Today")).toBeDefined();
-    expect(screen.getByText("25")).toBeDefined();
+    // Checked-in-today is no longer a separate card
+    expect(screen.queryByText("Checked In Today")).toBeNull();
 
-    // KPI 3: Remaining Arrivals (100 - 40 = 60)
+    // KPI 2: Remaining Arrivals (100 - 40 = 60)
     expect(screen.getByText("Remaining Arrivals")).toBeDefined();
     expect(screen.getByText("60")).toBeDefined();
 
-    // KPI 4: Pending Approvals
+    // KPI 3: Pending Approvals
     expect(screen.getByText("Pending Approvals")).toBeDefined();
     expect(screen.getByText("5")).toBeDefined();
   });
@@ -126,7 +125,7 @@ describe("OperationsStats Component", () => {
 
   test("handles empty/null summary safely", () => {
     render(<OperationsStats summary={null} />);
-    expect(screen.getByText("Total Checked In")).toBeDefined();
-    expect(screen.getByText("No ticket tier data available")).toBeDefined();
+    expect(screen.getByText("Checked In")).toBeDefined();
+    expect(screen.queryByText("Check-In Progress by Ticket Tier")).toBeNull();
   });
 });

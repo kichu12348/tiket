@@ -598,4 +598,23 @@ describe("TicketDesignStudio (MakeMyPass Caliber)", () => {
     expect(payload.templateConfig?.layers[1].fontStyle).toBe("italic");
     expect(payload.templateConfig?.layers[1].textDecoration).toBe("underline");
   });
-});
+  test("shows snap guides while dragging a layer and clears them on release", async () => {
+    render(
+      <TicketDesignStudio
+        eventId="evt-test-101"
+        ticket={mockSampleTicket}
+      />,
+    );
+    const layerBox = screen.getByTestId("layer-box-l-init-name");
+    expect(screen.queryByTestId("snap-guide-v-0")).toBeNull();
+    // Drag far left so the layer's left edge lands on the artboard edge
+    fireEvent.mouseDown(layerBox, { clientX: 500, clientY: 200 });
+    fireEvent.mouseMove(window, { clientX: 0, clientY: 200 });
+    await waitFor(() => {
+      expect(screen.getByTestId("snap-guide-v-0")).toBeDefined();
+    });
+    fireEvent.mouseUp(window);
+    await waitFor(() => {
+      expect(screen.queryByTestId("snap-guide-v-0")).toBeNull();
+    });
+  });});

@@ -1,0 +1,103 @@
+/*
+ * Shared "table on desktop, card list on mobile" behaviour for the finance
+ * ledgers. The markup stays a real <table>; below the breakpoint each row
+ * becomes a two-column card and every cell shows its `data-label`.
+ */
+
+@media (max-width: 760px) {
+  .table,
+  .body {
+    display: block;
+    width: 100%;
+  }
+
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  /* Keep headers available to assistive tech, hide them visually. */
+  .head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .body > .row {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem 1rem;
+    padding: 0.9rem 1rem;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: var(--color-soft-bg-subtle);
+  }
+
+  .body > .row > .cell {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    white-space: normal;
+    overflow: visible;
+    max-width: none;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  .body > .row > .cell[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.2rem;
+    font-family: inherit;
+    font-size: 0.68rem;
+    font-weight: var(--font-weight-medium);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  /* First line of the card: who / what the row is about. */
+  .body > .row > .cellTitle {
+    order: -2;
+    grid-column: 1 / -1;
+    padding-right: 2.25rem;
+  }
+
+  .body > .row > .cellFull {
+    grid-column: 1 / -1;
+  }
+
+  .body > .row > .cellAction {
+    grid-column: 1 / -1;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  /* Small control pinned to the card's top-right corner. */
+  .body > .row > .cellCorner {
+    position: absolute;
+    top: 0.6rem;
+    right: 0.6rem;
+    z-index: 1;
+  }
+
+  .body > .expanded {
+    display: block;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: var(--color-soft-bg-subtle);
+  }
+
+  .body > .expanded > .cell {
+    display: block;
+    padding: 0.85rem 1rem;
+    white-space: normal;
+  }
+}

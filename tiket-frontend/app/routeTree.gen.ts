@@ -26,6 +26,7 @@ import { Route as EditEventIdFinanceRouteImport } from './routes/edit.$eventId.f
 import { Route as EditEventIdFormsRouteImport } from './routes/edit.$eventId.forms'
 import { Route as EditEventIdOperationsRouteImport } from './routes/edit.$eventId.operations'
 import { Route as EditEventIdOverviewRouteImport } from './routes/edit.$eventId.overview'
+import { Route as EditEventIdScanRouteImport } from './routes/edit.$eventId.scan'
 import { Route as EditEventIdSettingsRouteImport } from './routes/edit.$eventId.settings'
 import { Route as EditEventIdTeamRouteImport } from './routes/edit.$eventId.team'
 import { Route as EditEventIdTicketsRouteImport } from './routes/edit.$eventId.tickets'
@@ -115,6 +116,11 @@ const EditEventIdOverviewRoute = EditEventIdOverviewRouteImport.update({
   path: '/overview',
   getParentRoute: () => EditEventIdRoute,
 } as any)
+const EditEventIdScanRoute = EditEventIdScanRouteImport.update({
+  id: '/scan',
+  path: '/scan',
+  getParentRoute: () => EditEventIdRoute,
+} as any)
 const EditEventIdSettingsRoute = EditEventIdSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -148,6 +154,7 @@ export interface FileRoutesByFullPath {
   '/edit/$eventId/forms': typeof EditEventIdFormsRoute
   '/edit/$eventId/operations': typeof EditEventIdOperationsRoute
   '/edit/$eventId/overview': typeof EditEventIdOverviewRoute
+  '/edit/$eventId/scan': typeof EditEventIdScanRoute
   '/edit/$eventId/settings': typeof EditEventIdSettingsRoute
   '/edit/$eventId/team': typeof EditEventIdTeamRoute
   '/edit/$eventId/tickets': typeof EditEventIdTicketsRoute
@@ -169,6 +176,7 @@ export interface FileRoutesByTo {
   '/edit/$eventId/forms': typeof EditEventIdFormsRoute
   '/edit/$eventId/operations': typeof EditEventIdOperationsRoute
   '/edit/$eventId/overview': typeof EditEventIdOverviewRoute
+  '/edit/$eventId/scan': typeof EditEventIdScanRoute
   '/edit/$eventId/settings': typeof EditEventIdSettingsRoute
   '/edit/$eventId/team': typeof EditEventIdTeamRoute
   '/edit/$eventId/tickets': typeof EditEventIdTicketsRoute
@@ -192,6 +200,7 @@ export interface FileRoutesById {
   '/edit/$eventId/forms': typeof EditEventIdFormsRoute
   '/edit/$eventId/operations': typeof EditEventIdOperationsRoute
   '/edit/$eventId/overview': typeof EditEventIdOverviewRoute
+  '/edit/$eventId/scan': typeof EditEventIdScanRoute
   '/edit/$eventId/settings': typeof EditEventIdSettingsRoute
   '/edit/$eventId/team': typeof EditEventIdTeamRoute
   '/edit/$eventId/tickets': typeof EditEventIdTicketsRoute
@@ -216,6 +225,7 @@ export interface FileRouteTypes {
     | '/edit/$eventId/forms'
     | '/edit/$eventId/operations'
     | '/edit/$eventId/overview'
+    | '/edit/$eventId/scan'
     | '/edit/$eventId/settings'
     | '/edit/$eventId/team'
     | '/edit/$eventId/tickets'
@@ -237,6 +247,7 @@ export interface FileRouteTypes {
     | '/edit/$eventId/forms'
     | '/edit/$eventId/operations'
     | '/edit/$eventId/overview'
+    | '/edit/$eventId/scan'
     | '/edit/$eventId/settings'
     | '/edit/$eventId/team'
     | '/edit/$eventId/tickets'
@@ -259,6 +270,7 @@ export interface FileRouteTypes {
     | '/edit/$eventId/forms'
     | '/edit/$eventId/operations'
     | '/edit/$eventId/overview'
+    | '/edit/$eventId/scan'
     | '/edit/$eventId/settings'
     | '/edit/$eventId/team'
     | '/edit/$eventId/tickets'
@@ -398,6 +410,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EditEventIdOverviewRouteImport
       parentRoute: typeof EditEventIdRoute
     }
+    '/edit/$eventId/scan': {
+      id: '/edit/$eventId/scan'
+      path: '/scan'
+      fullPath: '/edit/$eventId/scan'
+      preLoaderRoute: typeof EditEventIdScanRouteImport
+      parentRoute: typeof EditEventIdRoute
+    }
     '/edit/$eventId/settings': {
       id: '/edit/$eventId/settings'
       path: '/settings'
@@ -430,6 +449,7 @@ interface EditEventIdRouteChildren {
   EditEventIdFormsRoute: typeof EditEventIdFormsRoute
   EditEventIdOperationsRoute: typeof EditEventIdOperationsRoute
   EditEventIdOverviewRoute: typeof EditEventIdOverviewRoute
+  EditEventIdScanRoute: typeof EditEventIdScanRoute
   EditEventIdSettingsRoute: typeof EditEventIdSettingsRoute
   EditEventIdTeamRoute: typeof EditEventIdTeamRoute
   EditEventIdTicketsRoute: typeof EditEventIdTicketsRoute
@@ -444,6 +464,7 @@ const EditEventIdRouteChildren: EditEventIdRouteChildren = {
   EditEventIdFormsRoute: EditEventIdFormsRoute,
   EditEventIdOperationsRoute: EditEventIdOperationsRoute,
   EditEventIdOverviewRoute: EditEventIdOverviewRoute,
+  EditEventIdScanRoute: EditEventIdScanRoute,
   EditEventIdSettingsRoute: EditEventIdSettingsRoute,
   EditEventIdTeamRoute: EditEventIdTeamRoute,
   EditEventIdTicketsRoute: EditEventIdTicketsRoute,

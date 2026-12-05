@@ -337,7 +337,7 @@ describe("Finance Module Components & Integration", () => {
   });
 
   describe("BankAccountCard", () => {
-    test("renders configured state with masked account, IFSC, UPI ID, and no Route badges", () => {
+    test("renders a compact configured state with bank, masked account, holder, and an edit action", () => {
       const onOpenModal = mock();
       const { getByText, queryByText } = render(
         <BankAccountCard
@@ -346,16 +346,13 @@ describe("Finance Module Components & Integration", () => {
         />,
       );
 
-      expect(getByText("Configured")).toBeDefined();
-      expect(getByText("Jane Doe")).toBeDefined();
-      expect(getByText("Current")).toBeDefined();
-      expect(getByText("HDFC Bank")).toBeDefined();
-      expect(getByText("•••• •••• 9012")).toBeDefined();
-      expect(getByText("HDFC0001234")).toBeDefined();
-      expect(getByText("jane@hdfcbank")).toBeDefined();
+      expect(getByText("HDFC Bank · •••• •••• 9012")).toBeDefined();
+      expect(getByText("Jane Doe · Current")).toBeDefined();
       expect(queryByText(/Razorpay Route/i)).toBeNull();
+      // Full details (IFSC, UPI) live in the edit modal, not on the page.
+      expect(queryByText("HDFC0001234")).toBeNull();
 
-      fireEvent.click(getByText("Edit Bank Details"));
+      fireEvent.click(getByText("Edit"));
       expect(onOpenModal).toHaveBeenCalled();
     });
 
@@ -365,9 +362,8 @@ describe("Finance Module Components & Integration", () => {
         <BankAccountCard bankAccount={null} onOpenModal={onOpenModal} />,
       );
 
-      expect(getByText("Bank Account Not Configured")).toBeDefined();
-      expect(getByText("Not Configured")).toBeDefined();
-      expect(queryByText("Configured")).toBeNull();
+      expect(getByText("No bank account yet")).toBeDefined();
+      expect(queryByText(/HDFC Bank/)).toBeNull();
 
       fireEvent.click(getByText("Add Bank Account"));
       expect(onOpenModal).toHaveBeenCalled();
@@ -480,27 +476,29 @@ describe("Finance Module Components & Integration", () => {
   });
 
   describe("FinanceCharts", () => {
-    test("renders Revenue & Net Payout Trend and Tier Breakdown", () => {
-      const { getByText } = render(
+    test("renders the net revenue chart and a collapsible tier breakdown", () => {
+      const { getByText, queryByText, getByTestId } = render(
         <FinanceCharts
           dailyRevenueSeries={mockFinanceData.dailyRevenueSeries}
           revenueByTier={mockFinanceData.revenueByTier}
-          grossRevenuePaise={250000}
-          netOrganizerRevenuePaise={210000}
-          platformFeesPaise={15000}
-          totalDiscountsPaise={10000}
         />,
       );
 
-      expect(getByText("Revenue & Net Payout Trend")).toBeDefined();
-      expect(getByText("Revenue by Tier & Fees")).toBeDefined();
+      expect(getByText("Net Revenue")).toBeDefined();
+      expect(queryByText("VIP Pass")).toBeNull();
+
+      const toggle = getByTestId("toggle-tier-breakdown");
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      fireEvent.click(toggle);
+
+      expect(toggle.getAttribute("aria-expanded")).toBe("true");
       expect(getByText("VIP Pass")).toBeDefined();
       expect(getByText("General Pass")).toBeDefined();
     });
   });
 
   describe("FinancePage Custodial Ledger & Flows", () => {
-    test("renders 4 KPI cards from finance.summary and pending refund requests badge", async () => {
+    test("renders balance and earnings cards from finance.summary and pending refund requests badge", async () => {
       const { getByText, getByTestId } = render(<FinancePage />);
 
       await waitFor(() => {
@@ -509,12 +507,12 @@ describe("Finance Module Components & Integration", () => {
 
       expect(getByText("Gross Sales")).toBeDefined();
       expect(getByText("Net Earnings")).toBeDefined();
-      expect(getByText("Refunds & Fees")).toBeDefined();
       expect(getByText("Available to Withdraw")).toBeDefined();
       expect(getByText("₹2,500.00")).toBeDefined();
       expect(getByText("₹2,100.00")).toBeDefined();
-      expect(getByText("₹400.00")).toBeDefined();
       expect(getByText("₹1,100.00")).toBeDefined();
+      // Fees and refunds are folded into the Net Earnings caption.
+      expect(getByText("After ₹150.00 fees, ₹250.00 refunded")).toBeDefined();
       expect(getByTestId("pending-refund-requests-badge").textContent).toBe("1");
     });
 

@@ -49,9 +49,10 @@
 }
 
 :root {
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-geist-sans: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-geist-mono: 'Geist Mono', monospace;
+  --font-sans:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-geist-sans: "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-geist-mono: "Geist Mono", monospace;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -217,14 +218,31 @@
   --color-text-secondary: #9ea0a5;
   --color-accent-orange: #f48a58;
   --color-accent-blue: #7693b8;
+  --color-snap-guide: #ec4899;
   --color-black: #000000;
 
   /* Landing Page Brand Gradient & Glass Tokens */
-  --brand-gradient: linear-gradient(92deg, #d946ef 0%, #ec4899 35%, #f97316 72%, #eab308 100%);
-  --brand-dot-gradient: linear-gradient(135deg, #ec4899 0%, #f97316 60%, #eab308 100%);
+  --brand-gradient: linear-gradient(
+    92deg,
+    #d946ef 0%,
+    #ec4899 35%,
+    #f97316 72%,
+    #eab308 100%
+  );
+  --brand-dot-gradient: linear-gradient(
+    135deg,
+    #ec4899 0%,
+    #f97316 60%,
+    #eab308 100%
+  );
   --landing-pill-bg: rgba(255, 255, 255, 0.035);
   --landing-pill-border: rgba(255, 255, 255, 0.08);
-  --landing-vignette: radial-gradient(circle at 50% 47%, rgba(10, 10, 12, 0.55) 0%, rgba(10, 10, 12, 0.15) 55%, rgba(10, 10, 12, 0.65) 100%);
+  --landing-vignette: radial-gradient(
+    circle at 50% 47%,
+    rgba(10, 10, 12, 0.55) 0%,
+    rgba(10, 10, 12, 0.15) 55%,
+    rgba(10, 10, 12, 0.65) 100%
+  );
   --ticket-notch-bg: #121216;
   --ticket-pass-bg: rgba(255, 255, 255, 0.04);
   --ticket-pass-border: rgba(255, 255, 255, 0.12);
@@ -236,9 +254,8 @@
   --text-amber-glow: #fcd34d;
   --text-emerald-glow: #34d399;
 
-
   --surface-base: #1c1c1e;
-  --surface-base-dd:#1c1c1edd;
+  --surface-base-dd: #1c1c1edd;
   --surface-hover: #2c2c2e;
   --border-subtle: #2c2c2e;
 

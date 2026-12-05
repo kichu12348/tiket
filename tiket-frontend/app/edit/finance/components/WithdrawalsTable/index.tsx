@@ -11,16 +11,19 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from "@/components/ui/select";
+import Dropdown from "@/components/Dropdown";
 import { Search, Copy, Check, Landmark } from "lucide-react";
 import { toast } from "sonner";
 import styles from "./WithdrawalsTable.module.css";
+import responsive from "@/components/ResponsiveTable/ResponsiveTable.module.css";
+
+const WITHDRAWAL_STATUS_OPTIONS: { label: string; value: string }[] = [
+  { label: "All Statuses", value: "all" },
+  { label: "Requested", value: "requested" },
+  { label: "Processing", value: "processing" },
+  { label: "Paid", value: "paid" },
+  { label: "Rejected", value: "rejected" },
+];
 
 export interface WithdrawalsTableProps {
   payouts: PayoutRequest[];
@@ -108,22 +111,21 @@ export default function WithdrawalsTable({
           />
         </div>
 
-        <Select value={statusFilter} onValueChange={onStatusFilterChange}>
-          <SelectTrigger
-            className={styles.statusSelectTrigger}
-            aria-label="Filter withdrawal status"
-            data-testid="withdrawals-status-filter"
-          >
-            <SelectValue placeholder="All Statuses" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Statuses</SelectItem>
-            <SelectItem value="requested">Requested</SelectItem>
-            <SelectItem value="processing">Processing</SelectItem>
-            <SelectItem value="paid">Paid</SelectItem>
-            <SelectItem value="rejected">Rejected</SelectItem>
-          </SelectContent>
-        </Select>
+        <div
+          className={styles.statusFilter}
+          role="group"
+          aria-label="Filter withdrawal status"
+          data-testid="withdrawals-status-filter"
+        >
+          <Dropdown<string>
+            options={WITHDRAWAL_STATUS_OPTIONS}
+            value={statusFilter}
+            onChange={onStatusFilterChange}
+            placeholder="All Statuses"
+            btnWidth="100%"
+            borderless
+          />
+        </div>
       </div>
 
       {payouts.length === 0 ? (
@@ -133,46 +135,56 @@ export default function WithdrawalsTable({
         </div>
       ) : (
         <div className={`${styles.tableWrapper} scrollbar`}>
-          <Table>
-            <TableHeader>
+          <Table className={responsive.table}>
+            <TableHeader className={responsive.head}>
               <TableRow className={styles.tableHeaderRow}>
                 <TableHead className={styles.tableHead}>Amount</TableHead>
                 <TableHead className={styles.tableHead}>Status</TableHead>
                 <TableHead className={styles.tableHead}>
-                  Bank Snapshot
-                </TableHead>
-                <TableHead className={styles.tableHead}>
                   UTR / Reference
                 </TableHead>
-                <TableHead className={styles.tableHead}>Notes</TableHead>
                 <TableHead className={styles.tableHead}>Requested</TableHead>
-                <TableHead className={styles.tableHead}>Processed</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className={responsive.body}>
               {payouts.map((payout) => {
                 const utr = payout.referenceNumber || null;
+                const note = payout.failureReason || payout.notes || null;
                 return (
-                  <TableRow key={payout.id} className={styles.tableRow}>
-                    <TableCell className={styles.amountCell}>
-                      {formatMoney(payout.amountPaise)}
-                    </TableCell>
-                    <TableCell>{renderStatusBadge(payout.status)}</TableCell>
-                    <TableCell>
-                      <div className={styles.bankCell}>
-                        <span className={styles.bankName}>
+                  <TableRow
+                    key={payout.id}
+                    className={`${styles.tableRow} ${responsive.row}`}
+                  >
+                    <TableCell
+                      className={`${responsive.cell} ${responsive.cellTitle}`}
+                    >
+                      <div className={styles.amountStack}>
+                        <span className={styles.amount}>
+                          {formatMoney(payout.amountPaise)}
+                        </span>
+                        <span className={styles.bankMeta}>
                           {payout.bankSnapshot.bankName} ·{" "}
                           {payout.bankSnapshot.maskedAccountNumber}
                         </span>
-                        <span className={styles.bankMeta}>
-                          {payout.bankSnapshot.ifscCode}
-                          {payout.bankSnapshot.upiId
-                            ? ` · ${payout.bankSnapshot.upiId}`
-                            : ""}
-                        </span>
                       </div>
                     </TableCell>
-                    <TableCell className={styles.fontMonoCell}>
+                    <TableCell
+                      className={responsive.cell}
+                      data-label="Status"
+                    >
+                      <div className={styles.statusStack}>
+                        {renderStatusBadge(payout.status)}
+                        {note && (
+                          <span className={styles.noteText} title={note}>
+                            {note}
+                          </span>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell
+                      className={`${styles.refCell} ${responsive.cell}`}
+                      data-label="UTR / Reference"
+                    >
                       {utr ? (
                         <div className={styles.utrCell}>
                           <span>{utr}</span>
@@ -195,22 +207,25 @@ export default function WithdrawalsTable({
                         "—"
                       )}
                     </TableCell>
-                    <TableCell className={styles.notesCell}>
-                      {payout.failureReason || payout.notes || "—"}
-                    </TableCell>
-                    <TableCell className={styles.dateCell}>
-                      {formatDateTime(payout.createdAt)}
-                    </TableCell>
-                    <TableCell className={styles.dateCell}>
-                      {formatDateTime(payout.processedAt)}
+                    <TableCell
+                      className={`${styles.dateCell} ${responsive.cell}`}
+                      data-label="Requested"
+                    >
+                      <div className={styles.statusStack}>
+                        <span>{formatDateTime(payout.createdAt)}</span>
+                        {payout.processedAt && (
+                          <span className={styles.noteText}>
+                            Processed {formatDateTime(payout.processedAt)}
+                          </span>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 );
               })}
             </TableBody>
           </Table>
-        </div>
-      )}
+        </div>      )}
     </div>
   );
 }

@@ -9,8 +9,8 @@ export interface ScanResultItem {
   ticketTier?: string;
   todayCheckInCount?: number;
   totalCheckIns?: number;
-  checkInDate?: string;
-  timestamp: string;
+  /** ISO timestamp of when the scan happened. */
+  scannedAt: string;
   undone?: boolean;
 }
 
@@ -28,13 +28,4 @@ export interface BarcodeDetectorInstance {
 export interface BarcodeDetectorConstructor {
   new (options?: { formats: string[] }): BarcodeDetectorInstance;
   getSupportedFormats?: () => Promise<string[]>;
-}
-
-export interface DoorScannerProps {
-  eventId?: string;
-  onScanChange?: () => void;
-  // Fallbacks for test suites or backwards compatibility
-  disabled?: boolean;
-  scan?: (value: string) => Promise<boolean | unknown>;
-  undoCheckIn?: (ticketId: string) => Promise<boolean>;
 }

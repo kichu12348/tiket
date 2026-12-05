@@ -99,9 +99,9 @@ function installSpies() {
     mockInviteHost: spyOn(teamApi, "inviteHost").mockImplementation(
       inviteHostImpl,
     ),
-    getMembers: spyOn(teamApi, "getTeamMembers").mockImplementation(async () => [
-      ...mockMembers,
-    ]),
+    getMembers: spyOn(teamApi, "getTeamMembers").mockImplementation(
+      async () => [...mockMembers],
+    ),
     getRoles: spyOn(teamApi, "getRoles").mockImplementation(async () => [role]),
     getInvitations: spyOn(teamApi, "getHostInvitations").mockImplementation(
       async () => [...mockInvitations],
@@ -179,7 +179,10 @@ describe("MembersTab", () => {
     fireEvent.click(screen.getByTestId("revoke-invitation-inv-1"));
 
     await waitFor(() => {
-      expect(spies.mockRevokeHostInvitation).toHaveBeenCalledWith(EVENT_ID, "inv-1");
+      expect(spies.mockRevokeHostInvitation).toHaveBeenCalledWith(
+        EVENT_ID,
+        "inv-1",
+      );
     });
     await waitFor(() => {
       expect(screen.queryByTestId("pending-invitation-inv-1")).toBeNull();
@@ -240,5 +243,45 @@ describe("MembersTab", () => {
         "Invitation sent to carol@example.com",
       );
     });
+  });
+
+  test("invite modal lets the host pick a role and blocks sending without an email", async () => {
+    const secondRole: EventRole = {
+      ...role,
+      id: "role-2",
+      name: "Door Staff",
+      permissions: ["scan_tickets"],
+    };
+    spies.getRoles.mockImplementation(async () => [role, secondRole]);
+    render(<MembersTab eventId={EVENT_ID} />);
+    fireEvent.click(await screen.findByTestId("invite-member-btn"));
+
+    const submit = (await screen.findByTestId(
+      "member-submit-btn",
+    )) as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    expect(
+      screen.getByTestId("invite-role-role-1").getAttribute("aria-checked"),
+    ).toBe("true");
+    expect(screen.getByText("Scan Tickets")).toBeDefined();
+
+    fireEvent.click(screen.getByTestId("invite-role-role-2"));
+    expect(
+      screen.getByTestId("invite-role-role-2").getAttribute("aria-checked"),
+    ).toBe("true");
+
+    fireEvent.change(screen.getByTestId("member-email-input"), {
+      target: { value: "dave@example.com" },
+    });
+    expect(submit.disabled).toBe(false);
+    fireEvent.click(submit);
+
+    await waitFor(() => {
+      expect(spies.mockInviteHost).toHaveBeenCalledTimes(1);
+    });
+    expect(spies.mockInviteHost.mock.calls[0]).toEqual([
+      EVENT_ID,
+      { email: "dave@example.com", roleId: "role-2", isPublic: true },
+    ]);
   });
 });

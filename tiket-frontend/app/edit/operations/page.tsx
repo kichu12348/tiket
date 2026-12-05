@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
-import { useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { useLiveEvent, useEventRevision } from "@/hooks/useLiveEvent";
-import { useLiveStore } from "@/store/useLiveStore";
 import { useAvailability } from "@/hooks/useAvailability";
 import { getAttendeeStats } from "@/api/attendees";
 import { fetchOperationsAttendees } from "@/api/operations";
@@ -9,9 +8,8 @@ import type { OperationsSummary, TierCheckInStat } from "@/types/operations";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { RotateCcw, QrCode, Clock } from "lucide-react";
+import { RotateCcw, UserCheck, Clock, ScanLine } from "lucide-react";
 import OperationsStats from "@/app/edit/operations/components/OperationsStats";
-import DoorScanner from "@/app/edit/operations/components/DoorScanner";
 import CheckInFeed from "@/app/edit/operations/components/CheckInFeed";
 import ApprovalsPanel from "@/app/edit/operations/components/ApprovalsPanel";
 import styles from "@/app/edit/operations/Operations.module.css";
@@ -23,13 +21,10 @@ export default function OperationsPage() {
   // Connect live WebSocket event listener
   useLiveEvent(eventId);
   const liveRevision = useEventRevision(eventId);
-  const liveConnected = useLiveStore(
-    (state) => state.connected || state.status === "live",
-  );
 
   // Manual refresh counter
   const [manualRefreshKey, setManualRefreshKey] = useState<number>(0);
-  const [activeTab, setActiveTab] = useState<string>("gate");
+  const [activeTab, setActiveTab] = useState<string>("checkins");
 
   // Availability tiers metadata for check-in rules (e.g. multi-day)
   const availability = useAvailability(eventId);
@@ -119,51 +114,42 @@ export default function OperationsPage() {
 
   return (
     <div className={styles.page}>
-      {/* Page Header */}
       <header className={styles.header}>
-        <div className={styles.headerTop}>
-          <div className={styles.titleArea}>
-            <h1 className={styles.title}>Event Operations</h1>
-            <p className={styles.subtitle}>
-              Real-time door check-in scanning, guest registration approvals,
-              and live attendance metrics.
-            </p>
-          </div>
+        <div className={styles.titleArea}>
+          <h1 className={styles.title}>Event Operations</h1>
+          <p className={styles.subtitle}>
+            Check guests in, approve registrations and track attendance.
+          </p>
+        </div>
 
-          <div className={styles.headerActions}>
-            <Badge
-              variant="outline"
-              className={styles.liveBadge}
-              data-status={liveConnected ? "live" : "polling"}
-            >
-              <span
-                className={liveConnected ? styles.pulseDot : styles.pollingDot}
-              />
-              <span>
-                {liveConnected ? "Live Sync Connected" : "Polling every 15s"}
-              </span>
-            </Badge>
+        <div className={styles.headerActions}>
+          <Button
+            variant="secondary"
+            onClick={handleRefresh}
+            className={styles.refreshBtn}
+            aria-label="Refresh operations data"
+          >
+            <RotateCcw
+              size={14}
+              className={isLoadingSummary ? "animate-spin" : ""}
+            />
+            <span>Refresh</span>
+          </Button>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleRefresh}
-              className={styles.refreshBtn}
-            >
-              <RotateCcw
-                size={14}
-                className={isLoadingSummary ? "animate-spin" : ""}
-              />
-              <span>Refresh</span>
-            </Button>
-          </div>
+          <Link
+            to="/edit/$eventId/scan"
+            params={{ eventId }}
+            className={styles.scanBtn}
+            data-testid="open-scanner-link"
+          >
+            <ScanLine size={15} />
+            <span>Scan Tickets</span>
+          </Link>
         </div>
       </header>
 
-      {/* Operations Summary KPI Grid & Tier Progress */}
       <OperationsStats summary={summary} loading={isLoadingSummary} />
 
-      {/* Main Tabs: Gate Check-in & Approvals */}
       <Tabs
         value={activeTab}
         onValueChange={setActiveTab}
@@ -171,12 +157,12 @@ export default function OperationsPage() {
       >
         <TabsList className={styles.tabsList}>
           <TabsTrigger
-            value="gate"
-            onClick={() => setActiveTab("gate")}
+            value="checkins"
+            onClick={() => setActiveTab("checkins")}
             className={styles.tabTrigger}
           >
-            <QrCode size={15} />
-            <span>Gate & Check-Ins</span>
+            <UserCheck size={15} />
+            <span>Check-Ins</span>
           </TabsTrigger>
           <TabsTrigger
             value="approvals"
@@ -193,19 +179,12 @@ export default function OperationsPage() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="gate" className={styles.tabContent}>
-          <div className={styles.gateGrid}>
-            <div className={styles.scannerColumn}>
-              <DoorScanner eventId={eventId} onScanChange={handleRefresh} />
-            </div>
-            <div className={styles.feedColumn}>
-              <CheckInFeed
-                eventId={eventId}
-                refreshKey={refreshKey}
-                onCheckInUpdated={handleRefresh}
-              />
-            </div>
-          </div>
+        <TabsContent value="checkins" className={styles.tabContent}>
+          <CheckInFeed
+            eventId={eventId}
+            refreshKey={refreshKey}
+            onCheckInUpdated={handleRefresh}
+          />
         </TabsContent>
 
         <TabsContent value="approvals" className={styles.tabContent}>

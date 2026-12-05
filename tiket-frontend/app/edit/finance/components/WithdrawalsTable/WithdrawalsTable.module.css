@@ -39,31 +39,28 @@
   color: var(--text-primary);
 }
 
-.statusSelectTrigger {
+.statusFilter {
   width: 180px;
-  height: 36px;
-  background: var(--color-soft-bg);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  font-size: 0.825rem;
-  color: var(--text-primary);
+  flex-shrink: 0;
 }
 
 .tableWrapper {
   overflow-x: auto;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
+  background: var(--color-soft-bg-subtle);
 }
 
 .tableHeaderRow {
   border-bottom: 1px solid var(--border-subtle);
-  background: var(--color-soft-bg-subtle);
+  background: transparent;
 }
 
 .tableHead {
-  color: var(--text-secondary);
-  font-size: 0.775rem;
+  color: var(--text-muted);
+  font-size: 0.7rem;
   font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
   padding: 0.75rem 0.85rem;
   white-space: nowrap;
 }
@@ -81,11 +78,35 @@
   background: var(--surface-hover);
 }
 
-.amountCell {
-  font-size: 0.875rem;
+.amountStack,
+.statusStack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.amount {
+  font-size: 0.925rem;
   font-weight: 600;
   color: var(--text-primary);
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.noteText {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.refCell {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -103,16 +124,8 @@
 }
 
 .bankMeta {
-  font-family: var(--font-mono);
   font-size: 0.75rem;
   color: var(--text-muted);
-  white-space: nowrap;
-}
-
-.fontMonoCell {
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  color: var(--text-secondary);
   white-space: nowrap;
 }
 
@@ -138,15 +151,6 @@
 .copyBtn:hover {
   color: var(--text-primary);
   background: var(--color-item-hover);
-}
-
-.notesCell {
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-  max-width: 220px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .dateCell {
@@ -194,4 +198,36 @@
 
 .emptyIcon {
   color: var(--text-muted);
+}
+
+@media (max-width: 760px) {
+  .noteText {
+    max-width: none;
+    white-space: normal;
+  }
+
+  .tableWrapper {
+    overflow: visible;
+    background: transparent;
+    border-radius: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .searchWrapper {
+    flex: none;
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+  }
+
+  .statusFilter {
+  width: 180px;
+  flex-shrink: 0;
+}
 }

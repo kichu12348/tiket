@@ -20,6 +20,8 @@ interface DropdownProps<T> {
   triggerClassName?: string;
   popoverClassName?: string;
   variant?: "default" | "dark";
+  /** Drops the trigger and popover borders. */
+  borderless?: boolean;
   popoverPosition?: "top" | "bottom";
   popoverAlign?: "left" | "right";
   renderTriggerContent?: (
@@ -45,6 +47,7 @@ export default function Dropdown<T>({
   triggerClassName,
   popoverClassName,
   variant = "default",
+  borderless = false,
   popoverPosition = "bottom",
   popoverAlign = "left",
   renderTriggerContent,
@@ -67,6 +70,7 @@ export default function Dropdown<T>({
   const triggerClasses = [
     styles.triggerBtn,
     variant === "dark" ? styles.darkTrigger : "",
+    borderless ? styles.borderlessTrigger : "",
     triggerClassName || "",
   ]
     .filter(Boolean)

@@ -40,12 +40,12 @@
 }
 
 .summaryMono {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
 }
 
 .summaryHighlight {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-weight: 700;
   color: var(--status-warning);
 }
@@ -88,7 +88,7 @@
 }
 
 .monoInput {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .inputError {

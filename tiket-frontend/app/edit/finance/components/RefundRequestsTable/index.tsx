@@ -12,16 +12,19 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from "@/components/ui/select";
+import Dropdown from "@/components/Dropdown";
 import Modal from "@/components/Modal";
 import { Search, Check, X, Inbox } from "lucide-react";
 import styles from "./RefundRequestsTable.module.css";
+import responsive from "@/components/ResponsiveTable/ResponsiveTable.module.css";
+
+const REFUND_STATUS_OPTIONS: { label: string; value: string }[] = [
+  { label: "All Statuses", value: "all" },
+  { label: "Pending", value: "pending" },
+  { label: "Approved", value: "approved" },
+  { label: "Processed", value: "processed" },
+  { label: "Rejected", value: "rejected" },
+];
 
 export interface RefundRequestsTableProps {
   requests: RefundRequestItem[];
@@ -144,22 +147,21 @@ export default function RefundRequestsTable({
           />
         </div>
 
-        <Select value={statusFilter} onValueChange={onStatusFilterChange}>
-          <SelectTrigger
-            className={styles.statusSelectTrigger}
-            aria-label="Filter refund request status"
-            data-testid="refund-requests-status-filter"
-          >
-            <SelectValue placeholder="All Statuses" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Statuses</SelectItem>
-            <SelectItem value="pending">Pending</SelectItem>
-            <SelectItem value="approved">Approved</SelectItem>
-            <SelectItem value="processed">Processed</SelectItem>
-            <SelectItem value="rejected">Rejected</SelectItem>
-          </SelectContent>
-        </Select>
+        <div
+          className={styles.statusFilter}
+          role="group"
+          aria-label="Filter refund request status"
+          data-testid="refund-requests-status-filter"
+        >
+          <Dropdown<string>
+            options={REFUND_STATUS_OPTIONS}
+            value={statusFilter}
+            onChange={onStatusFilterChange}
+            placeholder="All Statuses"
+            btnWidth="100%"
+            borderless
+          />
+        </div>
       </div>
 
       {requests.length === 0 ? (
@@ -169,11 +171,10 @@ export default function RefundRequestsTable({
         </div>
       ) : (
         <div className={`${styles.tableWrapper} scrollbar`}>
-          <Table>
-            <TableHeader>
+          <Table className={responsive.table}>
+            <TableHeader className={responsive.head}>
               <TableRow className={styles.tableHeaderRow}>
                 <TableHead className={styles.tableHead}>Attendee</TableHead>
-                <TableHead className={styles.tableHead}>Ticket Tier</TableHead>
                 <TableHead className={styles.tableHead}>Amount</TableHead>
                 <TableHead className={styles.tableHead}>Reason</TableHead>
                 <TableHead className={styles.tableHead}>Status</TableHead>
@@ -181,13 +182,18 @@ export default function RefundRequestsTable({
                 <TableHead className={styles.tableHeadRight}>Actions</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className={responsive.body}>
               {requests.map((req) => {
                 const isBusy = decidingRequestId === req.id;
                 const isPending = req.status === "pending";
                 return (
-                  <TableRow key={req.id} className={styles.tableRow}>
-                    <TableCell>
+                  <TableRow
+                    key={req.id}
+                    className={`${styles.tableRow} ${responsive.row}`}
+                  >
+                    <TableCell
+                      className={`${responsive.cell} ${responsive.cellTitle}`}
+                    >
                       <div className={styles.buyerCell}>
                         <span className={styles.buyerName}>
                           {req.attendee.name}
@@ -197,24 +203,40 @@ export default function RefundRequestsTable({
                         </span>
                       </div>
                     </TableCell>
-                    <TableCell>
-                      <Badge variant="secondary" className={styles.tierBadge}>
-                        {req.ticketTypeName}
-                      </Badge>
+                    <TableCell
+                      className={`${styles.amountCell} ${responsive.cell}`}
+                      data-label="Amount"
+                    >
+                      <div className={styles.amountStack}>
+                        <span>{formatMoney(req.amountPaise)}</span>
+                        <span className={styles.tierText}>
+                          {req.ticketTypeName}
+                        </span>
+                      </div>
                     </TableCell>
-                    <TableCell className={styles.amountCell}>
-                      {formatMoney(req.amountPaise)}
-                    </TableCell>
-                    <TableCell className={styles.reasonCell}>
+                    <TableCell
+                      className={`${styles.reasonCell} ${responsive.cell} ${responsive.cellFull}`}
+                      data-label="Reason"
+                    >
                       <span title={req.reason || ""}>
                         {req.reason || "No reason provided"}
                       </span>
                     </TableCell>
-                    <TableCell>{renderStatusBadge(req.status)}</TableCell>
-                    <TableCell className={styles.dateCell}>
+                    <TableCell
+                      className={responsive.cell}
+                      data-label="Status"
+                    >
+                      {renderStatusBadge(req.status)}
+                    </TableCell>
+                    <TableCell
+                      className={`${styles.dateCell} ${responsive.cell}`}
+                      data-label="Requested"
+                    >
                       {formatDate(req.createdAt)}
                     </TableCell>
-                    <TableCell className={styles.actionCell}>
+                    <TableCell
+                      className={`${styles.actionCell} ${responsive.cell} ${responsive.cellAction}`}
+                    >
                       {isPending && canManageRefunds ? (
                         <div className={styles.actionButtons}>
                           <Button
@@ -254,7 +276,6 @@ export default function RefundRequestsTable({
           </Table>
         </div>
       )}
-
       <Modal
         isOpen={Boolean(pendingDecision)}
         onClose={closeConfirmation}

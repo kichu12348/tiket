@@ -1,4 +1,4 @@
-﻿
+
 import { useState, useEffect, useMemo } from "react";
 import type { OperationsAttendee } from "@/types/operations";
 import { fetchOperationsAttendees, toggleManualCheckIn } from "@/api/operations";
@@ -13,13 +13,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import Dropdown from "@/components/Dropdown";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Search, Check, RotateCcw, Loader2, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -31,6 +25,14 @@ import {
   type StatusFilterType,
 } from "./functions/checkInHelpers";
 import styles from "./CheckInFeed.module.css";
+import responsive from "@/components/ResponsiveTable/ResponsiveTable.module.css";
+
+const STATUS_OPTIONS: { label: string; value: StatusFilterType }[] = [
+  { label: "All", value: "all" },
+  { label: "Checked In", value: "checked_in" },
+  { label: "Checked In Today", value: "checked_in_today" },
+  { label: "Not Checked In", value: "not_checked_in" },
+];
 
 export interface CheckInFeedProps {
   eventId: string;
@@ -132,18 +134,12 @@ export default function CheckInFeed({
   return (
     <div className={styles.container}>
       <div className={styles.header}>
-        <div className={styles.titleRow}>
-          <h3 className={styles.title}>Attendee Check-In Feed</h3>
-          <Badge variant="secondary" className="text-xs">
-            {attendees.length} Total Attendees
-          </Badge>
-        </div>
-        <p className={styles.subtitle}>
-          Search and manage manual gate check-ins in real time.
-        </p>
+        <h3 className={styles.title}>Attendee Check-In</h3>
+        <span className={styles.count}>
+          {attendees.length} {attendees.length === 1 ? "attendee" : "attendees"}
+        </span>
       </div>
 
-      {/* Search & Status Filters */}
       <div className={styles.controlsRow}>
         <div className={styles.searchWrapper}>
           <Search size={16} className={styles.searchIcon} />
@@ -155,63 +151,63 @@ export default function CheckInFeed({
           />
         </div>
 
-        <div className={styles.filterWrapper}>
-          <Select
+        <div
+          className={styles.filterWrapper}
+          role="group"
+          aria-label="Filter by check-in status"
+        >
+          <Dropdown<StatusFilterType>
+            borderless
+            options={STATUS_OPTIONS}
             value={statusFilter}
-            onValueChange={(val) => setStatusFilter(val as StatusFilterType)}
-          >
-            <SelectTrigger className="h-[38px] text-xs">
-              <SelectValue placeholder="Status Filter" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All</SelectItem>
-              <SelectItem value="checked_in">Checked In</SelectItem>
-              <SelectItem value="checked_in_today">Checked In Today</SelectItem>
-              <SelectItem value="not_checked_in">Not Checked In</SelectItem>
-            </SelectContent>
-          </Select>
+            onChange={setStatusFilter}
+            placeholder="Status"
+            btnWidth="100%"
+          />
         </div>
       </div>
 
-      {/* Attendees Table */}
       <div className={styles.tableWrapper}>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Attendee</TableHead>
-              <TableHead>Ticket Code</TableHead>
-              <TableHead>Tier</TableHead>
-              <TableHead>Check-In Status</TableHead>
-              <TableHead className="text-right">Action</TableHead>
+        <Table className={responsive.table}>
+          <TableHeader className={responsive.head}>
+            <TableRow className={styles.headerRow}>
+              <TableHead className={styles.tableHead}>Attendee</TableHead>
+              <TableHead className={styles.tableHead}>Ticket</TableHead>
+              <TableHead className={styles.tableHead}>Status</TableHead>
+              <TableHead className={styles.tableHeadRight}>Action</TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody className={responsive.body}>
             {isLoading ? (
               [1, 2, 3, 4, 5].map((i) => (
-                <TableRow key={i}>
-                  <TableCell>
+                <TableRow
+                  key={i}
+                  className={`${styles.tableRow} ${responsive.row}`}
+                >
+                  <TableCell
+                    className={`${responsive.cell} ${responsive.cellTitle}`}
+                  >
                     <Skeleton className="h-4 w-28 mb-1" />
                     <Skeleton className="h-3 w-40" />
                   </TableCell>
-                  <TableCell>
-                    <Skeleton className="h-6 w-24 rounded-md" />
-                  </TableCell>
-                  <TableCell>
-                    <Skeleton className="h-5 w-16 rounded-md" />
-                  </TableCell>
-                  <TableCell>
+                  <TableCell className={responsive.cell}>
                     <Skeleton className="h-5 w-24 rounded-md" />
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className={responsive.cell}>
+                    <Skeleton className="h-5 w-24 rounded-md" />
+                  </TableCell>
+                  <TableCell
+                    className={`${styles.actionCell} ${responsive.cell} ${responsive.cellAction}`}
+                  >
                     <Skeleton className="h-8 w-20 ml-auto rounded-md" />
                   </TableCell>
                 </TableRow>
               ))
             ) : displayedAttendees.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={5}>
+              <TableRow className={styles.emptyRow}>
+                <TableCell colSpan={4}>
                   <div className={styles.emptyState}>
-                    <Users size={28} className="text-muted-foreground mb-1" />
+                    <Users size={28} className={styles.emptyIcon} />
                     <p className={styles.emptyTitle}>No attendees found</p>
                     <p className={styles.emptySubtitle}>
                       {search || statusFilter !== "all"
@@ -229,9 +225,13 @@ export default function CheckInFeed({
                 const isToggling = togglingId === attendee.id;
 
                 return (
-                  <TableRow key={attendee.id}>
-                    {/* Attendee Name & Email */}
-                    <TableCell>
+                  <TableRow
+                    key={attendee.id}
+                    className={`${styles.tableRow} ${responsive.row}`}
+                  >
+                    <TableCell
+                      className={`${responsive.cell} ${responsive.cellTitle}`}
+                    >
                       <div className={styles.attendeeCell}>
                         <span className={styles.attendeeName}>
                           {attendee.user?.name || "Guest Attendee"}
@@ -242,22 +242,24 @@ export default function CheckInFeed({
                       </div>
                     </TableCell>
 
-                    {/* Monospace Ticket Code */}
-                    <TableCell>
-                      <span className={styles.ticketCode}>
-                        {attendee.qrCode || attendee.id}
-                      </span>
+                    <TableCell
+                      className={responsive.cell}
+                      data-label="Ticket"
+                    >
+                      <div className={styles.ticketCell}>
+                        <Badge variant="secondary" className={styles.tierBadge}>
+                          {tier}
+                        </Badge>
+                        <span className={styles.ticketCode}>
+                          {attendee.qrCode || attendee.id}
+                        </span>
+                      </div>
                     </TableCell>
 
-                    {/* Ticket Tier */}
-                    <TableCell>
-                      <Badge variant="secondary" className="text-xs">
-                        {tier}
-                      </Badge>
-                    </TableCell>
-
-                    {/* Check-In Status */}
-                    <TableCell>
+                    <TableCell
+                      className={responsive.cell}
+                      data-label="Status"
+                    >
                       {todayChecked ? (
                         <Badge className={styles.statusBadgeSuccess}>
                           <Check size={12} />
@@ -275,8 +277,9 @@ export default function CheckInFeed({
                       )}
                     </TableCell>
 
-                    {/* Action Button */}
-                    <TableCell className="text-right">
+                    <TableCell
+                      className={`${styles.actionCell} ${responsive.cell} ${responsive.cellAction}`}
+                    >
                       {todayChecked ? (
                         <Button
                           variant="secondary"

@@ -23,6 +23,7 @@ const TAB_PERMISSIONS: Record<string, string | string[]> = {
   tickets: "manage_tickets",
   attendees: ["view_guests", "manage_guests"],
   operations: ["scan_tickets", "view_payments", "manage_refunds"],
+  scan: "scan_tickets",
   forms: "manage_forms",
   emails: "manage_emails",
   team: "manage_team",

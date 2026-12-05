@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { ExternalLink } from "lucide-react";
 import { toast } from "sonner";
@@ -100,6 +99,7 @@ export default function TicketDesignStudio({
     artboardW: design.canvasWidth,
     artboardH: design.canvasHeight,
     mode,
+    layers: design.layers,
     setLayers: design.setLayers,
     setSelectedLayerId: design.setSelectedLayerId,
   });
@@ -336,6 +336,7 @@ export default function TicketDesignStudio({
             canvasHeight={design.canvasHeight}
             layers={design.layers}
             selectedLayerId={design.selectedLayerId}
+            snapGuides={interaction.snapGuides}
             ticketName={settings.name || "General Admission"}
             eventTitle={eventTitle}
             isSaving={isSaving}

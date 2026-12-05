@@ -1,0 +1,190 @@
+/* ── Modal shell (overrides the shared Modal defaults) ── */
+.shell {
+  padding: 0;
+  gap: 0;
+  max-height: min(88vh, 720px);
+  overflow: hidden;
+}
+
+.header {
+  padding: 1.15rem 1.25rem 0.9rem;
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  padding: 1.1rem 1.25rem 1.25rem;
+  max-height: min(calc(88vh - 150px), 570px);
+  overflow-y: auto;
+}
+
+.intro {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+/* ── Fields ── */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.label {
+  font-size: 0.85rem;
+  font-weight: var(--font-weight-medium);
+  color: var(--text-secondary);
+}
+
+.input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-soft-bg-subtle);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-size: 1rem;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.input::placeholder {
+  color: var(--text-muted);
+}
+
+.input:focus {
+  border-color: var(--border-strong);
+}
+
+.inputWithIcon {
+  position: relative;
+}
+
+.inputWithIcon .input {
+  padding-left: 2.35rem;
+}
+
+.inputIcon {
+  position: absolute;
+  left: 0.8rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.warning {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--status-warning);
+}
+
+/* ── Selectable rows (role picker, switch row) ── */
+.roleList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.roleOption,
+.switchRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-soft-bg-subtle);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.roleOption:hover,
+.switchRow:hover {
+  background: var(--color-soft-bg);
+}
+
+.roleOptionActive {
+  background: var(--color-soft-bg-active);
+}
+
+.optionText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.optionTitle {
+  font-size: 0.925rem;
+  font-weight: var(--font-weight-medium);
+  color: var(--text-primary);
+}
+
+.optionDesc {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+/* ── Footer ── */
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-opacity-30);
+  backdrop-filter: blur(var(--blur-md));
+  flex-shrink: 0;
+}
+
+.primaryBtn,
+.secondaryBtn {
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 1rem;
+  font-size: 0.925rem;
+  font-weight: var(--font-weight-medium);
+  font-family: inherit;
+  cursor: pointer;
+  transition:
+    opacity 0.2s,
+    background 0.2s;
+}
+
+.primaryBtn {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+}
+
+.primaryBtn:hover {
+  opacity: 0.9;
+}
+
+.primaryBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.secondaryBtn {
+  background: var(--color-soft-bg);
+  color: var(--color-text-soft);
+}
+
+.secondaryBtn:hover {
+  background: var(--color-soft-bg-hover);
+}

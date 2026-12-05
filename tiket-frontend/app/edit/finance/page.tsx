@@ -8,19 +8,12 @@ import { formatMoney } from "@/lib/money";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from "@/components/ui/select";
+import Dropdown from "@/components/Dropdown";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   CircleDollarSign,
   Wallet,
   TrendingUp,
-  Receipt,
   RotateCcw,
   Download,
   ArrowUpRight,
@@ -34,6 +27,12 @@ import WithdrawalsTable from "@/app/edit/finance/components/WithdrawalsTable";
 import WithdrawModal from "@/app/edit/finance/components/WithdrawModal";
 import ManualRefundModal from "@/app/edit/finance/components/ManualRefundModal";
 import styles from "@/app/edit/finance/FinancePage.module.css";
+
+const DATE_RANGE_OPTIONS: { label: string; value: DateRangeOption }[] = [
+  { label: "Last 7 Days", value: "7d" },
+  { label: "Last 30 Days", value: "30d" },
+  { label: "All Time", value: "all" },
+];
 
 export default function FinancePage() {
   const routeParams = useParams({ strict: false });
@@ -76,7 +75,6 @@ export default function FinancePage() {
     setSearchQuery,
     statusFilter,
     setStatusFilter,
-    isLiveConnected,
     refresh,
     saveBankAccount,
     exportCsv,
@@ -90,8 +88,13 @@ export default function FinancePage() {
       ? "No available balance to withdraw"
       : undefined;
 
-  const refundsAndFeesPaise =
-    summary.totalRefundedPaise + summary.platformFeesPaise;
+  const netBreakdown = [
+    `${formatMoney(summary.platformFeesPaise)} fees`,
+    summary.taxesPaise > 0 ? `${formatMoney(summary.taxesPaise)} taxes` : null,
+    `${formatMoney(summary.totalRefundedPaise)} refunded`,
+  ]
+    .filter(Boolean)
+    .join(", ");
 
   return (
     <div className={styles.container}>
@@ -100,68 +103,75 @@ export default function FinancePage() {
         <div className={styles.headerContent}>
           <div className={styles.titleRow}>
             <h1 className={styles.title}>Finance & Payouts</h1>
-            {isLiveConnected && (
-              <span className={styles.liveBadge}>
-                <span className={styles.liveDot} />
-                Live Sync
-              </span>
-            )}
           </div>
           <p className={styles.subtitle}>
-            Custodial ledger of ticket revenue, refunds, and bank withdrawals.
+            Revenue, refunds and payouts for this event.
           </p>
         </div>
 
-        <div className={styles.headerActionsGroup}>
-          <div className={styles.headerActions}>
-            <Select
+        <div className={styles.headerActions}>
+          <div
+            className={styles.dateFilter}
+            role="group"
+            aria-label="Filter date range"
+            data-testid="finance-date-range-select"
+          >
+            <Dropdown<DateRangeOption>
+              options={DATE_RANGE_OPTIONS}
               value={dateRangeFilter}
-              onValueChange={(val) =>
-                setDateRangeFilter(val as DateRangeOption)
-              }
-            >
-              <SelectTrigger
-                className={styles.dateFilterTrigger}
-                aria-label="Filter date range"
-                data-testid="finance-date-range-select"
-              >
-                <SelectValue placeholder="Date range" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="7d">Last 7 Days</SelectItem>
-                <SelectItem value="30d">Last 30 Days</SelectItem>
-                <SelectItem value="all">All Time</SelectItem>
-              </SelectContent>
-            </Select>
+              onChange={setDateRangeFilter}
+              placeholder="Date range"
+              btnWidth="100%"
+              borderless
+            />
+          </div>
 
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => void refresh()}
-              disabled={isLoading}
-              className={styles.actionButton}
-              aria-label="Refresh financial data"
-              data-testid="refresh-finance-btn"
-            >
-              <RotateCcw
-                size={14}
-                className={isLoading ? styles.spinning : ""}
-              />
-              <span>Refresh</span>
-            </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => void refresh()}
+            disabled={isLoading}
+            className={styles.actionButton}
+            aria-label="Refresh financial data"
+            data-testid="refresh-finance-btn"
+          >
+            <RotateCcw size={14} className={isLoading ? styles.spinning : ""} />
+            <span className={styles.actionLabel}>Refresh</span>
+          </Button>
 
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={exportCsv}
-              className={styles.actionButton}
-              aria-label="Export paid orders and earnings summary to CSV"
-              data-testid="export-csv-btn"
-            >
-              <Download size={14} />
-              <span>Export CSV</span>
-            </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={exportCsv}
+            className={styles.actionButton}
+            aria-label="Export paid orders and earnings summary to CSV"
+            data-testid="export-csv-btn"
+          >
+            <Download size={14} />
+            <span className={styles.actionLabel}>Export CSV</span>
+          </Button>
+        </div>
+      </div>
+      {/* Balance, payout account, key earnings */}
+      <div className={styles.metricsGrid} data-testid="kpi-metrics-grid">
+        <Card className={styles.heroCard}>
+          <div className={styles.heroMain}>
+            <div className={styles.metricHeader}>
+              <span className={styles.heroIcon}>
+                <Wallet size={18} />
+              </span>
+              <span className={styles.metricLabel}>Available to Withdraw</span>
+            </div>
+            <span className={styles.heroValue}>
+              {formatMoney(summary.availableToWithdrawPaise)}
+            </span>
+            <span className={styles.metricDesc}>
+              Withdrawn or pending:{" "}
+              {formatMoney(summary.withdrawnOrPendingPaise)}
+            </span>
+          </div>
 
+          <div className={styles.heroAction}>
             <Button
               type="button"
               onClick={openWithdrawModal}
@@ -173,25 +183,40 @@ export default function FinancePage() {
               <ArrowUpRight size={15} />
               <span>Withdraw Funds</span>
             </Button>
+            {withdrawDisabledReason && (
+              <span
+                className={styles.withdrawHint}
+                data-testid="withdraw-disabled-hint"
+              >
+                {withdrawDisabledReason}
+              </span>
+            )}
           </div>
-          {withdrawDisabledReason && (
-            <span
-              className={styles.withdrawHint}
-              data-testid="withdraw-disabled-hint"
-            >
-              {withdrawDisabledReason}
-            </span>
-          )}
-        </div>
-      </div>
+        </Card>
 
-      {/* 4-Card KPI Telemetry Grid */}
-      <div className={styles.metricsGrid} data-testid="kpi-metrics-grid">
-        {/* 1. Gross Sales */}
+        <div className={styles.bankSlot}>
+          <BankAccountCard
+            eventId={eventId}
+            bankAccount={bankAccount}
+            onOpenModal={openBankModal}
+          />
+        </div>
+
+        <Card className={styles.metricCard}>
+          <div className={styles.metricHeader}>
+            <span className={styles.metricLabel}>Net Earnings</span>
+            <CircleDollarSign size={16} className={styles.metricIcon} />
+          </div>
+          <span className={styles.metricValue}>
+            {formatMoney(summary.netEarningsPaise)}
+          </span>
+          <span className={styles.metricDesc}>After {netBreakdown}</span>
+        </Card>
+
         <Card className={styles.metricCard}>
           <div className={styles.metricHeader}>
             <span className={styles.metricLabel}>Gross Sales</span>
-            <TrendingUp size={18} className={styles.metricIcon} />
+            <TrendingUp size={16} className={styles.metricIcon} />
           </div>
           <span className={styles.metricValue}>
             {formatMoney(summary.grossSalesPaise)}
@@ -202,77 +227,17 @@ export default function FinancePage() {
             {formatMoney(summary.totalDiscountsPaise)}
           </span>
         </Card>
-
-        {/* 2. Net Earnings */}
-        <Card className={styles.metricCard}>
-          <div className={styles.metricHeader}>
-            <span className={styles.metricLabel}>Net Earnings</span>
-            <CircleDollarSign size={18} className={styles.metricIcon} />
-          </div>
-          <span className={styles.metricValue}>
-            {formatMoney(summary.netEarningsPaise)}
-          </span>
-          <span className={styles.metricDesc}>
-            After platform fees, taxes ({formatMoney(summary.taxesPaise)}), and
-            processed refunds
-          </span>
-        </Card>
-
-        {/* 3. Refunds & Fees */}
-        <Card className={styles.metricCard}>
-          <div className={styles.metricHeader}>
-            <span className={styles.metricLabel}>Refunds & Fees</span>
-            <Receipt size={18} className={styles.metricIcon} />
-          </div>
-          <span className={styles.metricValue}>
-            {formatMoney(refundsAndFeesPaise)}
-          </span>
-          <span className={styles.metricDesc}>
-            Refunded {formatMoney(summary.totalRefundedPaise)} · Platform fees{" "}
-            {formatMoney(summary.platformFeesPaise)}
-          </span>
-        </Card>
-
-        {/* 4. Available to Withdraw */}
-        <Card className={styles.metricCard}>
-          <div className={styles.metricHeader}>
-            <span className={styles.metricLabel}>Available to Withdraw</span>
-            <Wallet size={18} className={styles.metricIcon} />
-          </div>
-          <span className={styles.metricValue}>
-            {formatMoney(summary.availableToWithdrawPaise)}
-          </span>
-          <span className={styles.metricDesc}>
-            Withdrawn or pending: {formatMoney(summary.withdrawnOrPendingPaise)}
-          </span>
-        </Card>
       </div>
 
-      {/* Main Content Grid */}
       <div className={styles.mainGrid}>
-        <BankAccountCard
-          eventId={eventId}
-          bankAccount={bankAccount}
-          onOpenModal={openBankModal}
-        />
-
         <FinanceCharts
           dailyRevenueSeries={dailyRevenueSeries}
           revenueByTier={revenueByTier}
-          grossRevenuePaise={summary.grossSalesPaise}
-          netOrganizerRevenuePaise={summary.netEarningsPaise}
-          platformFeesPaise={summary.platformFeesPaise}
-          totalDiscountsPaise={summary.totalDiscountsPaise}
         />
-
         {/* Unified Custodial Ledger Tabs */}
         <Card className={styles.ledgerCard} data-testid="finance-ledger-card">
           <div className={styles.ledgerHeader}>
-            <h2 className={styles.ledgerTitle}>Financial Ledger</h2>
-            <p className={styles.ledgerSubtitle}>
-              Manage paid orders, attendee refund requests, and withdrawal
-              payouts.
-            </p>
+            <h2 className={styles.ledgerTitle}>Transactions</h2>
           </div>
 
           <Tabs
@@ -286,7 +251,7 @@ export default function FinancePage() {
                 className={styles.tabsTrigger}
                 data-testid="tab-orders-ledger"
               >
-                <span>Orders & Refunds</span>
+                <span>Orders</span>
                 <Badge variant="secondary" className={styles.countBadge}>
                   {allOrdersCount}
                 </Badge>

@@ -9,13 +9,6 @@ import { getAttendeeFormResponses } from "@/api/attendees";
 import { getErrorMessage } from "@/lib/errors";
 import { toast } from "sonner";
 import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from "@/components/ui/card";
-import {
   Table,
   TableBody,
   TableCell,
@@ -36,7 +29,6 @@ import {
   SheetFooter,
 } from "@/components/ui/sheet";
 import {
-  Clock,
   Check,
   X,
   FileText,
@@ -51,6 +43,7 @@ import {
   getAttendeeTierName,
 } from "./functions/formatters";
 import styles from "./ApprovalsPanel.module.css";
+import responsive from "@/components/ResponsiveTable/ResponsiveTable.module.css";
 
 export interface ApprovalsPanelProps {
   eventId: string;
@@ -197,91 +190,77 @@ export default function ApprovalsPanel({
 
   return (
     <>
-      <Card className={styles.card}>
-        <CardHeader className={styles.cardHeader}>
+      <div className={styles.card}>
+        <div className={styles.cardHeader}>
           <div className={styles.headerTitleRow}>
-            <div className={styles.headerLeft}>
-              <div className={styles.iconBox}>
-                <Clock size={18} />
-              </div>
-              <div>
-                <CardTitle className={styles.cardTitle}>
-                  Pending Approvals
-                </CardTitle>
-                <CardDescription className={styles.cardDescription}>
-                  Registrations that require host confirmation before tickets
-                  are activated. Declining cancels the pending registration.
-                </CardDescription>
-              </div>
+            <div className={styles.headerText}>
+              <h3 className={styles.cardTitle}>Pending Approvals</h3>
+              <p className={styles.cardDescription}>
+                Approve to activate tickets. Declining cancels the registration.
+              </p>
             </div>
-
-            <Badge variant="outline" className={styles.countBadge}>
-              <Clock size={13} />
-              <span>{attendees.length} Pending</span>
-            </Badge>
+            <span className={styles.countBadge}>
+              {attendees.length} Pending
+            </span>
           </div>
 
           {attendees.length > 0 && (
-            <div className={styles.tableControls}>
-              <div className={styles.searchBox}>
-                <Search size={15} className={styles.searchIcon} />
-                <Input
-                  type="text"
-                  placeholder="Filter by guest name, email, or order ID…"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className={styles.searchInput}
-                />
-              </div>
+            <div className={styles.searchBox}>
+              <Search size={15} className={styles.searchIcon} />
+              <Input
+                type="text"
+                placeholder="Filter by guest name, email, or order ID…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className={styles.searchInput}
+              />
             </div>
           )}
-        </CardHeader>
+        </div>
 
-        <CardContent className={styles.cardContent}>
-          {error && (
-            <div className="flex items-center gap-2 rounded-lg bg-destructive/15 p-3 text-sm text-destructive">
-              <AlertCircle size={16} className="shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
+        {error && (
+          <div className={styles.errorBox}>
+            <AlertCircle size={16} className="shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
 
-          {loading && attendees.length === 0 ? (
-            <div className="flex flex-col gap-3 py-2">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="flex items-center justify-between py-2">
-                  <div className="flex items-center gap-3">
-                    <Skeleton className="h-9 w-9 rounded-full" />
-                    <div className="flex flex-col gap-1.5">
-                      <Skeleton className="h-4 w-32" />
-                      <Skeleton className="h-3 w-48" />
-                    </div>
-                  </div>
-                  <Skeleton className="h-8 w-24" />
+        {loading && attendees.length === 0 ? (
+          <div className={styles.loadingList}>
+            {[1, 2, 3].map((i) => (
+              <div key={i} className={styles.loadingRow}>
+                <Skeleton className="h-9 w-9 rounded-full" />
+                <div className="flex flex-col gap-1.5">
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-3 w-48" />
                 </div>
-              ))}
-            </div>
-          ) : filteredAttendees.length === 0 ? (
-            <div className={styles.emptyState}>
-              <CheckCircle2 size={36} className={styles.emptyIcon} />
-              <h3 className={styles.emptyTitle}>All Caught Up</h3>
-              <p className={styles.emptySubtitle}>
-                {search.trim()
-                  ? "No pending registrations match your filter criteria."
-                  : "There are no guest registrations awaiting host approval at this time."}
-              </p>
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Attendee</TableHead>
-                  <TableHead>Ticket Tier</TableHead>
-                  <TableHead>Order Info</TableHead>
-                  <TableHead>Form Questions</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+              </div>
+            ))}
+          </div>
+        ) : filteredAttendees.length === 0 ? (
+          <div className={styles.emptyState}>
+            <CheckCircle2 size={32} className={styles.emptyIcon} />
+            <h3 className={styles.emptyTitle}>All Caught Up</h3>
+            <p className={styles.emptySubtitle}>
+              {search.trim()
+                ? "No pending registrations match your filter criteria."
+                : "There are no guest registrations awaiting host approval at this time."}
+            </p>
+          </div>
+        ) : (
+          <div className={styles.tableWrapper}>
+            <Table className={responsive.table}>
+              <TableHeader className={responsive.head}>
+                <TableRow className={styles.headerRow}>
+                  <TableHead className={styles.tableHead}>Attendee</TableHead>
+                  <TableHead className={styles.tableHead}>Ticket</TableHead>
+                  <TableHead className={styles.tableHead}>Answers</TableHead>
+                  <TableHead className={styles.tableHeadRight}>
+                    Actions
+                  </TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <TableBody className={responsive.body}>
                 {filteredAttendees.map((attendee) => {
                   const orderId = attendee.order?.id;
                   const isProcessing =
@@ -289,8 +268,13 @@ export default function ApprovalsPanel({
                   const tierName = getAttendeeTierName(attendee);
 
                   return (
-                    <TableRow key={attendee.id}>
-                      <TableCell>
+                    <TableRow
+                      key={attendee.id}
+                      className={`${styles.tableRow} ${responsive.row}`}
+                    >
+                      <TableCell
+                        className={`${responsive.cell} ${responsive.cellTitle}`}
+                      >
                         <div className={styles.attendeeCell}>
                           <div className={styles.avatar}>
                             {getInitials(attendee.user?.name)}
@@ -306,18 +290,15 @@ export default function ApprovalsPanel({
                         </div>
                       </TableCell>
 
-                      <TableCell>
-                        <Badge variant="outline" className={styles.tierBadge}>
-                          {tierName}
-                        </Badge>
-                      </TableCell>
-
-                      <TableCell>
-                        <div className="flex flex-col gap-0.5">
-                          <span className={styles.monoCode}>
-                            {orderId ? orderId.slice(0, 12) : "—"}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
+                      <TableCell
+                        className={responsive.cell}
+                        data-label="Ticket"
+                      >
+                        <div className={styles.ticketCell}>
+                          <Badge variant="outline" className={styles.tierBadge}>
+                            {tierName}
+                          </Badge>
+                          <span className={styles.metaText}>
                             {formatDateTime(
                               attendee.order?.createdAt || attendee.createdAt,
                             )}
@@ -325,7 +306,10 @@ export default function ApprovalsPanel({
                         </div>
                       </TableCell>
 
-                      <TableCell>
+                      <TableCell
+                        className={responsive.cell}
+                        data-label="Answers"
+                      >
                         <Button
                           variant="ghost"
                           size="sm"
@@ -337,7 +321,9 @@ export default function ApprovalsPanel({
                         </Button>
                       </TableCell>
 
-                      <TableCell className="text-right">
+                      <TableCell
+                        className={`${responsive.cell} ${responsive.cellAction}`}
+                      >
                         <div className={styles.actionCell}>
                           <Button
                             variant="destructive"
@@ -374,9 +360,9 @@ export default function ApprovalsPanel({
                 })}
               </TableBody>
             </Table>
-          )}
-        </CardContent>
-      </Card>
+          </div>
+        )}
+      </div>
 
       {/* Sheet Drawer for Viewing Custom Registration Answers */}
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
