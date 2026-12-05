@@ -30,7 +30,8 @@ import {
 } from "react-icons/fi";
 import styles from "./Create.module.css";
 import { getSignedUrl, uploadToCDN, createEvent } from "@/api/events";
-import { extractImagePalette, generateBrandTheme } from "@/lib/color";
+import { extractImagePalette } from "@/lib/color";
+import { useBodyBrandTheme } from "@/hooks/useBodyBrandTheme";
 
 // Custom components
 import DateRangeBlock from "@/components/DateRangeBlock";
@@ -68,6 +69,9 @@ export default function CreateEventPage() {
   const [coverImageUrl, setCoverImageUrl] = useState<string>("");
   const [coverImageFile, setCoverImageFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
+
+  // Brand colors apply only once a cover image is set
+  useBodyBrandTheme(coverImageUrl ? theme.color : null);
 
   // Date/Time State
   const [startDate, setStartDate] = useState(() => new Date().toISOString());
@@ -241,12 +245,7 @@ export default function CreateEventPage() {
   return (
     <div
       className={styles.page}
-      style={
-        {
-          ...generateBrandTheme(theme.color),
-          fontFamily: theme.fontFamily,
-        } as React.CSSProperties
-      }
+      style={{ fontFamily: theme.fontFamily }}
     >
       <div className={styles.container}>
         {/* Left Pane */}

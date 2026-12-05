@@ -161,6 +161,7 @@ export default function Dropdown<T>({
                 >
                   <button
                     className={`${styles.optionItem} ${isSelected ? styles.selected : ""}`}
+                    data-is-selected={isSelected}
                   >
                     {renderOption ? (
                       renderOption(option, isSelected)

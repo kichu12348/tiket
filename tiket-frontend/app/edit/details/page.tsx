@@ -23,7 +23,8 @@ import {
 } from "react-icons/fi";
 import styles from "./Details.module.css";
 import { getSignedUrl, uploadToCDN, updateEvent } from "@/api/events";
-import { extractImagePalette, generateBrandTheme } from "@/lib/color";
+import { extractImagePalette } from "@/lib/color";
+import { useBodyBrandTheme } from "@/hooks/useBodyBrandTheme";
 
 import DateRangeBlock from "@/components/DateRangeBlock";
 import FontPicker from "@/components/FontPicker";
@@ -61,6 +62,9 @@ function DetailsForm({ event }: { event: Event }) {
   );
   const [coverImageFile, setCoverImageFile] = useState<File | null>(null);
   const [title, setTitle] = useState(event.title);
+
+  // Brand colors apply only once a cover image is set
+  useBodyBrandTheme(coverImageUrl ? theme.color : null);
 
   // Date/Time State
   const [startDate, setStartDate] = useState(event.startDate);
@@ -245,15 +249,7 @@ function DetailsForm({ event }: { event: Event }) {
   if (!event) return null;
 
   return (
-    <div
-      className={styles.page}
-      style={
-        {
-          ...generateBrandTheme(theme.color),
-          fontFamily: theme.fontFamily,
-        } as React.CSSProperties
-      }
-    >
+    <div className={styles.page} style={{ fontFamily: theme.fontFamily }}>
       <div className={styles.header}>
         <Link
           to="/edit/$eventId/overview"

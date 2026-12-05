@@ -15,6 +15,7 @@ import {
   ColorScheme,
 } from "@vis.gl/react-google-maps";
 import { GOOGLE_MAPS_API_KEY, MAP_ID } from "@/constants/config";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface LocationPickerProps {
   locationType: "online" | "offline" | "hybrid";
@@ -404,36 +405,40 @@ function LocationPickerInner({
               </div>
 
               {isOpen && searchValue.length > 0 && suggestions.length > 0 && (
-                <div
-                  id="location-suggestions"
-                  role="listbox"
-                  className={styles.suggestionsList}
-                >
-                  {suggestions.map(({ placeId, description }) => (
-                    <button
-                      key={placeId}
-                      role="option"
-                      aria-selected="false"
-                      className={styles.suggestionItem}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        handleSelect(placeId, description);
-                      }}
+                <div className={styles.suggestionsList}>
+                  <ScrollArea className={styles.suggestionsScroll}>
+                    <div
+                      id="location-suggestions"
+                      role="listbox"
+                      className={styles.suggestionsItems}
                     >
-                      <div className={styles.inputIcon}>
-                        <MapPin size={16} />
-                      </div>
-                      <span
-                        style={{
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {description}
-                      </span>
-                    </button>
-                  ))}
+                      {suggestions.map(({ placeId, description }) => (
+                        <button
+                          key={placeId}
+                          role="option"
+                          aria-selected="false"
+                          className={styles.suggestionItem}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            handleSelect(placeId, description);
+                          }}
+                        >
+                          <div className={styles.inputIcon}>
+                            <MapPin size={16} />
+                          </div>
+                          <span
+                            style={{
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {description}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </ScrollArea>
                 </div>
               )}
             </div>

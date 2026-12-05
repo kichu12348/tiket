@@ -2,6 +2,7 @@ import DatePicker from "../DatePicker";
 import TimePicker from "../TimePicker";
 import TimezonePicker from "../TimezonePicker";
 import styles from "./DateRangeBlock.module.css";
+import { clampToMin, isBeforeMinute } from "@/lib/dateTime";
 
 interface DateRangeBlockProps {
   startDate: string;
@@ -24,6 +25,17 @@ export default function DateRangeBlock({
   onEndDateChange,
   onTimezoneChange,
 }: DateRangeBlockProps) {
+  // The end can never sit before the start: show the start instead.
+  const endValue = clampToMin(endDate, startDate);
+
+  const handleStartChange = (date: string) => {
+    onStartDateChange(date);
+    if (isBeforeMinute(endDate, date)) onEndDateChange(date);
+  };
+
+  const handleEndDayChange = (date: string) =>
+    onEndDateChange(clampToMin(date, startDate));
+
   return (
     <div className={`${styles.block} ${hideTimezone ? styles.noTimezone : ""}`}>
       {/* Left: timeline + inputs */}
@@ -40,16 +52,24 @@ export default function DateRangeBlock({
           <div className={styles.row}>
             <span className={styles.label}>Start</span>
             <div className={styles.pickersBox}>
-              <DatePicker date={startDate} onChange={onStartDateChange} />
-              <TimePicker date={startDate} onChange={onStartDateChange} />
+              <DatePicker date={startDate} onChange={handleStartChange} />
+              <TimePicker date={startDate} onChange={handleStartChange} />
             </div>
           </div>
 
           <div className={styles.row}>
             <span className={styles.label}>End</span>
             <div className={styles.pickersBox}>
-              <DatePicker date={endDate} onChange={onEndDateChange} />
-              <TimePicker date={endDate} onChange={onEndDateChange} />
+              <DatePicker
+                date={endValue}
+                minDate={startDate}
+                onChange={handleEndDayChange}
+              />
+              <TimePicker
+                date={endValue}
+                minDate={startDate}
+                onChange={onEndDateChange}
+              />
             </div>
           </div>
         </div>

@@ -47,20 +47,12 @@
 }
 
 .popover {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  margin-top: 0.5rem;
-  background: var(--color-bg-elevated);
-  backdrop-filter: blur(var(--blur-md));
-  border-radius: var(--radius-lg);
   width: 320px;
-  max-height: 400px;
-  z-index: 50;
-  border: 1px solid var(--color-border-light);
+  max-width: calc(100vw - 2rem);
+  padding: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  z-index: 1000;
 }
 
 .searchInput {
@@ -85,40 +77,39 @@
 }
 
 .scrollArea {
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  padding: 0.5rem;
+  width: 100%;
+}
+
+.scrollArea > [data-slot="scroll-area-viewport"] {
   max-height: 250px;
 }
 
-.scrollArea::-webkit-scrollbar {
-  width: 6px;
+/* Radix wraps viewport content in a display:table div, which breaks ellipsis */
+.scrollArea > [data-slot="scroll-area-viewport"] > div {
+  display: block !important;
 }
 
-.scrollArea::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.scrollArea::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 10px;
+.list {
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem;
 }
 
 .tzItem {
-  background: transparent;
-  border: none;
-  display: flex;
   justify-content: space-between;
-  align-items: center;
+  gap: 0.5rem;
   padding: 0.75rem;
   border-radius: var(--radius-sm);
-  cursor: pointer;
   text-align: left;
 }
 
-.tzItem:hover {
-  background: var(--color-item-hover);
+.tzItem[data-selected="true"] {
+  background: var(--brand-60, var(--color-soft-bg-active));
+}
+
+.tzItem[data-selected="true"] .tzLabel {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
 }
 
 .tzLabel {
@@ -157,12 +148,5 @@
     align-items: center;
     gap: 0.5rem;
     margin-top: 0;
-  }
-
-  .popover {
-    width: 100%;
-    max-width: 320px;
-    right: auto;
-    left: 0;
   }
 }

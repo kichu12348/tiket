@@ -144,14 +144,17 @@
 }
 
 .optionItem:hover {
-  background: var(--color-soft-bg-hover);
   color: var(--text-primary);
 }
 
 .selected {
-  background: var(--color-soft-bg-active);
+  background: var(--brand-60, var(--color-soft-bg-active));
   color: var(--text-primary);
   font-weight: 600;
+}
+
+.optionItem:not([data-is-selected="true"]):hover {
+  background: var(--color-soft-bg-hover);
 }
 
 .checkIcon {

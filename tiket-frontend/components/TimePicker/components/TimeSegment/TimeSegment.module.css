@@ -1,0 +1,14 @@
+.segment {
+  padding: 0.1rem 0.15rem;
+  border-radius: var(--radius-sm);
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  caret-color: transparent;
+  cursor: text;
+  user-select: none;
+}
+
+.segment:focus {
+  background: var(--brand-50, var(--color-soft-bg-active));
+  color: var(--color-text-primary);
+}

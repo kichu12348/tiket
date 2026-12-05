@@ -73,7 +73,12 @@
     color 0.15s;
 }
 
-.navBtn:hover {
+.navBtn:is([data-is-nav-btn-disabled]) {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.navBtn:not([data-is-nav-btn-disabled]):hover {
   background: var(--color-soft-bg);
   color: var(--color-text-primary);
 }
@@ -109,7 +114,7 @@
   color: var(--color-text-primary);
   width: 32px;
   height: 32px;
-  border-radius: 50%;
+  border-radius: 25%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -130,9 +135,13 @@
 }
 
 .daySelected {
-  background: var(--color-text-primary) !important;
-  color: var(--color-bg-base) !important;
+  background: var(--brand-50, var(--color-text-primary)) !important;
   font-weight: var(--font-weight-bold);
+}
+
+/* Without a brand the selected day sits on a light fill, so it needs dark text */
+body:not([data-brand]) .daySelected {
+  color: var(--color-bg-base) !important;
 }
 
 .dayToday:not(.daySelected) {

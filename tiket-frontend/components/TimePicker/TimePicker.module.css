@@ -4,34 +4,43 @@
   width: 100%;
 }
 
-.triggerBtn {
+.field {
+  display: flex;
+  align-items: center;
   background: transparent;
-  border: none;
   color: var(--color-text-soft);
   font-size: 0.95rem;
   font-family: inherit;
-  cursor: pointer;
+  cursor: text;
   text-align: left;
-  width: 90px;
+  min-width: 110px;
   padding: 0.5rem 0.75rem;
   white-space: nowrap;
   transition: background 0.15s;
   border-radius: 0 var(--radius-md) var(--radius-md) 0;
 }
 
-.triggerBtn:hover {
+.field:hover {
   background: var(--color-soft-bg);
 }
 
-.triggerBtn[data-empty="true"],
-.triggerBtn:disabled {
+.field[data-empty="true"],
+.field[data-disabled="true"] {
   color: var(--text-muted, rgba(255, 255, 255, 0.4)) !important;
   cursor: not-allowed;
   opacity: 0.6;
 }
 
-.triggerBtn:disabled:hover {
+.field[data-disabled="true"]:hover {
   background: transparent;
+}
+
+.separator {
+  padding: 0 0.05rem;
+}
+
+.space {
+  width: 0.35rem;
 }
 
 .popover {
@@ -77,19 +86,28 @@
   background: var(--color-soft-bg-hover);
 }
 
+.timeItem:disabled {
+  color: var(--color-text-subtle);
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+.timeItem:disabled:hover {
+  background: transparent;
+}
+
 .selectedItem {
-  background: var(--color-soft-bg-active);
+  background: var(--brand-50, var(--color-soft-bg-active));
   font-weight: var(--font-weight-medium);
   color: var(--color-text-primary);
 }
 
 @media (max-width: 640px) {
-  .triggerBtn {
-    width: auto;
+  .field {
     flex: 1;
     min-width: 0;
     padding: 0.5rem 0.5rem;
     font-size: 0.85rem;
-    text-align: center;
+    justify-content: center;
   }
 }

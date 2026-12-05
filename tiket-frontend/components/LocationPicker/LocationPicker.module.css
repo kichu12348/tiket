@@ -63,39 +63,53 @@
   left: 0;
   width: 100%;
   margin-top: 0.25rem;
-  background: var(--color-bg-elevated);
-  backdrop-filter: blur(var(--blur-md));
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border-light);
+  background: rgba(22, 23, 27, 0.95);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+  z-index: 50;
+  box-shadow:
+    0 16px 48px rgba(0, 0, 0, 0.7),
+    0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.suggestionsScroll > [data-slot="scroll-area-viewport"] {
+  max-height: 250px;
+}
+
+/* Radix wraps viewport content in a display:table div, which breaks ellipsis */
+.suggestionsScroll > [data-slot="scroll-area-viewport"] > div {
+  display: block !important;
+}
+
+.suggestionsItems {
   display: flex;
   flex-direction: column;
-  max-height: 250px;
-  overflow-y: auto;
-  z-index: 50;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  gap: 0.25rem;
+  padding: 0.35rem;
 }
 
 .suggestionItem {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.75rem 1rem;
+  padding: 0.55rem 0.75rem;
   background: transparent;
   border: none;
-  color: var(--color-text-primary);
-  font-size: 0.9rem;
+  border-radius: 8px;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+  font-weight: 500;
   cursor: pointer;
   text-align: left;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  transition: background 0.15s;
-}
-
-.suggestionItem:last-child {
-  border-bottom: none;
+  transition: all 0.15s ease;
 }
 
 .suggestionItem:hover {
-  background: var(--color-item-hover);
+  background: var(--color-soft-bg-hover);
+  color: var(--text-primary);
 }
 
 .mapContainer {

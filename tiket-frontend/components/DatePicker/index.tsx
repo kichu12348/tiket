@@ -22,21 +22,33 @@ import {
 interface DatePickerProps {
   date: string;
   onChange: (date: string) => void;
+  /** Days before this date are disabled (never earlier than today). */
+  minDate?: string;
 }
 
 const DAYS_OF_WEEK = ["S", "M", "T", "W", "T", "F", "S"];
 
-export default function DatePicker({ date, onChange }: DatePickerProps) {
+export default function DatePicker({
+  date,
+  onChange,
+  minDate,
+}: DatePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   const selectedDate = date ? new Date(date) : null;
   const [viewDate, setViewDate] = useState(() => selectedDate || new Date());
 
+  const today = startOfDay(new Date());
+  const minDay =
+    minDate && startOfDay(new Date(minDate)) > today
+      ? startOfDay(new Date(minDate))
+      : today;
+
   const handlePrevMonth = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (
-      isSameMonth(viewDate, new Date()) ||
-      isBefore(viewDate, startOfMonth(new Date()))
+      isSameMonth(viewDate, minDay) ||
+      isBefore(viewDate, startOfMonth(minDay))
     ) {
       return;
     }
@@ -53,7 +65,7 @@ export default function DatePicker({ date, onChange }: DatePickerProps) {
   };
 
   const handleSelectDate = (day: Date) => {
-    if (isBefore(day, startOfDay(new Date()))) return;
+    if (isBefore(day, minDay)) return;
 
     let newDate = day;
     if (selectedDate) {
@@ -78,11 +90,9 @@ export default function DatePicker({ date, onChange }: DatePickerProps) {
     const days = [];
     let day = startDate;
 
-    const today = startOfDay(new Date());
-
     while (day <= endDate) {
       const currentDay = day;
-      const isPast = isBefore(currentDay, today);
+      const isPast = isBefore(currentDay, minDay);
       const isSelected = selectedDate && isSameDay(currentDay, selectedDate);
       const isCurrentMonth = isSameMonth(currentDay, monthStart);
 
@@ -114,6 +124,9 @@ export default function DatePicker({ date, onChange }: DatePickerProps) {
     }
     return format(selectedDate, "E, MMM d");
   };
+
+  const isLeftButtonDisabled =
+    isSameMonth(viewDate, minDay) || isBefore(viewDate, startOfMonth(minDay));
 
   return (
     <PopoverPrimitive.Root open={isOpen} onOpenChange={setIsOpen}>
@@ -149,6 +162,7 @@ export default function DatePicker({ date, onChange }: DatePickerProps) {
                 type="button"
                 onClick={handlePrevMonth}
                 className={styles.navBtn}
+                data-is-nav-btn-disabled={isLeftButtonDisabled}
               >
                 <ChevronLeft size={16} />
               </button>
