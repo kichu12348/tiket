@@ -255,3 +255,39 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+.displayTitle {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.memberControls {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.publicToggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.publicBadge {
+  background: var(--status-success-bg);
+  color: var(--status-success);
+  padding: 0.25rem 0.6rem;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.helpText {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}

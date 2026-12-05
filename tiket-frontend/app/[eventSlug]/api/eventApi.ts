@@ -15,8 +15,9 @@ export interface AuthenticatedUser {
 export interface EventHost {
   id: string;
   name: string;
-  email: string;
+  avatarUrl: string | null;
   role: string;
+  displayTitle: string | null;
   isCreator: boolean;
 }
 
@@ -59,20 +60,11 @@ export async function getMe(token: string): Promise<AuthenticatedUser | null> {
   }
 }
 
-export async function getEventHosts(
-  eventId: string,
-  token?: string,
-): Promise<EventHost[]> {
-  if (!token) return [];
+export async function getEventHosts(eventId: string): Promise<EventHost[]> {
   try {
     const res = await fetch(
       `${API_URL}${API_ENDPOINTS.EVENTS.HOSTS(eventId)}`,
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-        cache: "no-store",
-      },
+      { cache: "no-store" },
     );
     if (!res.ok) return [];
     return res.json();

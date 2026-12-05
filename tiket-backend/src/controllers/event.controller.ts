@@ -25,7 +25,7 @@ import type { EventSocialLinks, EventTheme } from "@db/schema";
 import { generateSlug } from "@utils";
 import { seedDefaultTemplatesForEvent } from "../utils/emailService";
 import { seedDefaultFormForEvent } from "./form.controller";
-import { eq, and, ne } from "drizzle-orm";
+import { eq, and, ne, asc } from "drizzle-orm";
 
 interface CreateEventBody {
   title: string;
@@ -565,61 +565,62 @@ export const getEventHosts = async (
   reply: FastifyReply,
 ) => {
   try {
-    await request.jwtVerify();
     const eventId = request.params.id;
-
-    const eventList = await db
-      .select({ organizationId: events.organizationId })
+    const [eventInfo] = await db
+      .select({
+        organizationId: events.organizationId,
+        showCreatorAsHost: events.showCreatorAsHost,
+      })
       .from(events)
       .where(eq(events.id, eventId));
-
-    const eventInfo = eventList[0];
     if (!eventInfo) {
       return reply.status(404).send({ error: "Event not found" });
     }
-
-    const creatorList = await db
-      .select({ id: users.id, name: users.name, email: users.email })
-      .from(users)
-      .where(eq(users.id, eventInfo.organizationId));
-
-    const creator = creatorList[0];
-
-    const teamMembersList = await db
+    const [creator] = eventInfo.showCreatorAsHost
+      ? await db
+          .select({
+            id: users.id,
+            name: users.name,
+            avatarUrl: users.avatarUrl,
+          })
+          .from(users)
+          .where(eq(users.id, eventInfo.organizationId))
+      : [];
+    const publicMembers = await db
       .select({
-        id: eventTeamMembers.id,
-        user: { id: users.id, name: users.name, email: users.email },
-        role: { name: eventRoles.name },
+        id: users.id,
+        name: users.name,
+        avatarUrl: users.avatarUrl,
+        displayTitle: eventTeamMembers.displayTitle,
+        role: eventRoles.name,
       })
       .from(eventTeamMembers)
       .innerJoin(users, eq(eventTeamMembers.userId, users.id))
       .innerJoin(eventRoles, eq(eventTeamMembers.roleId, eventRoles.id))
-      .where(eq(eventTeamMembers.eventId, eventId))
+      .where(
+        and(
+          eq(eventTeamMembers.eventId, eventId),
+          eq(eventTeamMembers.isPublic, true),
+        ),
+      )
+      .orderBy(asc(eventTeamMembers.createdAt))
       .limit(20);
-
     const hosts = [];
     if (creator) {
       hosts.push({
         id: creator.id,
         name: creator.name,
-        email: creator.email,
+        avatarUrl: creator.avatarUrl,
         role: "Creator",
+        displayTitle: null,
         isCreator: true,
       });
     }
-
-    for (const member of teamMembersList) {
-      if (member.user.id !== creator?.id) {
-        hosts.push({
-          id: member.user.id,
-          name: member.user.name,
-          email: member.user.email,
-          role: member.role.name,
-          isCreator: false,
-        });
+    for (const member of publicMembers) {
+      if (member.id !== eventInfo.organizationId) {
+        hosts.push({ ...member, isCreator: false });
       }
     }
-
     return reply.send(hosts);
   } catch (error) {
     return handleControllerError(request, reply, error);

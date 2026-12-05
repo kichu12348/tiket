@@ -2,7 +2,12 @@ import type { FastifyInstance } from "fastify";
 import {
   createRole,
   getRoles,
-  addTeamMember,
+  inviteHost,
+  getHostInvitations,
+  revokeHostInvitation,
+  updateTeamMember,
+  getHostInvitationByToken,
+  acceptHostInvitation,
   getTeamMembers,
   updateRole,
   deleteRole,
@@ -11,7 +16,12 @@ import {
 import {
   createRoleSchema,
   getRolesSchema,
-  addMemberSchema,
+  inviteHostSchema,
+  getHostInvitationsSchema,
+  revokeHostInvitationSchema,
+  updateMemberSchema,
+  getHostInvitationByTokenSchema,
+  acceptHostInvitationSchema,
   getMembersSchema,
   updateRoleSchema,
   deleteRoleSchema,
@@ -24,7 +34,24 @@ export default async function teamRoutes(fastify: FastifyInstance) {
   fastify.patch("/:eventId/roles/:roleId", updateRoleSchema, updateRole);
   fastify.delete("/:eventId/roles/:roleId", deleteRoleSchema, deleteRole);
 
-  fastify.post("/:eventId/members", addMemberSchema, addTeamMember);
+  fastify.post("/:eventId/invitations", inviteHostSchema, inviteHost);
+  fastify.get("/:eventId/invitations", getHostInvitationsSchema, getHostInvitations);
+  fastify.delete(
+    "/:eventId/invitations/:invitationId",
+    revokeHostInvitationSchema,
+    revokeHostInvitation,
+  );
+  fastify.get(
+    "/invitations/:token",
+    getHostInvitationByTokenSchema,
+    getHostInvitationByToken,
+  );
+  fastify.post(
+    "/invitations/:token/accept",
+    acceptHostInvitationSchema,
+    acceptHostInvitation,
+  );
+  fastify.patch("/:eventId/members/:memberId", updateMemberSchema, updateTeamMember);
   fastify.get("/:eventId/members", getMembersSchema, getTeamMembers);
   fastify.delete(
     "/:eventId/members/:memberId",

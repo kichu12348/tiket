@@ -275,8 +275,9 @@ export const getEventHostsSchema = {
           properties: {
             id: { type: "string" },
             name: { type: "string" },
-            email: { type: "string" },
+            avatarUrl: { type: ["string", "null"] },
             role: { type: "string" },
+            displayTitle: { type: ["string", "null"] },
             isCreator: { type: "boolean" },
           },
         },

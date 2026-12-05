@@ -110,6 +110,16 @@ const STATEMENT_BREAKPOINT = /-->\s*statement-breakpoint/;
 
 const isThemeLine = (line: string): boolean => /"theme"\s+jsonb/.test(line);
 
+/**
+ * Columns and tables added by migrations after 0000 (0001_host_invitations).
+ * The 0000 baseline predates them, so they are excluded from the comparison.
+ */
+const isAddedAfterBaselineLine = (line: string): boolean =>
+  /"(show_creator_as_host|is_public|display_title)"/.test(line);
+
+const isAddedAfterBaselineStatement = (statement: string): boolean =>
+  statement.includes("event_host_invitations");
+
 function normalizeStatement(statement: string): string {
   return statement.trim().replace(/;$/, "");
 }
@@ -117,7 +127,7 @@ function normalizeStatement(statement: string): string {
 function withoutThemeLine(statement: string): string {
   return statement
     .split("\n")
-    .filter((line) => !isThemeLine(line))
+    .filter((line) => !isThemeLine(line) && !isAddedAfterBaselineLine(line))
     .join("\n");
 }
 
@@ -157,9 +167,12 @@ describe("events.theme default (preservation)", () => {
           return [stripped.split("\n")[0] ?? "", stripped];
         }),
       );
-    const generatedByKey = byKey(generated);
+    const comparable = generated.filter(
+      (statement) => !isAddedAfterBaselineStatement(statement),
+    );
+    const generatedByKey = byKey(comparable);
     const baselineByKey = byKey(baseline);
-    expect(generatedByKey.size).toBe(generated.length);
+    expect(generatedByKey.size).toBe(comparable.length);
     expect(baselineByKey.size).toBe(baseline.length);
     expect([...generatedByKey.keys()].sort()).toEqual([...baselineByKey.keys()].sort());
     for (const [key, statement] of generatedByKey) {

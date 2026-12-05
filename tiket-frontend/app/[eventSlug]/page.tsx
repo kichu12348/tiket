@@ -23,6 +23,17 @@ import { generateBrandTheme } from "@/lib/color";
 
 const routeApi = getRouteApi("/$eventSlug/");
 
+const getInitials = (name: string) => {
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("");
+  return initials || "H";
+};
+
 export default function EventPage() {
   const data = routeApi.useLoaderData();
   const ticketSelection = routeApi.useSearch();
@@ -159,66 +170,55 @@ export default function EventPage() {
               )}
             </div>
 
-            <div className={styles.hostSection}>
-              {hosts && hosts.length > 0 ? (
-                hosts.slice(0, 3).map((host) => (
-                  <div
-                    key={host.id}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.75rem",
-                    }}
-                  >
-                    <div
-                      className={styles.hostAvatar}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        fontWeight: 600,
-                        fontSize: "0.85rem",
-                      }}
-                    >
-                      {host.name ? host.name.charAt(0).toUpperCase() : "H"}
-                    </div>
-                    <div className={styles.hostDetails}>
-                      <span className={styles.hostedByLabel}>
-                        {host.isCreator ? "Creator" : host.role || "Host"}
-                      </span>
-                      <span className={styles.hostName}>{host.name}</span>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "0.75rem",
-                  }}
-                >
-                  <div
-                    className={styles.hostAvatar}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      fontWeight: 600,
-                      fontSize: "0.85rem",
-                    }}
-                  >
-                    H
-                  </div>
-                  <div className={styles.hostDetails}>
-                    <span className={styles.hostedByLabel}>Hosted by</span>
-                    <span className={styles.hostName}>The Host</span>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {socialItems.length > 0 && (
+            {hosts.length > 0 && (
+              <section
+                className={styles.hostSection}
+                aria-labelledby="event-hosts-heading"
+                data-testid="event-hosts"
+              >
+                <h2 id="event-hosts-heading" className={styles.hostedByLabel}>
+                  Hosted By
+                </h2>
+                <ul className={styles.hostList}>
+                  {hosts.map((host) => {
+                    const subtitle =
+                      host.displayTitle || (host.isCreator ? "" : host.role);
+                    return (
+                      <li
+                        key={host.id}
+                        className={styles.hostItem}
+                        data-testid="event-host"
+                      >
+                        {host.avatarUrl ? (
+                          <img
+                            src={getImageUrl(host.avatarUrl)}
+                            alt={host.name}
+                            className={styles.hostAvatar}
+                            data-testid="event-host-avatar"
+                          />
+                        ) : (
+                          <span
+                            className={`${styles.hostAvatar} ${styles.hostMonogram}`}
+                            aria-hidden="true"
+                            data-testid="event-host-initials"
+                          >
+                            {getInitials(host.name)}
+                          </span>
+                        )}
+                        <div className={styles.hostDetails}>
+                          <span className={styles.hostName}>{host.name}</span>
+                          {subtitle && (
+                            <span className={styles.hostSubtitle}>
+                              {subtitle}
+                            </span>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}            {socialItems.length > 0 && (
               <div
                 className={styles.socialSection}
                 data-testid="event-social-links"

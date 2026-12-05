@@ -27,7 +27,7 @@ export const fetchEventPageData = createServerFn({ method: "GET" })
 
     const [user, hosts, availability] = await Promise.all([
       token ? getMe(token) : Promise.resolve(null),
-      token ? getEventHosts(event.id, token) : Promise.resolve([]),
+      getEventHosts(event.id),
       getEventAvailability(event.id),
     ]);
 

@@ -5,7 +5,12 @@ import type {
   TeamMember,
   CreateRolePayload,
   UpdateRolePayload,
-  AddMemberPayload,
+  HostInvitation,
+  HostInvitationLookup,
+  InviteHostPayload,
+  InviteHostResult,
+  AcceptHostInvitationResult,
+  UpdateTeamMemberPayload,
 } from "@/types/team";
 
 export const getRoles = async (eventId: string): Promise<EventRole[]> => {
@@ -53,13 +58,58 @@ export const getTeamMembers = async (
   return response.data;
 };
 
-export const addTeamMember = async (
+export const inviteHost = async (
   eventId: string,
-  payload: AddMemberPayload,
-): Promise<TeamMember> => {
+  payload: InviteHostPayload,
+): Promise<InviteHostResult> => {
   const response = await api.post(
-    API_ENDPOINTS.TEAM.MEMBERS_ADD(eventId),
+    API_ENDPOINTS.TEAM.INVITATIONS_CREATE(eventId),
     payload,
+  );
+  return response.data;
+};
+
+export const getHostInvitations = async (
+  eventId: string,
+): Promise<HostInvitation[]> => {
+  const response = await api.get(API_ENDPOINTS.TEAM.INVITATIONS_GET(eventId));
+  return response.data;
+};
+
+export const revokeHostInvitation = async (
+  eventId: string,
+  invitationId: string,
+): Promise<{ message: string }> => {
+  const response = await api.delete(
+    API_ENDPOINTS.TEAM.INVITATION_REVOKE(eventId, invitationId),
+  );
+  return response.data;
+};
+
+export const updateTeamMember = async (
+  eventId: string,
+  memberId: string,
+  payload: UpdateTeamMemberPayload,
+): Promise<TeamMember> => {
+  const response = await api.patch(
+    API_ENDPOINTS.TEAM.MEMBERS_UPDATE(eventId, memberId),
+    payload,
+  );
+  return response.data;
+};
+
+export const getHostInvitationByToken = async (
+  token: string,
+): Promise<HostInvitationLookup> => {
+  const response = await api.get(API_ENDPOINTS.TEAM.INVITATION_BY_TOKEN(token));
+  return response.data;
+};
+
+export const acceptHostInvitation = async (
+  token: string,
+): Promise<AcceptHostInvitationResult> => {
+  const response = await api.post(
+    API_ENDPOINTS.TEAM.INVITATION_ACCEPT(token),
   );
   return response.data;
 };

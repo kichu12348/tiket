@@ -10,6 +10,7 @@ import {
   jsonb,
   bigserial,
   uniqueIndex,
+  index,
 } from "drizzle-orm/pg-core";
 import { v7 as uuidv7 } from "uuid";
 import { eventStatusEnum, locationTypeEnum } from "./enums.schema";
@@ -94,6 +95,7 @@ export const events = pgTable("events", {
   registrationStart: timestamp("registration_start"),
   registrationEnd: timestamp("registration_end"),
   requireApproval: boolean("require_approval").notNull().default(false),
+  showCreatorAsHost: boolean("show_creator_as_host").notNull().default(true),
   capacity: integer("capacity"), // null means unlimited
   overbookingLimit: integer("overbooking_limit").notNull().default(0),
   platformFeeBps: integer("platform_fee_bps").notNull().default(400),
@@ -131,8 +133,46 @@ export const eventTeamMembers = pgTable("event_team_members", {
   roleId: uuid("role_id")
     .references(() => eventRoles.id, { onDelete: "restrict" })
     .notNull(),
+  isPublic: boolean("is_public").notNull().default(true),
+  displayTitle: varchar("display_title", { length: 100 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+export const eventHostInvitations = pgTable(
+  "event_host_invitations",
+  {
+    id: uuid("id").primaryKey().$defaultFn(uuidv7),
+    eventId: uuid("event_id")
+      .references(() => events.id, { onDelete: "cascade" })
+      .notNull(),
+    email: varchar("email", { length: 255 }).notNull(),
+    roleId: uuid("role_id")
+      .references(() => eventRoles.id, { onDelete: "cascade" })
+      .notNull(),
+    isPublic: boolean("is_public").notNull().default(true),
+    displayTitle: varchar("display_title", { length: 100 }),
+    tokenHash: varchar("token_hash", { length: 64 }).unique().notNull(),
+    status: varchar("status", {
+      enum: ["pending", "accepted", "revoked", "expired"],
+    })
+      .notNull()
+      .default("pending"),
+    invitedBy: uuid("invited_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("event_host_invitations_event_email_idx").on(
+      table.eventId,
+      table.email,
+    ),
+    index("event_host_invitations_status_idx").on(table.status),
+  ],
+);
 
 export const domainEvents = pgTable(
   "domain_events",

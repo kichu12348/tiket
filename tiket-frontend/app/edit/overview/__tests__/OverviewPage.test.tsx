@@ -236,8 +236,9 @@ const mockHosts: EventHost[] = [
   {
     id: "usr-creator",
     name: "Alex Organizer",
-    email: "alex@tiket.io",
+    avatarUrl: null,
     role: "Admin",
+    displayTitle: null,
     isCreator: true,
   },
 ];

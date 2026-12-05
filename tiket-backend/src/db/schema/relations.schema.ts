@@ -1,6 +1,12 @@
 import { relations } from "drizzle-orm";
 import { users } from "./users.schema";
-import { events, eventRoles, eventTeamMembers, eventBlacklist } from "./events.schema";
+import {
+  events,
+  eventRoles,
+  eventTeamMembers,
+  eventBlacklist,
+  eventHostInvitations,
+} from "./events.schema";
 import { ticketTypes, tickets, ticketTransfers, checkIns } from "./tickets.schema";
 import { orders, refundRequests, payoutRequests } from "./commerce.schema";
 import { emailTemplates, emailLogs } from "./emails.schema";
@@ -21,6 +27,7 @@ export const eventsRelations = relations(events, ({ one, many }) => ({
   }),
   roles: many(eventRoles),
   teamMembers: many(eventTeamMembers),
+  hostInvitations: many(eventHostInvitations),
   ticketTypes: many(ticketTypes),
   orders: many(orders),
   tickets: many(tickets),
@@ -36,6 +43,7 @@ export const eventsRelations = relations(events, ({ one, many }) => ({
 export const eventRolesRelations = relations(eventRoles, ({ one, many }) => ({
   event: one(events, { fields: [eventRoles.eventId], references: [events.id] }),
   members: many(eventTeamMembers),
+  hostInvitations: many(eventHostInvitations),
 }));
 
 export const eventTeamMembersRelations = relations(
@@ -56,6 +64,23 @@ export const eventTeamMembersRelations = relations(
   }),
 );
 
+export const eventHostInvitationsRelations = relations(
+  eventHostInvitations,
+  ({ one }) => ({
+    event: one(events, {
+      fields: [eventHostInvitations.eventId],
+      references: [events.id],
+    }),
+    role: one(eventRoles, {
+      fields: [eventHostInvitations.roleId],
+      references: [eventRoles.id],
+    }),
+    inviter: one(users, {
+      fields: [eventHostInvitations.invitedBy],
+      references: [users.id],
+    }),
+  }),
+);
 export const ticketsRelations = relations(tickets, ({ one, many }) => ({
   order: one(orders, { fields: [tickets.orderId], references: [orders.id] }),
   ticketType: one(ticketTypes, {

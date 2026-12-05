@@ -118,8 +118,9 @@ export const getEvent = async (id: string): Promise<Event> => {
 export interface EventHost {
   id: string;
   name: string;
-  email: string;
+  avatarUrl: string | null;
   role: string;
+  displayTitle: string | null;
   isCreator: boolean;
 }
 

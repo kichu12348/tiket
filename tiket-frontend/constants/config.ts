@@ -131,7 +131,17 @@ export const API_ENDPOINTS = {
       `/api/teams/${eventId}/roles/${roleId}`,
     ROLES_DELETE: (eventId: string, roleId: string) =>
       `/api/teams/${eventId}/roles/${roleId}`,
-    MEMBERS_ADD: (eventId: string) => `/api/teams/${eventId}/members`,
+    INVITATIONS_CREATE: (eventId: string) =>
+      `/api/teams/${eventId}/invitations`,
+    INVITATIONS_GET: (eventId: string) => `/api/teams/${eventId}/invitations`,
+    INVITATION_REVOKE: (eventId: string, invitationId: string) =>
+      `/api/teams/${eventId}/invitations/${invitationId}`,
+    INVITATION_BY_TOKEN: (token: string) =>
+      `/api/teams/invitations/${encodeURIComponent(token)}`,
+    INVITATION_ACCEPT: (token: string) =>
+      `/api/teams/invitations/${encodeURIComponent(token)}/accept`,
+    MEMBERS_UPDATE: (eventId: string, memberId: string) =>
+      `/api/teams/${eventId}/members/${memberId}`,
     MEMBERS_GET: (eventId: string) => `/api/teams/${eventId}/members`,
     MEMBERS_DELETE: (eventId: string, memberId: string) =>
       `/api/teams/${eventId}/members/${memberId}`,

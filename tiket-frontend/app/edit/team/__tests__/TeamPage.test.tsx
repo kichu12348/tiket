@@ -39,7 +39,12 @@ try {
 }
 
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import type { TeamMember, EventRole } from "@/types/team";
+import type {
+  TeamMember,
+  EventRole,
+  InviteHostPayload,
+  InviteHostResult,
+} from "@/types/team";
 import TeamPage from "@/app/edit/team/page";
 
 // --- Mock API Layer ---
@@ -73,37 +78,26 @@ const mockCreateRole = mock(
   },
 );
 
-const mockAddTeamMember = mock(
+const mockInviteHost = mock(
   async (
     _eventId: string,
-    payload: { email: string; roleId: string },
-  ): Promise<TeamMember> => {
-    const role = mockRoles.find((r) => r.id === payload.roleId) || {
-      id: payload.roleId,
-      eventId: "evt-test-101",
-      name: "Assigned Role",
-      permissions: [],
-      createdAt: new Date().toISOString(),
-    };
-    const newMember: TeamMember = {
-      id: `member-${Date.now()}`,
-      eventId: "evt-test-101",
-      userId: `user-${Date.now()}`,
-      roleId: role.id,
-      user: {
-        id: `user-${Date.now()}`,
-        name: payload.email.split("@")[0],
-        email: payload.email,
-      },
-      role: {
-        id: role.id,
-        name: role.name,
-      },
-      createdAt: new Date().toISOString(),
-    };
-    mockMembers.push(newMember);
-    return newMember;
-  },
+    payload: InviteHostPayload,
+  ): Promise<InviteHostResult> => ({
+    id: "inv-new",
+    eventId: "evt-test-101",
+    email: payload.email,
+    roleId: payload.roleId,
+    isPublic: payload.isPublic ?? true,
+    displayTitle: payload.displayTitle ?? null,
+    status: "pending",
+    invitedBy: "user-1",
+    expiresAt: "2030-01-08T00:00:00.000Z",
+    acceptedAt: null,
+    createdAt: "2030-01-01T00:00:00.000Z",
+    role: { id: payload.roleId, name: "Admin Lead" },
+    inviteUrl: "https://app.test/invites/host?token=abc",
+    emailSent: true,
+  }),
 );
 
 mock.module("@/api/team", () => ({
@@ -112,7 +106,10 @@ mock.module("@/api/team", () => ({
   createRole: mockCreateRole,
   updateRole: mock(async () => ({})),
   deleteRole: mock(async () => ({})),
-  addTeamMember: mockAddTeamMember,
+  inviteHost: mockInviteHost,
+  getHostInvitations: mock(async () => []),
+  revokeHostInvitation: mock(async () => ({})),
+  updateTeamMember: mock(async () => ({})),
   removeTeamMember: mock(async () => ({})),
 }));
 
@@ -141,6 +138,8 @@ describe("TeamPage Integration", () => {
         eventId: "evt-test-101",
         userId: "user-1",
         roleId: "role-admin",
+        isPublic: true,
+        displayTitle: null,
         user: {
           id: "user-1",
           name: "Alice Walker",
@@ -156,7 +155,7 @@ describe("TeamPage Integration", () => {
     mockGetRoles.mockClear();
     mockGetTeamMembers.mockClear();
     mockCreateRole.mockClear();
-    mockAddTeamMember.mockClear();
+    mockInviteHost.mockClear();
   });
 
   test("1. Renders team members list by default", async () => {
@@ -169,7 +168,7 @@ describe("TeamPage Integration", () => {
     });
   });
 
-  test("2. Adds a new team member by email", async () => {
+  test("2. Invites a new team member by email", async () => {
     render(<TeamPage />);
 
     await waitFor(() => {
@@ -190,13 +189,14 @@ describe("TeamPage Integration", () => {
     fireEvent.click(screen.getByTestId("member-submit-btn"));
 
     await waitFor(() => {
-      expect(mockAddTeamMember).toHaveBeenCalled();
+      expect(mockInviteHost).toHaveBeenCalled();
     });
 
-    const args = mockAddTeamMember.mock.calls[0];
+    const args = mockInviteHost.mock.calls[0];
     expect(args[0]).toBe("evt-test-101");
     expect(args[1].email).toBe("bob@example.com");
     expect(args[1].roleId).toBe("role-admin");
+    expect(args[1].isPublic).toBe(true);
   });
 
   test("3. Switches to Roles tab and creates a role with selected permissions", async () => {

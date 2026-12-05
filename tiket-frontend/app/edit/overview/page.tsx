@@ -523,7 +523,11 @@ export default function EditOverviewPage() {
                   </div>
                   <div className={styles.userDetails}>
                     <span className={styles.userName}>{host.name}</span>
-                    <span className={styles.userEmail}>{host.email}</span>
+                    {host.displayTitle && (
+                      <span className={styles.userEmail}>
+                        {host.displayTitle}
+                      </span>
+                    )}
                   </div>
                 </div>
                 <div className={styles.userMeta}>
