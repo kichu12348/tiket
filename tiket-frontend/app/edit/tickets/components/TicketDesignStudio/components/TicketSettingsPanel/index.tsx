@@ -99,6 +99,7 @@ interface TicketSettingsPanelProps {
   setTagsInput: (v: string) => void;
   fees: EventFees | null;
   preview: FeePreview | null;
+  includedProcessingFeePaise: number | null;
   parsedPrice: number;
   formatRupees: (v: number) => string;
   timezone: string;
@@ -155,6 +156,7 @@ export default function TicketSettingsPanel({
   setTagsInput,
   fees,
   preview,
+  includedProcessingFeePaise,
   parsedPrice,
   formatRupees,
   timezone,
@@ -281,12 +283,12 @@ export default function TicketSettingsPanel({
                 <div className={styles.switchRow}>
                   <div className={styles.switchLabelBlock}>
                     <span className={styles.switchTitle}>
-                      Include Platform Fee
-                      {preview &&
-                        ` ( ₹${formatRupees(preview.platformFeePaise / 100)} )`}
+                      Include Processing Fees
+                      {includedProcessingFeePaise !== null &&
+                        ` ( ₹${formatRupees(includedProcessingFeePaise / 100)} )`}
                     </span>
                     <span className={styles.switchSubtext}>
-                      Pass platform processing fees to the attendee
+                      Pass platform and gateway processing fees to the attendee
                     </span>
                   </div>
                   <Switch
@@ -309,12 +311,12 @@ export default function TicketSettingsPanel({
                     <div className={styles.greenTotal}>
                       {passFeeToCustomer
                         ? `Total Price for User: ₹${formatRupees(preview.customerPaysPaise / 100)}`
-                        : `Total Price for User: ₹${formatRupees(parsedPrice)} (fee deducted from earnings)`}
+                        : `Total Price for User: ₹${formatRupees(parsedPrice)} (fees deducted from earnings)`}
                     </div>
                     <div className={styles.feeBreakdownDetail}>
                       {passFeeToCustomer
-                        ? `Customer pays ₹${formatRupees(preview.customerPaysPaise / 100)} (+${fees.platformFeePercent}% fee) • You receive ₹${formatRupees(preview.organizerReceivesPaise / 100)} after ${fees.gatewayFeePercent}% gateway fee`
-                        : `Customer pays ₹${formatRupees(preview.customerPaysPaise / 100)} (Fee included) • You receive ₹${formatRupees(preview.organizerReceivesPaise / 100)} (${fees.platformFeePercent}% fee + ${fees.gatewayFeePercent}% gateway fee deducted)`}
+                        ? `Customer pays ₹${formatRupees(preview.customerPaysPaise / 100)} (+₹${formatRupees(preview.processingFeePaise / 100)} processing fees) • You receive ₹${formatRupees(preview.organizerReceivesPaise / 100)}`
+                        : `Customer pays ₹${formatRupees(preview.customerPaysPaise / 100)} (Fees included) • You receive ₹${formatRupees(preview.organizerReceivesPaise / 100)} (${fees.platformFeePercent}% platform + ${fees.gatewayFeePercent}% gateway fee deducted)`}
                     </div>
                   </div>
                 )}

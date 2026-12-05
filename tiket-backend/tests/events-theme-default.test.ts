@@ -20,7 +20,8 @@ import { DEFAULT_EVENT_THEME } from "../src/db/schema";
 const JSONB_SUFFIX = "'::jsonb";
 
 /** Matches the `"theme"` column line and captures its DEFAULT literal. */
-const THEME_LINE_PATTERN = /"theme"\s+jsonb\s+DEFAULT\s+(.*?)(?:\s+NOT NULL)?,?\s*$/;
+const THEME_LINE_PATTERN =
+  /"theme"\s+jsonb\s+DEFAULT\s+(.*?)(?:\s+NOT NULL)?,?\s*$/;
 
 /** A jsonb literal is well formed when it is `'...'::jsonb` and every inner `'` is doubled. */
 function isWellFormedJsonbLiteral(literal: string): boolean {
@@ -36,7 +37,9 @@ function isWellFormedJsonbLiteral(literal: string): boolean {
  */
 function decodeJsonbLiteral(literal: string): unknown {
   if (!isWellFormedJsonbLiteral(literal)) {
-    throw new Error(`Malformed jsonb literal (unescaped single quote): ${literal}`);
+    throw new Error(
+      `Malformed jsonb literal (unescaped single quote): ${literal}`,
+    );
   }
   const inner = literal.slice(1, literal.length - JSONB_SUFFIX.length);
   return JSON.parse(inner.replaceAll("''", "'"));
@@ -55,7 +58,8 @@ function extractThemeLiteral(sqlText: string): string {
 
 function extractEventsCreateTable(statements: string[]): string {
   const statement = statements.find((s) => s.includes('CREATE TABLE "events"'));
-  if (statement === undefined) throw new Error('No CREATE TABLE "events" statement generated');
+  if (statement === undefined)
+    throw new Error('No CREATE TABLE "events" statement generated');
   return statement;
 }
 
@@ -68,7 +72,8 @@ describe("events.theme default (bug condition exploration)", () => {
     const current = generateDrizzleJson(schema);
     const statements = await generateMigration(empty, current);
     eventsSql = extractEventsCreateTable(statements);
-    snapshotThemeDefault = current.tables["public.events"]?.columns["theme"]?.default;
+    snapshotThemeDefault =
+      current.tables["public.events"]?.columns["theme"]?.default;
   });
 
   test("1. generated DDL default literal for events.theme is well formed", () => {
@@ -117,8 +122,13 @@ const isThemeLine = (line: string): boolean => /"theme"\s+jsonb/.test(line);
 const isAddedAfterBaselineLine = (line: string): boolean =>
   /"(show_creator_as_host|is_public|display_title|gateway_fee_bps)"/.test(line);
 
+/**
+ * `order_items` is skipped on both sides: 0003 added `gateway_fee_paise` and
+ * redefined its `order_item_amounts` CHECK, so it no longer matches 0000.
+ */
 const isAddedAfterBaselineStatement = (statement: string): boolean =>
-  statement.includes("event_host_invitations");
+  statement.includes("event_host_invitations") ||
+  statement.includes('CREATE TABLE "order_items"');
 
 function normalizeStatement(statement: string): string {
   return statement.trim().replace(/;$/, "");
@@ -148,7 +158,9 @@ describe("events.theme default (preservation)", () => {
   beforeAll(async () => {
     const empty = generateDrizzleJson({});
     const current = generateDrizzleJson(schema);
-    generated = (await generateMigration(empty, current)).map(normalizeStatement);
+    generated = (await generateMigration(empty, current)).map(
+      normalizeStatement,
+    );
 
     const path = join(import.meta.dir, "..", "drizzle", "0000_empty_siren.sql");
     const sqlText = await Bun.file(path).text();
@@ -171,10 +183,15 @@ describe("events.theme default (preservation)", () => {
       (statement) => !isAddedAfterBaselineStatement(statement),
     );
     const generatedByKey = byKey(comparable);
-    const baselineByKey = byKey(baseline);
+    const baselineComparable = baseline.filter(
+      (statement) => !isAddedAfterBaselineStatement(statement),
+    );
+    const baselineByKey = byKey(baselineComparable);
     expect(generatedByKey.size).toBe(comparable.length);
-    expect(baselineByKey.size).toBe(baseline.length);
-    expect([...generatedByKey.keys()].sort()).toEqual([...baselineByKey.keys()].sort());
+    expect(baselineByKey.size).toBe(baselineComparable.length);
+    expect([...generatedByKey.keys()].sort()).toEqual(
+      [...baselineByKey.keys()].sort(),
+    );
     for (const [key, statement] of generatedByKey) {
       expect(statement).toBe(baselineByKey.get(key) ?? "");
     }

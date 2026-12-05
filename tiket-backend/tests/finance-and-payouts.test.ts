@@ -61,7 +61,6 @@ describe("Finance & Payouts Backend Logic", () => {
         eventId: string;
         paymentStatus: string;
         totalPaise: number;
-        pricingPolicy?: { gatewayFeeBps?: number };
       }[];
       orderItems: {
         orderId: string;
@@ -70,6 +69,8 @@ describe("Finance & Payouts Backend Logic", () => {
         platformFeePaise: number;
         ticketTaxPaise: number;
         feeTaxPaise: number;
+        gatewayFeePaise?: number;
+        organizerNetPaise?: number;
       }[];
       refunds: { orderId: string; amountPaise: number; status: string }[];
       payoutRequests: { eventId: string; amountPaise: number; status: string }[];
@@ -316,23 +317,39 @@ describe("Finance & Payouts Backend Logic", () => {
       expect(summary.netEarningsPaise).toBe(75000);
       expect(summary.availableToWithdrawPaise).toBe(60000);
     });
-    test("deducts the gateway fee saved on each order from net earnings and the withdrawable balance", async () => {
+    test("host-absorbed gateway fee is already out of organizerNetPaise and is reported as a gateway fee", async () => {
       const mockData: MockData = {
         orders: [
-          { id: "ord-1", eventId: "evt-1", paymentStatus: "success", totalPaise: 100000, pricingPolicy: { gatewayFeeBps: 200 } },
+          { id: "ord-1", eventId: "evt-1", paymentStatus: "success", totalPaise: 100000 },
         ],
         orderItems: [
-          { orderId: "ord-1", unitPricePaise: 100000, discountPaise: 0, platformFeePaise: 0, ticketTaxPaise: 0, feeTaxPaise: 0 },
+          { orderId: "ord-1", unitPricePaise: 100000, discountPaise: 0, platformFeePaise: 4000, ticketTaxPaise: 0, feeTaxPaise: 0, gatewayFeePaise: 2000, organizerNetPaise: 94000 },
         ],
         refunds: [],
         payoutRequests: [],
       };
       const summary = await calculateFinanceSummary(createMockExecutor(mockData), "evt-1");
       expect(summary.gatewayFeesPaise).toBe(2000);
-      expect(summary.netEarningsPaise).toBe(98000);
-      expect(summary.availableToWithdrawPaise).toBe(98000);
+      expect(summary.netEarningsPaise).toBe(94000);
+      expect(summary.availableToWithdrawPaise).toBe(94000);
     });
-    test("treats orders without a saved gateway rate as having no gateway fee", async () => {
+    test("a gateway fee paid by the buyer is reported but never reduces the organizer's balance", async () => {
+      const mockData: MockData = {
+        orders: [
+          { id: "ord-1", eventId: "evt-1", paymentStatus: "success", totalPaise: 106500 },
+        ],
+        orderItems: [
+          { orderId: "ord-1", unitPricePaise: 100000, discountPaise: 0, platformFeePaise: 4000, ticketTaxPaise: 0, feeTaxPaise: 0, gatewayFeePaise: 2500, organizerNetPaise: 100000 },
+        ],
+        refunds: [],
+        payoutRequests: [],
+      };
+      const summary = await calculateFinanceSummary(createMockExecutor(mockData), "evt-1");
+      expect(summary.gatewayFeesPaise).toBe(2500);
+      expect(summary.netEarningsPaise).toBe(100000);
+      expect(summary.availableToWithdrawPaise).toBe(100000);
+    });
+    test("lines without a gateway fee report zero gateway fees", async () => {
       const mockData: MockData = {
         orders: [
           { id: "ord-1", eventId: "evt-1", paymentStatus: "success", totalPaise: 100000 },
@@ -350,10 +367,10 @@ describe("Finance & Payouts Backend Logic", () => {
     test("still counts the gateway fee of a fully refunded order", async () => {
       const mockData: MockData = {
         orders: [
-          { id: "ord-1", eventId: "evt-1", paymentStatus: "refunded", totalPaise: 100000, pricingPolicy: { gatewayFeeBps: 250 } },
+          { id: "ord-1", eventId: "evt-1", paymentStatus: "refunded", totalPaise: 100000 },
         ],
         orderItems: [
-          { orderId: "ord-1", unitPricePaise: 100000, discountPaise: 0, platformFeePaise: 0, ticketTaxPaise: 0, feeTaxPaise: 0 },
+          { orderId: "ord-1", unitPricePaise: 100000, discountPaise: 0, platformFeePaise: 0, ticketTaxPaise: 0, feeTaxPaise: 0, gatewayFeePaise: 2500, organizerNetPaise: 97500 },
         ],
         refunds: [{ orderId: "ord-1", amountPaise: 100000, status: "processed" }],
         payoutRequests: [],

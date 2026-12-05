@@ -7,12 +7,13 @@ export interface QuoteBreakdown {
   taxPaise: number;
   platformFeePaise: number;
   feeTaxPaise: number;
+  gatewayFeePaise: number;
   totalPaise: number;
 }
 
 /**
  * Reads the server quote for the single selected ticket. Every amount is taken
- * as returned by the server; the platform fee and its tax only count when the
+ * as returned by the server; the platform fee, its tax and the gateway fee only count when the
  * ticket passes the fee to the customer.
  */
 export function getQuoteBreakdown(quote: Quote): QuoteBreakdown {
@@ -25,6 +26,7 @@ export function getQuoteBreakdown(quote: Quote): QuoteBreakdown {
     taxPaise: line?.ticketTaxPaise ?? 0,
     platformFeePaise: passesFee ? (line?.platformFeePaise ?? 0) : 0,
     feeTaxPaise: passesFee ? (line?.feeTaxPaise ?? 0) : 0,
+    gatewayFeePaise: passesFee ? (line?.gatewayFeePaise ?? 0) : 0,
     totalPaise: quote.totalPaise,
   };
 }

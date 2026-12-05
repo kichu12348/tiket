@@ -5,7 +5,7 @@
 }
 
 .triggerBtn {
-  background: var(--color-soft-bg);
+  background: var(--surface-hover);
   border-radius: var(--radius-md);
   padding: 0.75rem 1rem;
   display: flex;
@@ -128,25 +128,31 @@
   flex-shrink: 0;
 }
 
-@media (max-width: 640px) {
+/* Narrow DateRangeBlock: a plain row inside the shared card, like Luma */
+@container date-range (max-width: 520px) {
   .container {
     width: 100%;
+    height: auto;
   }
-
   .triggerBtn {
     width: 100%;
     flex-direction: row;
     align-items: center;
     justify-content: flex-start;
     gap: 0.6rem;
-    padding: 0.5rem 0.75rem;
+    padding: 0;
     height: auto;
+    background: transparent;
+    border-radius: 0;
   }
-
+  .triggerBtn:hover:not(:disabled) {
+    background: transparent;
+  }
   .tzInfo {
     flex-direction: row;
-    align-items: center;
+    align-items: baseline;
     gap: 0.5rem;
     margin-top: 0;
+    min-width: 0;
   }
 }

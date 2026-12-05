@@ -145,6 +145,7 @@ export const orderItems = pgTable(
     ticketTaxPaise: integer("ticket_tax_paise").notNull().default(0),
     platformFeePaise: integer("platform_fee_paise").notNull().default(0),
     feeTaxPaise: integer("fee_tax_paise").notNull().default(0),
+    gatewayFeePaise: integer("gateway_fee_paise").notNull().default(0),
     totalPaise: integer("total_paise").notNull(),
     passFeeToCustomer: boolean("pass_fee_to_customer").notNull().default(true),
     organizerNetPaise: integer("organizer_net_paise").notNull().default(0),
@@ -161,8 +162,8 @@ export const orderItems = pgTable(
   (table) => [
     check(
       "order_item_amounts",
-      sql`${table.unitPricePaise} >= 0 and ${table.discountPaise} >= 0 and ${table.discountPaise} <= ${table.unitPricePaise} and ${table.ticketTaxPaise} >= 0 and ${table.platformFeePaise} >= 0 and ${table.feeTaxPaise} >= 0 and (
-        (${table.passFeeToCustomer} = true and ${table.totalPaise} = ${table.unitPricePaise} - ${table.discountPaise} + ${table.ticketTaxPaise} + ${table.platformFeePaise} + ${table.feeTaxPaise})
+      sql`${table.unitPricePaise} >= 0 and ${table.discountPaise} >= 0 and ${table.discountPaise} <= ${table.unitPricePaise} and ${table.ticketTaxPaise} >= 0 and ${table.platformFeePaise} >= 0 and ${table.feeTaxPaise} >= 0 and ${table.gatewayFeePaise} >= 0 and (
+        (${table.passFeeToCustomer} = true and ${table.totalPaise} = ${table.unitPricePaise} - ${table.discountPaise} + ${table.ticketTaxPaise} + ${table.platformFeePaise} + ${table.feeTaxPaise} + ${table.gatewayFeePaise})
         or
         (${table.passFeeToCustomer} = false and ${table.totalPaise} = ${table.unitPricePaise} - ${table.discountPaise} + ${table.ticketTaxPaise})
       )`,

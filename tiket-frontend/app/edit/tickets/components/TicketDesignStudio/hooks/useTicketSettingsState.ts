@@ -97,7 +97,10 @@ export function useTicketSettingsState({
 
   // Live pricing calculations
   const parsedPrice = isPaid ? Number(price) || 0 : 0;
-  const { fees, preview } = useTicketFeePreview(parsedPrice, passFeeToCustomer);
+  const { fees, preview, includedProcessingFeePaise } = useTicketFeePreview(
+    parsedPrice,
+    passFeeToCustomer,
+  );
   const formatRupees = (val: number) =>
     val % 1 === 0 ? val.toFixed(0) : val.toFixed(2);
 
@@ -238,6 +241,7 @@ export function useTicketSettingsState({
     setTagsInput,
     fees,
     preview,
+    includedProcessingFeePaise,
     parsedPrice,
     formatRupees,
     validateSettings,

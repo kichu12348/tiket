@@ -31,6 +31,7 @@ describe("quoteOrder controller optional auth", () => {
         ticketTaxPaise: 0,
         platformFeePaise: 0,
         feeTaxPaise: 0,
+        gatewayFeePaise: 0,
         totalPaise: 9000,
         organizerNetPaise: 9000,
       },

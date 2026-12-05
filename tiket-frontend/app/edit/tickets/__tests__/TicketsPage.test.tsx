@@ -368,9 +368,13 @@ describe("TicketsPage Integration", () => {
     await waitFor(() => {
       const preview = screen.getByTestId("fee-breakdown-preview");
       expect(preview.textContent).toContain(
-        "Customer pays ₹104 (+4% fee) • You receive ₹97.19 after 2.7% gateway fee",
+        "Customer pays ₹106.89 (+₹6.89 processing fees) • You receive ₹100",
       );
     });
+    // The switch label shows platform + gateway fee together.
+    expect(screen.getByText(/Include Processing Fees/).textContent).toContain(
+      "₹6.89",
+    );
 
     // Toggle switch off (absorb fee)
     const passFeeSwitch = document.getElementById("ticket-pass-fee-switch");
@@ -383,7 +387,7 @@ describe("TicketsPage Integration", () => {
     await waitFor(() => {
       const preview = screen.getByTestId("fee-breakdown-preview");
       expect(preview.textContent).toContain(
-        "Customer pays ₹100 (Fee included) • You receive ₹93.30 (4% fee + 2.7% gateway fee deducted)",
+        "Customer pays ₹100 (Fees included) • You receive ₹93.30 (4% platform + 2.7% gateway fee deducted)",
       );
     });
 
@@ -411,4 +415,5 @@ describe("TicketsPage Integration", () => {
       target: { value: "100" },
     });
     expect(screen.queryByTestId("fee-breakdown-preview")).toBeNull();
-  });});
+  });
+});

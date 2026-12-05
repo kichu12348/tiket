@@ -25,15 +25,6 @@ export function defaultEventFeeBps(): EventFeeBps {
   };
 }
 
-/** Gateway fee on a captured amount. Orders without a saved rate (older orders) owe none. */
-export function gatewayFeePaise(
-  capturedPaise: number,
-  gatewayFeeBps: number | undefined,
-): number {
-  if (!gatewayFeeBps || capturedPaise <= 0) return 0;
-  return Math.round((capturedPaise * gatewayFeeBps) / 10000);
-}
-
 /** Converts stored basis points to the percent numbers sent to clients (270 -> 2.7). */
 export function eventFeePercents(event: EventFeeBps): EventFees {
   return {

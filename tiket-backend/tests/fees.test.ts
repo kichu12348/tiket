@@ -7,7 +7,6 @@ import {
 import {
   defaultEventFeeBps,
   eventFeePercents,
-  gatewayFeePaise,
 } from "../src/services/fees.service";
 import { pricingPolicy } from "../src/services/pricing.service";
 
@@ -58,13 +57,6 @@ describe("fees.service", () => {
     expect(
       eventFeePercents({ platformFeeBps: 400, gatewayFeeBps: 270 }),
     ).toEqual({ platformFeePercent: 4, gatewayFeePercent: 2.7 });
-  });
-
-  test("gatewayFeePaise rounds and ignores missing rates", () => {
-    expect(gatewayFeePaise(100000, 236)).toBe(2360);
-    expect(gatewayFeePaise(333, 270)).toBe(9);
-    expect(gatewayFeePaise(100000, undefined)).toBe(0);
-    expect(gatewayFeePaise(0, 200)).toBe(0);
   });
 
   test("pricingPolicy snapshots the gateway rate only when given", () => {

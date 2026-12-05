@@ -37,54 +37,58 @@ export default function DateRangeBlock({
     onEndDateChange(clampToMin(date, startDate));
 
   return (
-    <div className={`${styles.block} ${hideTimezone ? styles.noTimezone : ""}`}>
-      {/* Left: timeline + inputs */}
-      <div className={styles.inputsWrapper}>
-        {/* Vertical connector */}
-        <div className={styles.timeConnector}>
-          <div className={styles.dotFilled}></div>
-          <div className={styles.line}></div>
-          <div className={styles.dotEmpty}></div>
-        </div>
-
-        {/* Start / End rows */}
-        <div className={styles.rows}>
-          <div className={styles.row}>
-            <span className={styles.label}>Start</span>
-            <div className={styles.pickersBox}>
-              <DatePicker date={startDate} onChange={handleStartChange} />
-              <TimePicker date={startDate} onChange={handleStartChange} />
-            </div>
+    <div className={styles.root}>
+      <div
+        className={`${styles.block} ${hideTimezone ? styles.noTimezone : ""}`}
+      >
+        {/* Left: timeline + inputs */}
+        <div className={styles.inputsWrapper}>
+          {/* Vertical connector */}
+          <div className={styles.timeConnector}>
+            <div className={styles.dotFilled}></div>
+            <div className={styles.line}></div>
+            <div className={styles.dotEmpty}></div>
           </div>
 
-          <div className={styles.row}>
-            <span className={styles.label}>End</span>
-            <div className={styles.pickersBox}>
-              <DatePicker
-                date={endValue}
-                minDate={startDate}
-                onChange={handleEndDayChange}
-              />
-              <TimePicker
-                date={endValue}
-                minDate={startDate}
-                onChange={onEndDateChange}
-              />
+          {/* Start / End rows */}
+          <div className={styles.rows}>
+            <div className={styles.row}>
+              <span className={styles.label}>Start</span>
+              <div className={styles.pickersBox}>
+                <DatePicker date={startDate} onChange={handleStartChange} />
+                <TimePicker date={startDate} onChange={handleStartChange} />
+              </div>
+            </div>
+
+            <div className={styles.row}>
+              <span className={styles.label}>End</span>
+              <div className={styles.pickersBox}>
+                <DatePicker
+                  date={endValue}
+                  minDate={startDate}
+                  onChange={handleEndDayChange}
+                />
+                <TimePicker
+                  date={endValue}
+                  minDate={startDate}
+                  onChange={onEndDateChange}
+                />
+              </div>
             </div>
           </div>
         </div>
+
+        {/* Right: timezone picker */}
+        {!hideTimezone && onTimezoneChange && (
+          <div className={styles.timezoneCol}>
+            <TimezonePicker
+              value={timezone}
+              onChange={onTimezoneChange}
+              disabled={timezonePickerDisabled}
+            />
+          </div>
+        )}
       </div>
-
-      {/* Right: timezone picker */}
-      {!hideTimezone && onTimezoneChange && (
-        <div className={styles.timezoneCol}>
-          <TimezonePicker
-            value={timezone}
-            onChange={onTimezoneChange}
-            disabled={timezonePickerDisabled}
-          />
-        </div>
-      )}
     </div>
   );
 }

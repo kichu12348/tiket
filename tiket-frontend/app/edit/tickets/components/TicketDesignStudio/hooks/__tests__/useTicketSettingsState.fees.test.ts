@@ -22,7 +22,7 @@ describe("useTicketSettingsState fee preview", () => {
     mockFees = { platformFeePercent: 4, gatewayFeePercent: 2.7 };
   });
 
-  test("uses the server rates and subtracts both fees from what the organizer receives", () => {
+  test("uses the server rates and charges the buyer both fees and keeps the organizer whole", () => {
     const { result } = renderHook(() =>
       useTicketSettingsState({ initialTicket: paidTicket }),
     );
@@ -30,8 +30,9 @@ describe("useTicketSettingsState fee preview", () => {
       platformFeePercent: 4,
       gatewayFeePercent: 2.7,
     });
-    expect(result.current.preview?.customerPaysPaise).toBe(10400);
-    expect(result.current.preview?.organizerReceivesPaise).toBe(9719);
+    expect(result.current.preview?.customerPaysPaise).toBe(10689);
+    expect(result.current.preview?.organizerReceivesPaise).toBe(10000);
+    expect(result.current.includedProcessingFeePaise).toBe(689);
   });
 
   test("recalculates when the host absorbs the fee", () => {
@@ -41,6 +42,8 @@ describe("useTicketSettingsState fee preview", () => {
     act(() => result.current.setPassFeeToCustomer(false));
     expect(result.current.preview?.customerPaysPaise).toBe(10000);
     expect(result.current.preview?.organizerReceivesPaise).toBe(9330);
+    // The label still shows what including the fees would add.
+    expect(result.current.includedProcessingFeePaise).toBe(689);
   });
 
   test("has no preview until the fee rates are loaded", () => {
@@ -50,5 +53,6 @@ describe("useTicketSettingsState fee preview", () => {
     );
     expect(result.current.fees).toBeNull();
     expect(result.current.preview).toBeNull();
+    expect(result.current.includedProcessingFeePaise).toBeNull();
   });
 });

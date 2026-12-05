@@ -6,7 +6,7 @@ export interface PricingPolicy {
   platformFeeBps: number;
   platformFeePaise: number;
   feeTaxBps: number;
-  /** Gateway rate saved on the order. Absent on orders created before it existed (treated as 0). */
+  /** Payment gateway rate in bps, saved on the order. Absent means no gateway fee. */
   gatewayFeeBps?: number;
 }
 export interface Discount {
@@ -38,6 +38,16 @@ export function pricingPolicy(
       gatewayFeeBps: eventGatewayFeeBps,
     }),
   };
+}
+/** Gateway fee the buyer adds on top so the provider's cut of the total leaves `payablePaise` intact. */
+function gatewayFeeOnPayable(payablePaise: number, bps: number): number {
+  if (!bps || payablePaise <= 0) return 0;
+  return Math.round((payablePaise * bps) / (10000 - bps));
+}
+/** Gateway fee the provider takes from an amount it captures. */
+function gatewayFeeOnCaptured(capturedPaise: number, bps: number): number {
+  if (!bps || capturedPaise <= 0) return 0;
+  return Math.round((capturedPaise * bps) / 10000);
 }
 export function priceCart(
   items: {
@@ -76,6 +86,9 @@ export function priceCart(
       discounts[i]!++;
       remaining--;
     }
+  const gatewayBps = policy.gatewayFeeBps ?? 0;
+  if (!Number.isInteger(gatewayBps) || gatewayBps < 0 || gatewayBps >= 10000)
+    throw new Error("Invalid gateway fee rate.");
   const lines = items.map((item, i) => {
     const discountPaise = discounts[i]!;
     const passFeeToCustomer = item.passFeeToCustomer ?? true;
@@ -92,12 +105,20 @@ export function priceCart(
     const feeTaxPaise = Math.round(
       (platformFeePaise * policy.feeTaxBps) / 10000,
     );
+    // The provider charges its rate on the whole amount captured. When the buyer
+    // pays it, gross up so the organizer still nets the full price after the
+    // provider's cut: gateway = payable * bps / (10000 - bps).
+    const payableBeforeGateway =
+      net + ticketTaxPaise + platformFeePaise + feeTaxPaise;
+    const gatewayFeePaise = passFeeToCustomer
+      ? gatewayFeeOnPayable(payableBeforeGateway, gatewayBps)
+      : gatewayFeeOnCaptured(net + ticketTaxPaise, gatewayBps);
     const totalPaise = passFeeToCustomer
-      ? net + ticketTaxPaise + platformFeePaise + feeTaxPaise
+      ? payableBeforeGateway + gatewayFeePaise
       : net + ticketTaxPaise;
     const organizerNetPaise = passFeeToCustomer
       ? net
-      : Math.max(0, net - platformFeePaise - feeTaxPaise);
+      : Math.max(0, net - platformFeePaise - feeTaxPaise - gatewayFeePaise);
 
     return {
       ...item,
@@ -106,6 +127,7 @@ export function priceCart(
       ticketTaxPaise,
       platformFeePaise,
       feeTaxPaise,
+      gatewayFeePaise,
       totalPaise,
       organizerNetPaise,
     };
@@ -115,9 +137,15 @@ export function priceCart(
     throw new HttpError(400, "Order amount exceeds the supported limit.");
   const customerFeePaise = lines
     .filter((l) => l.passFeeToCustomer)
-    .reduce((sum, l) => sum + l.platformFeePaise + l.feeTaxPaise, 0);
+    .reduce(
+      (sum, l) => sum + l.platformFeePaise + l.feeTaxPaise + l.gatewayFeePaise,
+      0,
+    );
   const absorbedFeePaise = lines
     .filter((l) => !l.passFeeToCustomer)
-    .reduce((sum, l) => sum + l.platformFeePaise + l.feeTaxPaise, 0);
+    .reduce(
+      (sum, l) => sum + l.platformFeePaise + l.feeTaxPaise + l.gatewayFeePaise,
+      0,
+    );
   return { lines, totalPaise, customerFeePaise, absorbedFeePaise };
 }

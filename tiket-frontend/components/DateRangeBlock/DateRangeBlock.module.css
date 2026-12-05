@@ -1,43 +1,46 @@
-.wrapper {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-/* Block container */
-.block {
-  background: var(--surface-hover);
-  border-radius: var(--radius-md);
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 1rem;
-  padding: 1rem;
+/*
+ * Layout adapts to the width of the block's own container (not the viewport),
+ * because the block sits in columns of different widths on create/edit pages.
+ *
+ * Wide:   [ Start / End card ] [ Timezone card ]
+ * Narrow: one card, Start / End on top, timezone row beneath a divider.
+ */
+.root {
+  container-type: inline-size;
+  container-name: date-range;
+  width: 100%;
   min-width: 0;
 }
-
-.noTimezone {
-  grid-template-columns: 1fr;
+.block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  min-width: 0;
 }
-
-/* Left side: timeline + rows */
+.noTimezone {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* Left card: timeline + rows */
 .inputsWrapper {
   display: flex;
   gap: 0.75rem;
   min-width: 0;
+  padding: 1rem;
+  background: var(--surface-hover);
+  border-radius: var(--radius-md);
 }
-
 /* Vertical timeline connector */
 .timeConnector {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding-top: 0.55rem;
-  padding-bottom: 0.55rem;
+  /* Centers each dot on its 40px row */
+  padding-top: 16px;
+  padding-bottom: 16px;
   gap: 0;
   width: 10px;
   flex-shrink: 0;
 }
-
 .dotFilled {
   width: 8px;
   height: 8px;
@@ -45,7 +48,6 @@
   border-radius: 50%;
   flex-shrink: 0;
 }
-
 .dotEmpty {
   width: 8px;
   height: 8px;
@@ -53,32 +55,27 @@
   border-radius: 50%;
   flex-shrink: 0;
 }
-
 .line {
   width: 0px;
   flex: 1;
   border-left: 1px dashed var(--border-strong);
   margin: 0.25rem 0;
 }
-
 /* The two rows (Start / End) */
 .rows {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-width: 0;
-  /* Ensures the rows are spaced evenly to match dots */
-  justify-content: space-between;
+  gap: 0.5rem;
 }
-
 .row {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  height: 36px; /* Fixed row height for consistent alignment */
+  gap: 0.75rem;
+  height: 40px;
   min-width: 0;
 }
-
 .label {
   color: var(--color-text-soft);
   font-size: 0.9rem;
@@ -86,56 +83,80 @@
   font-weight: 450;
   flex-shrink: 0;
 }
-
+/* Date + time, pushed to the right edge of the row like Luma */
 .pickersBox {
   display: flex;
-  background: var(--surface-hover);
-  border-radius: var(--radius-sm);
+  margin-left: auto;
+  align-self: stretch;
   min-width: 0;
+  overflow: hidden;
+  background: var(--color-soft-bg);
+  border-radius: var(--radius-sm);
 }
-
+/* Let the pickers shrink with the row instead of overflowing it */
+.pickersBox > button,
+.pickersBox > div {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+}
+.pickersBox > button {
+  min-width: 6.5rem;
+}
+.pickersBox > div {
+  min-width: 6rem;
+  justify-content: center;
+}
 .pickersBox > button:not(:last-child),
 .pickersBox > div:not(:last-child) {
   border-right: 1px solid var(--border-subtle);
 }
-
+/* Right card: timezone */
 .timezoneCol {
   display: flex;
   height: 100%;
 }
 
-@media (max-width: 640px) {
-  .block {
-    grid-template-columns: 1fr;
-    gap: 0.75rem;
-    padding: 0.85rem;
+/* Narrow container: merge into a single card */
+@container date-range (max-width: 520px) {
+  .block,
+  .noTimezone {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 0.85rem 1rem;
+    background: var(--surface-hover);
+    border-radius: var(--radius-md);
   }
+  .inputsWrapper {
+    padding: 0;
+    background: transparent;
+    border-radius: 0;
+  }
+  .timezoneCol {
+    height: auto;
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border-subtle);
+  }
+}
 
+/* Very narrow container: tighten spacing so the pickers still fit */
+@container date-range (max-width: 360px) {
   .inputsWrapper {
     gap: 0.5rem;
   }
-
-  .rows {
-    gap: 0.65rem;
-  }
-
   .row {
     gap: 0.5rem;
   }
-
   .label {
-    min-width: 36px;
+    min-width: 32px;
     font-size: 0.82rem;
   }
-
-  .pickersBox {
-    flex: 1;
-    width: 100%;
-  }
-
-  .timezoneCol {
-    width: 100%;
-    padding-top: 0.6rem;
-    border-top: 1px solid var(--border-subtle);
+  .pickersBox > button,
+  .pickersBox > div {
+    min-width: 0;
+    padding: 0.5rem 0.4rem;
+    font-size: 0.82rem;
+    text-align: center;
   }
 }

@@ -34,7 +34,6 @@ import { commandKey } from "../services/checkout.service";
 import { requestRefund, type RefundCommand } from "../services/refund.service";
 import { enqueueOrderEmail } from "../services/notifications.service";
 import { fromPaise, toPaise } from "../utils/money";
-import { gatewayFeePaise } from "../services/fees.service";
 
 type EventRequest = FastifyRequest<{ Params: { eventId: string } }>;
 export async function getPermissions(request: EventRequest) {
@@ -132,11 +131,7 @@ export async function calculateFinanceSummary(
   eventId: string,
 ) {
   const paidOrders = await executor
-    .select({
-      id: orders.id,
-      totalPaise: orders.totalPaise,
-      pricingPolicy: orders.pricingPolicy,
-    })
+    .select({ id: orders.id, totalPaise: orders.totalPaise })
     .from(orders)
     .where(
       and(
@@ -149,14 +144,11 @@ export async function calculateFinanceSummary(
       ),
     );
   const paidOrderIds = paidOrders.map((o) => o.id);
-  // Providers keep their fee on refunds, so refunded orders still count.
-  const gatewayFeesPaise = paidOrders.reduce(
-    (sum, o) =>
-      sum + gatewayFeePaise(o.totalPaise, o.pricingPolicy?.gatewayFeeBps),
-    0,
-  );
-
   let grossSalesPaise = 0;
+  // Gateway fees are stored per line. Providers keep them on refunds, so
+  // refunded orders still count. Fees the host absorbs are already out of
+  // organizerNetPaise; fees the buyer paid never touched it.
+  let gatewayFeesPaise = 0;
   let totalDiscountsPaise = 0;
   let platformFeesPaise = 0;
   let taxesPaise = 0;
@@ -170,12 +162,14 @@ export async function calculateFinanceSummary(
         platformFeePaise: orderItems.platformFeePaise,
         ticketTaxPaise: orderItems.ticketTaxPaise,
         feeTaxPaise: orderItems.feeTaxPaise,
+        gatewayFeePaise: orderItems.gatewayFeePaise,
         organizerNetPaise: orderItems.organizerNetPaise,
       })
       .from(orderItems)
       .where(inArray(orderItems.orderId, paidOrderIds));
 
     for (const item of items) {
+      gatewayFeesPaise += item.gatewayFeePaise ?? 0;
       grossSalesPaise += item.unitPricePaise;
       totalDiscountsPaise += item.discountPaise;
       platformFeesPaise += item.platformFeePaise;
@@ -236,15 +230,12 @@ export async function calculateFinanceSummary(
 
   const netEarningsPaise = Math.max(
     0,
-    totalOrganizerNetPaise - gatewayFeesPaise - totalRefundedPaise,
+    totalOrganizerNetPaise - totalRefundedPaise,
   );
   // Deduct both processed and in-flight refunds so concurrent refund/withdrawal requests cannot overdraw.
   const availableToWithdrawPaise = Math.max(
     0,
-    totalOrganizerNetPaise -
-      gatewayFeesPaise -
-      activeRefundsPaise -
-      withdrawnOrPendingPaise,
+    totalOrganizerNetPaise - activeRefundsPaise - withdrawnOrPendingPaise,
   );
 
   return {

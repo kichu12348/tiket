@@ -192,6 +192,12 @@ export default function SummaryPanel({
                   <dd>{money(breakdown.feeTaxPaise)}</dd>
                 </div>
               )}
+              {breakdown.gatewayFeePaise > 0 && (
+                <div className={styles.row}>
+                  <dt>Payment Gateway Fee</dt>
+                  <dd>{money(breakdown.gatewayFeePaise)}</dd>
+                </div>
+              )}
               {(breakdown.discountPaise > 0 || appliedCode) && (
                 <div className={styles.row}>
                   <dt className={styles.discountLabel}>
@@ -248,9 +254,7 @@ export default function SummaryPanel({
                   type="button"
                   variant="secondary"
                   className={styles.applyBtn}
-                  disabled={
-                    disabled || isQuoteLoading || !couponCode.trim()
-                  }
+                  disabled={disabled || isQuoteLoading || !couponCode.trim()}
                   onClick={() => void handleApply()}
                 >
                   Apply

@@ -5,6 +5,7 @@ export interface PriceLine {
   ticketTaxPaise: number;
   platformFeePaise: number;
   feeTaxPaise: number;
+  gatewayFeePaise?: number;
   totalPaise: number;
   passFeeToCustomer?: boolean;
   organizerNetPaise?: number;

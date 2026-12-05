@@ -313,6 +313,7 @@ export default function TicketDesignStudio({
           setTagsInput={settings.setTagsInput}
           fees={settings.fees}
           preview={settings.preview}
+          includedProcessingFeePaise={settings.includedProcessingFeePaise}
           parsedPrice={settings.parsedPrice}
           formatRupees={settings.formatRupees}
           timezone={timezone}

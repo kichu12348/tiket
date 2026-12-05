@@ -113,10 +113,18 @@ describe("getQuoteBreakdown", () => {
       taxPaise: 0,
       platformFeePaise: 850,
       feeTaxPaise: 0,
+      gatewayFeePaise: 0,
       totalPaise: 15850,
     });
   });
 
+  test("carries the gateway fee when the buyer pays it and hides it when the host absorbs it", () => {
+    const quote = buildQuote(workshopTier, { platformFeePaise: 850 });
+    quote.lines[0]!.gatewayFeePaise = 289;
+    expect(getQuoteBreakdown(quote).gatewayFeePaise).toBe(289);
+    quote.lines[0]!.passFeeToCustomer = false;
+    expect(getQuoteBreakdown(quote).gatewayFeePaise).toBe(0);
+  });
   test("hides platform fee amounts the organizer absorbs", () => {
     const quote = buildQuote(workshopTier, { platformFeePaise: 850 });
     quote.lines[0]!.passFeeToCustomer = false;

@@ -117,4 +117,67 @@ describe("integer pricing", () => {
       result.lines[0]!.organizerNetPaise + result.lines[1]!.organizerNetPaise;
     expect(totalOrganizerNetPaise).toBe(19600);
   });
-});
+  describe("gateway fee", () => {
+    const policy: PricingPolicy = {
+      ...zero,
+      platformFeeBps: 400,
+      gatewayFeeBps: 270,
+    };
+    const price = (passFeeToCustomer: boolean, unitPricePaise = 10000) =>
+      priceCart([{ ticketTypeId: "a", unitPricePaise, passFeeToCustomer }], policy);
+
+    test("buyer pays platform and gateway fee, organizer nets the full price", () => {
+      const result = price(true);
+      expect(result.lines[0]).toMatchObject({
+        platformFeePaise: 400,
+        gatewayFeePaise: 289,
+        totalPaise: 10689,
+        organizerNetPaise: 10000,
+      });
+      expect(result.customerFeePaise).toBe(689);
+      expect(result.absorbedFeePaise).toBe(0);
+    });
+
+    test("the gateway's cut of the buyer's total equals the fee the buyer paid", () => {
+      for (const unitPricePaise of [100, 999, 10000, 49900, 123457, 1000000]) {
+        const line = price(true, unitPricePaise).lines[0]!;
+        const providerTake = Math.round((line.totalPaise * 270) / 10000);
+        expect(Math.abs(providerTake - line.gatewayFeePaise)).toBeLessThanOrEqual(1);
+      }
+    });
+
+    test("host absorbs both fees: buyer pays the price, organizer loses platform and gateway fee", () => {
+      const result = price(false);
+      expect(result.lines[0]).toMatchObject({
+        platformFeePaise: 400,
+        gatewayFeePaise: 270,
+        totalPaise: 10000,
+        organizerNetPaise: 9330,
+      });
+      expect(result.customerFeePaise).toBe(0);
+      expect(result.absorbedFeePaise).toBe(670);
+    });
+
+    test("a free ticket has no gateway fee either way", () => {
+      expect(price(true, 0).lines[0]).toMatchObject({ gatewayFeePaise: 0, totalPaise: 0 });
+      expect(price(false, 0).lines[0]).toMatchObject({ gatewayFeePaise: 0, totalPaise: 0 });
+    });
+
+    test("a missing gateway rate means no gateway fee", () => {
+      const line = priceCart(
+        [{ ticketTypeId: "a", unitPricePaise: 10000, passFeeToCustomer: true }],
+        { ...zero, platformFeeBps: 400 },
+      ).lines[0]!;
+      expect(line.gatewayFeePaise).toBe(0);
+      expect(line.totalPaise).toBe(10400);
+    });
+
+    test("rejects a gateway rate that is not below 100%", () => {
+      expect(() =>
+        priceCart(
+          [{ ticketTypeId: "a", unitPricePaise: 100 }],
+          { ...zero, gatewayFeeBps: 10000 },
+        ),
+      ).toThrow("Invalid gateway fee rate.");
+    });
+  });});

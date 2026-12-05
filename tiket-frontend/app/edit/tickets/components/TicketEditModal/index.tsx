@@ -187,7 +187,10 @@ function TicketEditModalContent({
 
   // Live Pricing Calculations
   const parsedPrice = isPaid ? Number(price) || 0 : 0;
-  const { fees, preview } = useTicketFeePreview(parsedPrice, passFeeToCustomer);
+  const { fees, preview, includedProcessingFeePaise } = useTicketFeePreview(
+    parsedPrice,
+    passFeeToCustomer,
+  );
   const formatRupees = (val: number) =>
     val % 1 === 0 ? val.toFixed(0) : val.toFixed(2);
 
@@ -498,12 +501,12 @@ function TicketEditModalContent({
                 <div className={styles.switchRow}>
                   <div className={styles.switchLabelBlock}>
                     <span className={styles.switchTitle}>
-                      Include Platform Fee
-                      {preview &&
-                        ` ( ₹${formatRupees(preview.platformFeePaise / 100)} )`}
+                      Include Processing Fees
+                      {includedProcessingFeePaise !== null &&
+                        ` ( ₹${formatRupees(includedProcessingFeePaise / 100)} )`}
                     </span>
                     <span className={styles.switchSubtext}>
-                      Pass platform processing fees to the attendee
+                      Pass platform and gateway processing fees to the attendee
                     </span>
                   </div>
                   <Switch
@@ -526,7 +529,7 @@ function TicketEditModalContent({
                     <div className={styles.greenTotal}>
                       {passFeeToCustomer
                         ? `Total Price for User: ₹${formatRupees(preview.customerPaysPaise / 100)}`
-                        : `Total Price for User: ₹${formatRupees(parsedPrice)} (fee deducted from earnings)`}
+                        : `Total Price for User: ₹${formatRupees(parsedPrice)} (fees deducted from earnings)`}
                     </div>
                     <div
                       style={{
@@ -536,8 +539,8 @@ function TicketEditModalContent({
                       }}
                     >
                       {passFeeToCustomer
-                        ? `Customer pays ₹${formatRupees(preview.customerPaysPaise / 100)} (+${fees.platformFeePercent}% fee) • You receive ₹${formatRupees(preview.organizerReceivesPaise / 100)} after ${fees.gatewayFeePercent}% gateway fee`
-                        : `Customer pays ₹${formatRupees(preview.customerPaysPaise / 100)} (Fee included) • You receive ₹${formatRupees(preview.organizerReceivesPaise / 100)} (${fees.platformFeePercent}% fee + ${fees.gatewayFeePercent}% gateway fee deducted)`}
+                        ? `Customer pays ₹${formatRupees(preview.customerPaysPaise / 100)} (+₹${formatRupees(preview.processingFeePaise / 100)} processing fees) • You receive ₹${formatRupees(preview.organizerReceivesPaise / 100)}`
+                        : `Customer pays ₹${formatRupees(preview.customerPaysPaise / 100)} (Fees included) • You receive ₹${formatRupees(preview.organizerReceivesPaise / 100)} (${fees.platformFeePercent}% platform + ${fees.gatewayFeePercent}% gateway fee deducted)`}
                     </div>
                   </div>
                 )}
