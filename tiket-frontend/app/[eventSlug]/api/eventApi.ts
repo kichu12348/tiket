@@ -12,15 +12,6 @@ export interface AuthenticatedUser {
   isVerified?: boolean;
 }
 
-export interface EventHost {
-  id: string;
-  name: string;
-  avatarUrl: string | null;
-  role: string;
-  displayTitle: string | null;
-  isCreator: boolean;
-}
-
 export async function getEventBySlug(
   slug: string,
   token?: string,
@@ -57,19 +48,6 @@ export async function getMe(token: string): Promise<AuthenticatedUser | null> {
     return data.user || null;
   } catch {
     return null;
-  }
-}
-
-export async function getEventHosts(eventId: string): Promise<EventHost[]> {
-  try {
-    const res = await fetch(
-      `${API_URL}${API_ENDPOINTS.EVENTS.HOSTS(eventId)}`,
-      { cache: "no-store" },
-    );
-    if (!res.ok) return [];
-    return res.json();
-  } catch {
-    return [];
   }
 }
 

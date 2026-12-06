@@ -1,4 +1,4 @@
-﻿
+
 import React, { useState, useRef } from "react";
 import { Input } from "@/components/ui/input";
 import {
@@ -16,6 +16,7 @@ export default function SingleValuePicker({
   onChange,
   choices = [],
   isChoiceField = false,
+  inputType = "text",
 }: SingleValuePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -39,9 +40,14 @@ export default function SingleValuePicker({
         <PopoverAnchor asChild>
           <Input
             ref={inputRef}
+            type={inputType}
             className={cn("text-xs h-9 w-full", styles.input)}
             placeholder={
-              isChoiceField ? "Type or select a choice..." : "Expected value..."
+              isChoiceField
+                ? "Type or select a choice..."
+                : inputType === "number"
+                  ? "Enter a number..."
+                  : "Expected value..."
             }
             value={value}
             onChange={(e) => {

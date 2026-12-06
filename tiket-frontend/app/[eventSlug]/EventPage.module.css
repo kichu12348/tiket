@@ -2,10 +2,10 @@
   height: 100vh;
   overflow-y: auto;
   overflow-x: hidden;
-  background-color: var(--brand-100);
+  background-color: var(--brand-70);
   display: block;
   transition: background-color 0.3s ease;
-  scrollbar-color: var(--white-opacity-30) var(--brand-90);
+  scrollbar-color: var(--white-opacity-30) transparent;
   scrollbar-width: auto;
   --event-brand-text-color: color-mix(
     in srgb,
@@ -32,6 +32,11 @@
   background-color: var(--white-opacity-30);
   border-radius: 8px;
   border: 3px solid var(--brand-90);
+}
+
+/* This page scrolls inside .pageWrapper, so drop the root's reserved gutter. */
+:global(html):has(.pageWrapper) {
+  scrollbar-gutter: auto;
 }
 
 .page {
@@ -95,74 +100,6 @@
   position: relative;
   z-index: 1;
   background: var(--brand-80-translucent);
-}
-
-.hostSection {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding-bottom: var(--spacing-md);
-  border-bottom: 1px solid var(--color-divider);
-}
-
-.hostList {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.hostItem {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.hostAvatar {
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-full);
-  background: var(--brand-80-translucent);
-  border: 1px solid var(--color-divider);
-  flex-shrink: 0;
-  object-fit: cover;
-}
-
-.hostMonogram {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.8rem;
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-text-primary);
-}
-
-.hostSubtitle {
-  font-size: 0.78rem;
-  color: var(--color-text-muted);
-}
-
-.hostDetails {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-}
-
-.hostedByLabel {
-  margin: 0;
-  font-size: 0.72rem;
-  color: var(--color-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
-  font-weight: var(--font-weight-medium);
-}
-
-.hostName {
-  font-size: 0.88rem;
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-text-primary);
 }
 
 /* Social & Community Links */

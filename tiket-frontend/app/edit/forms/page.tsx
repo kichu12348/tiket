@@ -33,6 +33,7 @@ import { useFormData } from "@/app/edit/forms/hooks/useFormData";
 import { useFormUI } from "@/app/edit/forms/hooks/useFormUI";
 import {
   getActivePageFields,
+  getConditionSourceFields,
   STANDARD_PAGE1_CUSTOM_SORT_OFFSET,
 } from "@/app/edit/forms/functions/formHelpers";
 
@@ -81,6 +82,10 @@ export default function EditFormsPage() {
   const activePageFields = useMemo(
     () => getActivePageFields(customFields, activePage),
     [customFields, activePage],
+  );
+  const conditionSourceFields = useMemo(
+    () => getConditionSourceFields(standardFields, customFields),
+    [standardFields, customFields],
   );
 
   /* ── Handlers ── */
@@ -224,7 +229,7 @@ export default function EditFormsPage() {
                 <SortableFieldCard
                   key={field.localId}
                   field={field}
-                  availableFields={customFields}
+                  availableFields={conditionSourceFields}
                   onEdit={() => openEditModal(field)}
                   onToggleInlineEdit={() => toggleInlineEdit(field.localId)}
                   onSaveInline={handleInlineSave}
@@ -246,7 +251,7 @@ export default function EditFormsPage() {
         onClose={closeFieldModal}
         mode={modalMode}
         initialField={editingField}
-        availableFields={customFields}
+        availableFields={conditionSourceFields}
         onSave={handleModalSave}
         onDelete={
           modalMode === "edit" && editingField

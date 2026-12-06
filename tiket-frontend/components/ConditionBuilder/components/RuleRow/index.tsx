@@ -10,7 +10,11 @@ import {
 } from "@/components/ui/select";
 import styles from "./RuleRow.module.css";
 import type { RuleRowProps } from "../../types";
-import { extractChoices } from "../../functions/conditionHelpers";
+import {
+  coerceOperator,
+  extractChoices,
+  getOperatorOptions,
+} from "../../functions/conditionHelpers";
 import ConditionTagInput from "../ConditionTagInput";
 import SingleValuePicker from "../SingleValuePicker";
 
@@ -33,8 +37,12 @@ export default function RuleRow({
     targetField?.fieldType === "multi_select";
   const choices =
     isChoiceField && targetField ? extractChoices(targetField.options) : [];
-  const operator: VisibilityConditionOperator =
-    rule.operator || (rule.allowedValues.length > 1 ? "in" : "equals");
+  const isNumberField = targetField?.fieldType === "number";
+  const operator: VisibilityConditionOperator = coerceOperator(
+    rule.operator || (rule.allowedValues.length > 1 ? "in" : "equals"),
+    targetField?.fieldType,
+  );
+  const operatorOptions = getOperatorOptions(targetField?.fieldType);
 
   return (
     <React.Fragment>
@@ -93,15 +101,11 @@ export default function RuleRow({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-[#1c1c1e] border-white/10 text-white z-[9999]">
-                <SelectItem value="equals" className="text-xs">
-                  Equals
-                </SelectItem>
-                <SelectItem value="not_equals" className="text-xs">
-                  Does not equal
-                </SelectItem>
-                <SelectItem value="in" className="text-xs">
-                  Is one of
-                </SelectItem>
+                {operatorOptions.map((o) => (
+                  <SelectItem key={o.value} value={o.value} className="text-xs">
+                    {o.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -122,6 +126,7 @@ export default function RuleRow({
               onChange={(val) => onSingleValueChange(index, val)}
               choices={choices}
               isChoiceField={isChoiceField}
+              inputType={isNumberField ? "number" : "text"}
             />
           )}
         </div>

@@ -4,20 +4,19 @@
   inset: 0;
   z-index: 40;
   display: flex;
-  align-items: stretch;
-  justify-content: center;
-  background: var(--color-overlay);
-  backdrop-filter: blur(var(--blur-sm));
+  background: var(--color-overlay-glass);
+  backdrop-filter: var(--backdrop-high-legibility);
   color: var(--color-text-primary);
 }
 
+/* No panel: the form and summary sit straight on the frosted overlay. */
 .dialog {
   position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
   min-height: 0;
-  background: var(--brand-90);
+  background: transparent;
   outline: none;
 }
 
@@ -26,7 +25,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.85rem 1rem;
+  padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--color-divider);
 }
 
@@ -40,12 +39,13 @@
   display: grid;
   flex-shrink: 0;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: none;
-  border-radius: var(--radius-full);
-  background: var(--color-soft-bg);
+  border-radius: 25%;
+  background: var(--color-soft-bg-active);
+  backdrop-filter: blur(var(--blur-sm));
   color: var(--color-text-primary);
   cursor: pointer;
   transition: background 0.2s ease;
@@ -79,6 +79,9 @@
     "summary"
     "main";
   gap: 1.25rem;
+  width: 100%;
+  max-width: 800px;
+  margin: 0 auto;
 }
 
 .summary {
@@ -93,22 +96,10 @@
 }
 
 @media (min-width: 768px) {
-  .overlay {
-    align-items: center;
-    padding: 1.5rem;
-  }
-
-  .dialog {
-    max-width: 960px;
-    max-height: min(720px, 100%);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-popover);
-  }
-
   .topBar {
     position: absolute;
-    top: 0.85rem;
-    right: 0.85rem;
+    top: 1rem;
+    right: 1.25rem;
     z-index: 1;
     padding: 0;
     border-bottom: none;
@@ -124,14 +115,20 @@
   }
 
   .body {
-    padding: 3.5rem 2rem 2rem;
+    padding: 4rem 1.5rem 3rem;
   }
 
   .split {
-    grid-template-columns: 3fr 2fr;
+    grid-template-columns: minmax(0, 400px) minmax(0, 260px);
+    justify-content: center;
     grid-template-areas: "main summary";
     align-items: start;
-    gap: 2rem;
+    gap: 2.5rem;
+  }
+
+  .summary {
+    position: sticky;
+    top: 0;
   }
 
   .main {

@@ -21,6 +21,8 @@ import type {
   FieldConditionConfig,
 } from "@/types/form";
 import ConditionBuilder from "@/components/ConditionBuilder";
+import { DATE_TIME_MODES } from "@/types/form";
+import type { DateTimeMode } from "@/types/form";
 
 interface Props {
   field: LocalField & {
@@ -53,6 +55,9 @@ export default function InlineEditForm({
   const [maxOptions, setMaxOptions] = useState<number | "">(
     typeof field.maxOptions === "number" ? field.maxOptions : "",
   );
+  const [dateTimeMode, setDateTimeMode] = useState<DateTimeMode>(
+    field.dateTimeMode ?? "both",
+  );
   const [allowCustom, setAllowCustom] = useState<boolean>(
     Boolean(field.allowCustom),
   );
@@ -63,62 +68,82 @@ export default function InlineEditForm({
   });
 
   const initialConditions =
-    (field as unknown as {
-      conditions?: VisibilityConditions | FieldConditionConfig | null;
-    })?.conditions ?? null;
+    (
+      field as unknown as {
+        conditions?: VisibilityConditions | FieldConditionConfig | null;
+      }
+    )?.conditions ?? null;
 
   const [hasConditions, setHasConditions] = useState(() => {
     if (!initialConditions) return false;
     if (Array.isArray(initialConditions)) return initialConditions.length > 0;
-    return Boolean(initialConditions.rules && initialConditions.rules.length > 0);
+    return Boolean(
+      initialConditions.rules && initialConditions.rules.length > 0,
+    );
   });
 
-  const [conditions, setConditions] = useState<VisibilityConditionsConfig>(() => {
-    if (!initialConditions) return { match: "all", rules: [] };
-    if (Array.isArray(initialConditions)) {
-      return {
-        match: "all",
-        rules: initialConditions.map((r) => ({
-          fieldId: r.fieldId,
-          operator: r.operator ?? (r.allowedValues.length > 1 ? "in" : "equals"),
-          allowedValues: r.allowedValues,
-        })),
-      };
-    }
-    if ("rules" in initialConditions && Array.isArray(initialConditions.rules)) {
-      const match = (initialConditions.match as "all" | "any") ?? "all";
-      return {
-        match,
-        rules: initialConditions.rules.map((r) => {
-          if ("fieldId" in r) {
-            const vr = r as VisibilityConditionRule;
-            return {
-              fieldId: vr.fieldId,
-              operator: vr.operator ?? (vr.allowedValues.length > 1 ? "in" : "equals"),
-              allowedValues: vr.allowedValues,
+  const [conditions, setConditions] = useState<VisibilityConditionsConfig>(
+    () => {
+      if (!initialConditions) return { match: "all", rules: [] };
+      if (Array.isArray(initialConditions)) {
+        return {
+          match: "all",
+          rules: initialConditions.map((r) => ({
+            fieldId: r.fieldId,
+            operator:
+              r.operator ?? (r.allowedValues.length > 1 ? "in" : "equals"),
+            allowedValues: r.allowedValues,
+          })),
+        };
+      }
+      if (
+        "rules" in initialConditions &&
+        Array.isArray(initialConditions.rules)
+      ) {
+        const match = (initialConditions.match as "all" | "any") ?? "all";
+        return {
+          match,
+          rules: initialConditions.rules.map((r) => {
+            if ("fieldId" in r) {
+              const vr = r as VisibilityConditionRule;
+              return {
+                fieldId: vr.fieldId,
+                operator:
+                  vr.operator ??
+                  (vr.allowedValues.length > 1 ? "in" : "equals"),
+                allowedValues: vr.allowedValues,
+              };
+            }
+            const legacyR = r as unknown as {
+              sourceId: string;
+              value?: unknown;
+              operator?: string;
             };
-          }
-          const legacyR = r as unknown as { sourceId: string; value?: unknown; operator?: string };
-          return {
-            fieldId: legacyR.sourceId,
-            operator: (legacyR.operator as VisibilityConditionOperator) ?? "equals",
-            allowedValues: Array.isArray(legacyR.value)
-              ? (legacyR.value as string[])
-              : legacyR.value
-                ? [String(legacyR.value)]
-                : [],
-          };
-        }),
-      };
-    }
-    return { match: "all", rules: [] };
-  });
+            return {
+              fieldId: legacyR.sourceId,
+              operator:
+                (legacyR.operator as VisibilityConditionOperator) ?? "equals",
+              allowedValues: Array.isArray(legacyR.value)
+                ? (legacyR.value as string[])
+                : legacyR.value
+                  ? [String(legacyR.value)]
+                  : [],
+            };
+          }),
+        };
+      }
+      return { match: "all", rules: [] };
+    },
+  );
 
   const normalizedAvailableFields: FormField[] = (availableFields || []).map(
     (f) => {
       const isFormField = "options" in f && !Array.isArray(f.options);
       return {
-        id: (f as LocalField).serverId || (f as LocalField).localId || (f as FormField).id,
+        id:
+          (f as LocalField).serverId ||
+          (f as LocalField).localId ||
+          (f as FormField).id,
         eventId: (f as FormField).eventId || "",
         name: f.name,
         label: f.label,
@@ -186,11 +211,15 @@ export default function InlineEditForm({
           return;
         }
         if (finalMin !== null && finalMin > parsedOptions.length) {
-          toast.error("Minimum selections cannot exceed the number of options.");
+          toast.error(
+            "Minimum selections cannot exceed the number of options.",
+          );
           return;
         }
         if (finalMax !== null && finalMax > parsedOptions.length) {
-          toast.error("Maximum selections cannot exceed the number of options.");
+          toast.error(
+            "Maximum selections cannot exceed the number of options.",
+          );
           return;
         }
       }
@@ -218,8 +247,9 @@ export default function InlineEditForm({
         fieldType,
         isRequired,
         options: parsedOptions,
-        allowCustom: isChoice ? allowCustom : false,
+        allowCustom: fieldType === "single_select" ? allowCustom : false,
         isMulti: fieldType === "multi_select" ? isMulti : undefined,
+        dateTimeMode: fieldType === "datetime" ? dateTimeMode : undefined,
         conditions: conditionsConfig,
         minOptions: finalMin,
         maxOptions: finalMax,
@@ -268,7 +298,10 @@ export default function InlineEditForm({
         <div className={styles.formGroup}>
           <label>Response Type</label>
           <Dropdown
-            options={FIELD_TYPES.map((t) => ({ label: t.label, value: t.value }))}
+            options={FIELD_TYPES.map((t) => ({
+              label: t.label,
+              value: t.value,
+            }))}
             value={fieldType}
             onChange={(val) => setFieldType(val as FieldType)}
             alignSelf="flex-start"
@@ -288,6 +321,27 @@ export default function InlineEditForm({
         )}
       </div>
 
+      {fieldType === "datetime" && (
+        <div className={styles.editFormRow}>
+          <div className={styles.formGroup}>
+            <label>Ask guests for</label>
+            <Dropdown
+              options={DATE_TIME_MODES}
+              value={dateTimeMode}
+              onChange={(val) => setDateTimeMode(val as DateTimeMode)}
+              alignSelf="flex-start"
+            />
+          </div>
+        </div>
+      )}
+      {fieldType === "single_select" && (
+        <div className={styles.editFormRow}>
+          <div className={styles.switchRow}>
+            <Switch checked={allowCustom} onChange={setAllowCustom} />
+            <label>Allow Custom Answer</label>
+          </div>
+        </div>
+      )}
       {isChoice && fieldType === "multi_select" && (
         <div className={styles.editFormRow}>
           <div className={styles.switchRow}>
@@ -332,15 +386,6 @@ export default function InlineEditForm({
         </div>
       )}
 
-      {isChoice && (
-        <div className={styles.editFormRow}>
-          <div className={styles.switchRow}>
-            <Switch checked={allowCustom} onChange={setAllowCustom} />
-            <label>Allow Custom Answer</label>
-          </div>
-        </div>
-      )}
-
       <div className={styles.editFormRow}>
         <div className={styles.switchRow}>
           <Switch checked={hasConditions} onChange={setHasConditions} />
@@ -354,9 +399,7 @@ export default function InlineEditForm({
             conditions={conditions}
             onChange={setConditions}
             availableFields={normalizedAvailableFields.filter(
-              (f) =>
-                f.id !==
-                (field.serverId || field.localId),
+              (f) => f.id !== (field.serverId || field.localId),
             )}
           />
         </div>

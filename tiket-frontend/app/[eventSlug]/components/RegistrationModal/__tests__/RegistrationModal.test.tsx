@@ -42,7 +42,7 @@ afterEach(() => {
   document.body.style.overflow = "";
 });
 
-async function openModal(label: RegExp | string = /^(Register|Request to Join)$/) {
+async function openModal(label: RegExp | string = /^(Register|Get Ticket|Request to Join)$/) {
   fireEvent.click(screen.getByRole("button", { name: label }));
   return screen.findByRole("dialog");
 }
@@ -293,13 +293,33 @@ describe("coupons", () => {
     });
   }
 
+  test("the Add a coupon trigger stays visible and toggles the coupon field", async () => {
+    api = couponApi();
+    render(
+      <RegistrationCard
+        event={event}
+        user={null}
+        availability={availability([workshopTier], null, true)}
+      />,
+    );
+    const dialog = await openModal();
+    await within(dialog).findByText("Subtotal");
+    const trigger = within(dialog).getByRole("button", { name: "Add a coupon" });
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(within(dialog).getByLabelText("Coupon code")).toBeInTheDocument();
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    await waitFor(() => expect(within(dialog).queryByLabelText("Coupon code")).toBeNull());
+  });
   test("Add a coupon reveals the input and applies the server discount", async () => {
     api = couponApi();
     render(
       <RegistrationCard
         event={event}
         user={null}
-        availability={availability([workshopTier])}
+        availability={availability([workshopTier], null, true)}
       />,
     );
     const dialog = await openModal();
@@ -338,7 +358,7 @@ describe("coupons", () => {
       <RegistrationCard
         event={event}
         user={null}
-        availability={availability([workshopTier])}
+        availability={availability([workshopTier], null, true)}
       />,
     );
     const dialog = await openModal();
@@ -356,6 +376,20 @@ describe("coupons", () => {
     expect(within(dialog).getByLabelText("Coupon code")).toBeInTheDocument();
   });
 
+  test("hides the coupon trigger when the event has no usable coupons", async () => {
+    api = couponApi();
+    render(
+      <RegistrationCard
+        event={event}
+        user={null}
+        availability={availability([workshopTier])}
+      />,
+    );
+    const dialog = await openModal();
+    await within(dialog).findByText("Subtotal");
+    expect(within(dialog).queryByRole("button", { name: "Add a coupon" })).toBeNull();
+    expect(within(dialog).queryByLabelText("Coupon code")).toBeNull();
+  });
   test("free tickets show no pricing or coupon area", async () => {
     api = installApi({ tiers: [freeTier] });
     render(

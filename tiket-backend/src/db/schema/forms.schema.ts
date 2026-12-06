@@ -26,11 +26,10 @@ export type FormFieldType =
   | "number"
   | "single_select"
   | "multi_select"
-  | "date"
   | "datetime"
-  | "time"
   | "rating"
-  | "url";
+  | "url"
+  | "checkbox";
 
 export interface FormFieldOptionsConfig {
   choices?: string[];
@@ -38,6 +37,7 @@ export interface FormFieldOptionsConfig {
   max?: number | null;
   allowCustom?: boolean | null;
   isMulti?: boolean | null;
+  dateTimeMode?: "both" | "date" | "time" | null;
   conditions?: VisibilityConditions | FieldConditionConfig | null;
 }
 
@@ -79,7 +79,10 @@ export const forms = pgTable(
     title: varchar("title", { length: 255 })
       .notNull()
       .default("Registration Form"),
-    fields: jsonb("fields").$type<FormFieldDefinition[]>().notNull().default([]),
+    fields: jsonb("fields")
+      .$type<FormFieldDefinition[]>()
+      .notNull()
+      .default([]),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
@@ -97,7 +100,9 @@ export const formResponses = pgTable(
       .references(() => events.id, { onDelete: "cascade" })
       .notNull(),
     type: formTypeEnum("type").notNull().default("registration"),
-    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    userId: uuid("user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
     ticketId: uuid("ticket_id").references(() => tickets.id, {
       onDelete: "cascade",
     }),

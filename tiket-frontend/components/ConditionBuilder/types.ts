@@ -25,6 +25,7 @@ export interface SingleValuePickerProps {
   onChange: (value: string) => void;
   choices?: string[];
   isChoiceField?: boolean;
+  inputType?: "text" | "number";
 }
 
 export interface RuleRowProps {

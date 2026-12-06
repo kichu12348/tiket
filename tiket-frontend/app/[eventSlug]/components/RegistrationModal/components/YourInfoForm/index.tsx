@@ -1,4 +1,4 @@
-import type { FormEvent } from "react";
+import type { SubmitEvent } from "react";
 import type { Control, FieldErrors, FieldValues } from "react-hook-form";
 import { AlertCircle, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -53,7 +53,7 @@ export default function YourInfoForm({
 }: YourInfoFormProps) {
   const paginated = maxPage > 1;
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (paginated && !isLastPage) onNext();
     else if (!ctaDisabled) onSubmit();
@@ -62,7 +62,7 @@ export default function YourInfoForm({
   return (
     <form className={styles.form} onSubmit={handleSubmit} noValidate>
       <div className={styles.heading}>
-        <h2 className={styles.title}>Your Info</h2>
+        <h2 className={styles.title}>Registration</h2>
         {showApprovalPill && (
           <span className={styles.pill}>Pending organizer approval</span>
         )}
@@ -74,7 +74,11 @@ export default function YourInfoForm({
       </div>
 
       {isLoading ? (
-        <div className={styles.skeleton} aria-busy="true" aria-label="Loading form">
+        <div
+          className={styles.skeleton}
+          aria-busy="true"
+          aria-label="Loading form"
+        >
           <Skeleton className={styles.skeletonField} />
           <Skeleton className={styles.skeletonField} />
           <Skeleton className={styles.skeletonField} />
@@ -100,12 +104,17 @@ export default function YourInfoForm({
               const error = errors[field.id];
               return (
                 <div key={field.id} className={styles.fieldGroup}>
-                  <Label htmlFor={`field-${field.id}`} className={styles.label}>
-                    {field.label}
-                    {field.isRequired && (
-                      <span className={styles.required}>*</span>
-                    )}
-                  </Label>
+                  {field.fieldType !== "checkbox" && (
+                    <Label
+                      htmlFor={`field-${field.id}`}
+                      className={styles.label}
+                    >
+                      {field.label}
+                      {field.isRequired && (
+                        <span className={styles.required}>*</span>
+                      )}
+                    </Label>
+                  )}
                   <DynamicField
                     field={field}
                     control={control}
@@ -154,7 +163,11 @@ export default function YourInfoForm({
                 <ChevronRight size={18} aria-hidden="true" />
               </Button>
             ) : (
-              <Button type="submit" className={styles.cta} disabled={ctaDisabled}>
+              <Button
+                type="submit"
+                className={styles.cta}
+                disabled={ctaDisabled}
+              >
                 {isBusy && <Loader2 size={16} className={styles.spin} />}
                 {ctaLabel}
               </Button>

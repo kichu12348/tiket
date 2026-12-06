@@ -1,4 +1,4 @@
-﻿
+
 import { Plus } from "lucide-react";
 import type {
   VisibilityConditionOperator,
@@ -6,7 +6,7 @@ import type {
 } from "@/types/form";
 import styles from "./ConditionBuilder.module.css";
 import type { ConditionBuilderProps } from "./types";
-import { parseConditions } from "./functions/conditionHelpers";
+import { coerceOperator, parseConditions } from "./functions/conditionHelpers";
 import EmptyNotice from "./components/EmptyNotice";
 import MatchCombinator from "./components/MatchCombinator";
 import RuleRow from "./components/RuleRow";
@@ -56,9 +56,12 @@ export default function ConditionBuilder({
   const handleFieldChange = (index: number, newFieldId: string) => {
     const updated = [...rules];
     const current = updated[index];
+    const newField = availableFields.find(
+      (f) => f.id === newFieldId || f.name === newFieldId,
+    );
     updated[index] = {
       fieldId: newFieldId,
-      operator: current?.operator ?? "equals",
+      operator: coerceOperator(current?.operator, newField?.fieldType),
       allowedValues: [],
     };
     emitChange(match, updated);

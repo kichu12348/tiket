@@ -103,8 +103,15 @@ export const proTier: AvailabilityTier = {
 export function availability(
   tiers: AvailabilityTier[],
   remaining: number | null = null,
+  hasCoupons = false,
 ): Availability {
-  return { version: 1, remaining, serverTime: event.createdAt, tiers };
+  return {
+    version: 1,
+    remaining,
+    serverTime: event.createdAt,
+    hasCoupons,
+    tiers,
+  };
 }
 
 export function formField(overrides: Partial<FormField> & { id: string }): FormField {

@@ -1,0 +1,28 @@
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.notice strong {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-semibold);
+}
+
+.notice p {
+  margin: 0;
+  color: var(--color-text-soft);
+  font-size: 0.8125rem;
+}
+
+.icon {
+  box-sizing: content-box;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  padding: 0.5rem;
+  border-radius: var(--radius);
+  background: var(--color-soft-bg);
+  color: var(--color-text-soft);
+}

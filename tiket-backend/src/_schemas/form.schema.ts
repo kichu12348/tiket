@@ -6,11 +6,10 @@ const fieldTypes = [
   "number",
   "single_select",
   "multi_select",
-  "date",
   "datetime",
-  "time",
   "rating",
   "url",
+  "checkbox",
 ] as const;
 
 const visibilityConditionRuleSchema = {
@@ -20,7 +19,7 @@ const visibilityConditionRuleSchema = {
     fieldId: { type: "string" },
     operator: {
       type: "string",
-      enum: ["equals", "not_equals", "in"],
+      enum: ["equals", "not_equals", "in", "gt", "gte", "lt", "lte"],
     },
     allowedValues: {
       type: "array",
@@ -52,10 +51,7 @@ const conditionRuleSchema = {
       enum: ["equals", "not_equals", "contains", "in"],
     },
     value: {
-      anyOf: [
-        { type: "string" },
-        { type: "array", items: { type: "string" } },
-      ],
+      anyOf: [{ type: "string" }, { type: "array", items: { type: "string" } }],
     },
   },
 };
@@ -107,6 +103,10 @@ const formFieldObj = {
             max: { type: ["integer", "null"] },
             allowCustom: { type: ["boolean", "null"] },
             isMulti: { type: ["boolean", "null"] },
+            dateTimeMode: {
+              type: ["string", "null"],
+              enum: ["both", "date", "time", null],
+            },
             conditions: visibilityConditionsSchema,
           },
         },
@@ -143,7 +143,7 @@ export const createFieldSchema = {
           enum: fieldTypes,
         },
         isRequired: { type: "boolean" },
-    isLocked: { type: "boolean" },
+        isLocked: { type: "boolean" },
         options: {
           anyOf: [
             { type: "array", items: { type: "string" } },
@@ -155,6 +155,10 @@ export const createFieldSchema = {
                 max: { type: ["integer", "null"] },
                 allowCustom: { type: ["boolean", "null"] },
                 isMulti: { type: ["boolean", "null"] },
+                dateTimeMode: {
+                  type: ["string", "null"],
+                  enum: ["both", "date", "time", null],
+                },
                 conditions: visibilityConditionsSchema,
               },
             },
@@ -213,7 +217,7 @@ export const updateFieldSchema = {
           enum: fieldTypes,
         },
         isRequired: { type: "boolean" },
-    isLocked: { type: "boolean" },
+        isLocked: { type: "boolean" },
         options: {
           anyOf: [
             { type: "array", items: { type: "string" } },
@@ -225,6 +229,10 @@ export const updateFieldSchema = {
                 max: { type: ["integer", "null"] },
                 allowCustom: { type: ["boolean", "null"] },
                 isMulti: { type: ["boolean", "null"] },
+                dateTimeMode: {
+                  type: ["string", "null"],
+                  enum: ["both", "date", "time", null],
+                },
                 conditions: visibilityConditionsSchema,
               },
             },

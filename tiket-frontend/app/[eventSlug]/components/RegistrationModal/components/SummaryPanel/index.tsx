@@ -1,6 +1,11 @@
-import { useId, useState } from "react";
-import { ChevronDown, X } from "lucide-react";
+import { useState } from "react";
+import { CheckCircle2, ChevronDown, ChevronRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,6 +17,8 @@ export interface SummaryTicket {
   id: string;
   name: string;
   priceLabel: string;
+  description?: string | null;
+  badge?: string | null;
 }
 
 interface SummaryPanelProps {
@@ -22,6 +29,7 @@ interface SummaryPanelProps {
   selectedTicketId: string;
   onSelectTicket: (ticketId: string) => void;
   isPaid: boolean;
+  couponsEnabled: boolean;
   breakdown: QuoteBreakdown | null;
   isQuoteLoading: boolean;
   quoteError: string;
@@ -43,6 +51,7 @@ export default function SummaryPanel({
   selectedTicketId,
   onSelectTicket,
   isPaid,
+  couponsEnabled,
   breakdown,
   isQuoteLoading,
   quoteError,
@@ -57,7 +66,6 @@ export default function SummaryPanel({
 }: SummaryPanelProps) {
   const [isSwitcherOpen, setIsSwitcherOpen] = useState(false);
   const [isCouponOpen, setIsCouponOpen] = useState(false);
-  const switcherId = useId();
   const selected = tickets.find((ticket) => ticket.id === selectedTicketId);
   const canSwitch = tickets.length > 1;
   const currency = breakdown?.currency ?? "INR";
@@ -81,60 +89,83 @@ export default function SummaryPanel({
           <span className={styles.eventDate}>{startLabel}</span>
         </div>
       </header>
-
       <div className={styles.divider} />
-
       {canSwitch ? (
-        <button
-          type="button"
-          className={styles.ticketRow}
-          aria-expanded={isSwitcherOpen}
-          aria-controls={switcherId}
-          disabled={disabled}
-          onClick={() => setIsSwitcherOpen((open) => !open)}
+        <Collapsible
+          open={isSwitcherOpen}
+          onOpenChange={setIsSwitcherOpen}
+          className={styles.ticketWrap}
         >
-          <span className={styles.label}>Ticket</span>
-          <span className={styles.ticketValue}>
-            {selected?.name}
-            <ChevronDown
-              size={16}
-              aria-hidden="true"
-              className={isSwitcherOpen ? styles.chevronOpen : styles.chevron}
-            />
-          </span>
-        </button>
+          <CollapsibleTrigger asChild>
+            <button
+              type="button"
+              className={styles.ticketRow}
+              disabled={disabled}
+            >
+              <span className={styles.label}>Ticket</span>
+              <span className={styles.ticketValue}>
+                {selected?.name}
+                <ChevronRight
+                  size={16}
+                  aria-hidden="true"
+                  className={
+                    isSwitcherOpen ? styles.chevronOpen : styles.chevron
+                  }
+                />
+              </span>
+            </button>
+          </CollapsibleTrigger>
+          <CollapsibleContent className={styles.switcherContent}>
+            <RadioGroup
+              className={styles.switcher}
+              aria-label="Ticket type"
+              value={selectedTicketId}
+              disabled={disabled}
+              onValueChange={(ticketId) => {
+                onSelectTicket(ticketId);
+                setIsSwitcherOpen(false);
+              }}
+            >
+              {tickets.map((ticket) => (
+                <RadioGroupItem
+                  key={ticket.id}
+                  value={ticket.id}
+                  className={styles.switchOption}
+                >
+                  <span className={styles.check} aria-hidden="true">
+                    <CheckCircle2
+                      size={18}
+                      fill="currentColor"
+                      stroke="var(--color-surface-dim)"
+                    />
+                  </span>
+                  <span className={styles.optionMeta}>
+                    <span className={styles.optionTitle}>
+                      <span className={styles.optionName}>{ticket.name}</span>
+                      {ticket.badge && (
+                        <span className={styles.badge}>{ticket.badge}</span>
+                      )}
+                    </span>
+                    {ticket.description && (
+                      <span className={styles.optionDescription}>
+                        {ticket.description}
+                      </span>
+                    )}
+                  </span>
+                  <span className={styles.optionPrice}>
+                    {ticket.priceLabel}
+                  </span>
+                </RadioGroupItem>
+              ))}
+            </RadioGroup>
+          </CollapsibleContent>
+        </Collapsible>
       ) : (
         <div className={styles.ticketRow}>
           <span className={styles.label}>Ticket</span>
           <span className={styles.ticketValue}>{selected?.name}</span>
         </div>
-      )}
-
-      {canSwitch && isSwitcherOpen && (
-        <RadioGroup
-          id={switcherId}
-          className={styles.switcher}
-          aria-label="Ticket type"
-          value={selectedTicketId}
-          disabled={disabled}
-          onValueChange={(ticketId) => {
-            onSelectTicket(ticketId);
-            setIsSwitcherOpen(false);
-          }}
-        >
-          {tickets.map((ticket) => (
-            <RadioGroupItem
-              key={ticket.id}
-              value={ticket.id}
-              className={styles.switchOption}
-            >
-              <span className={styles.optionName}>{ticket.name}</span>
-              <span className={styles.optionPrice}>{ticket.priceLabel}</span>
-            </RadioGroupItem>
-          ))}
-        </RadioGroup>
-      )}
-
+      )}{" "}
       {isPaid && (
         <div className={styles.pricing}>
           {quoteError && (
@@ -227,45 +258,55 @@ export default function SummaryPanel({
             </dl>
           )}
 
-          {!appliedCode && !isCouponOpen && (
-            <button
-              type="button"
-              className={styles.couponTrigger}
-              disabled={disabled}
-              onClick={() => setIsCouponOpen(true)}
+          {couponsEnabled && !appliedCode && (
+            <Collapsible
+              open={isCouponOpen}
+              onOpenChange={setIsCouponOpen}
+              className={styles.couponWrap}
             >
-              Add a coupon
-            </button>
-          )}
-
-          {!appliedCode && isCouponOpen && (
-            <div className={styles.coupon}>
-              <div className={styles.couponRow}>
-                <Input
-                  className={styles.couponInput}
-                  aria-label="Coupon code"
-                  placeholder="Coupon code"
-                  maxLength={64}
-                  value={couponCode}
-                  disabled={disabled || isQuoteLoading}
-                  onChange={(event) => onCouponCodeChange(event.target.value)}
-                />
-                <Button
+              <CollapsibleTrigger asChild>
+                <button
                   type="button"
-                  variant="secondary"
-                  className={styles.applyBtn}
-                  disabled={disabled || isQuoteLoading || !couponCode.trim()}
-                  onClick={() => void handleApply()}
+                  className={styles.couponTrigger}
+                  disabled={disabled}
                 >
-                  Apply
-                </Button>
-              </div>
-              {couponError && (
-                <p className={styles.couponError} role="alert">
-                  {couponError}
-                </p>
-              )}
-            </div>
+                  Add a coupon
+                </button>
+              </CollapsibleTrigger>
+              <CollapsibleContent className={styles.couponContent}>
+                <div className={styles.coupon}>
+                  <div className={styles.couponRow}>
+                    <Input
+                      className={styles.couponInput}
+                      aria-label="Coupon code"
+                      placeholder="Coupon code"
+                      maxLength={64}
+                      value={couponCode}
+                      disabled={disabled || isQuoteLoading}
+                      onChange={(event) =>
+                        onCouponCodeChange(event.target.value)
+                      }
+                    />
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className={styles.applyBtn}
+                      disabled={
+                        disabled || isQuoteLoading || !couponCode.trim()
+                      }
+                      onClick={() => void handleApply()}
+                    >
+                      Apply
+                    </Button>
+                  </div>
+                  {couponError && (
+                    <p className={styles.couponError} role="alert">
+                      {couponError}
+                    </p>
+                  )}
+                </div>
+              </CollapsibleContent>
+            </Collapsible>
           )}
         </div>
       )}

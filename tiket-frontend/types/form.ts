@@ -6,11 +6,10 @@ export type FieldType =
   | "number"
   | "single_select"
   | "multi_select"
-  | "date"
   | "datetime"
-  | "time"
   | "rating"
-  | "url";
+  | "url"
+  | "checkbox";
 
 export interface FieldTypeOption {
   label: string;
@@ -25,25 +24,52 @@ export const FIELD_TYPES: FieldTypeOption[] = [
   { label: "Number", value: "number" },
   { label: "Dropdown", value: "single_select" },
   { label: "Select", value: "multi_select" },
-  { label: "Date", value: "date" },
   { label: "Date & Time", value: "datetime" },
-  { label: "Time", value: "time" },
   { label: "Rating", value: "rating" },
   { label: "URL", value: "url" },
+  { label: "Checkbox", value: "checkbox" },
+];
+
+/** Value stored as the response when a checkbox question is ticked. */
+export const CHECKBOX_CHECKED_VALUE = "Yes";
+
+/** Which part of a Date & Time question guests answer. */
+export type DateTimeMode = "both" | "date" | "time";
+
+export const DATE_TIME_MODES: { label: string; value: DateTimeMode }[] = [
+  { label: "Date and time", value: "both" },
+  { label: "Date only", value: "date" },
+  { label: "Time only", value: "time" },
 ];
 
 export type FormFieldOptions =
   | string[]
   | {
-      choices: string[];
+      choices?: string[];
       min?: number | null;
       max?: number | null;
       allowCustom?: boolean | null;
       isMulti?: boolean | null;
+      dateTimeMode?: DateTimeMode | null;
     }
   | null;
 
-export type VisibilityConditionOperator = "equals" | "not_equals" | "in";
+export type VisibilityConditionOperator =
+  | "equals"
+  | "not_equals"
+  | "in"
+  | "gt"
+  | "gte"
+  | "lt"
+  | "lte";
+
+/** Operators that compare numerically against a single number. */
+export const NUMERIC_OPERATORS: readonly VisibilityConditionOperator[] = [
+  "gt",
+  "gte",
+  "lt",
+  "lte",
+];
 
 export interface VisibilityConditionRule {
   fieldId: string; // Selected via Radix UI Select dropdown (single form question)
@@ -107,3 +133,12 @@ export interface CreateFormFieldPayload {
 }
 
 export type UpdateFormFieldPayload = Partial<CreateFormFieldPayload>;
+
+/** Reads the Date & Time mode from a question's options; defaults to both. */
+export function getDateTimeMode(options: FormFieldOptions | undefined): DateTimeMode {
+  if (options && typeof options === "object" && !Array.isArray(options)) {
+    const mode = options.dateTimeMode;
+    if (mode === "date" || mode === "time") return mode;
+  }
+  return "both";
+}

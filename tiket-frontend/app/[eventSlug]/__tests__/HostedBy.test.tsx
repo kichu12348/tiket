@@ -1,9 +1,11 @@
-import { describe, it, expect, mock, beforeEach } from "bun:test";
-import { render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import React from "react";
 import type { Event } from "@/types/event";
 import { testRouterState } from "@/testing-library";
-import type { EventHost } from "../api/eventApi";
+import api from "@/lib/api";
+import { API_ENDPOINTS } from "@/constants/config";
+import type { EventHost } from "@/api/events";
 
 mock.module("../components/EventLocation", () => ({
   default: () => <div data-testid="mock-event-location" />,
@@ -40,75 +42,123 @@ const event = {
   updatedAt: "2026-11-01T00:00:00.000Z",
 } as unknown as Event;
 
-const renderWith = (hosts: EventHost[]) => {
+const host = (overrides: Partial<EventHost> & { id: string; name: string }): EventHost => ({
+  avatarUrl: null,
+  role: "Co-host",
+  displayTitle: null,
+  isCreator: false,
+  ...overrides,
+});
+
+let getSpy: ReturnType<typeof spyOn> | null = null;
+let hostsRequest: Promise<{ data: EventHost[] }> | null = null;
+
+const stubHosts = (hosts: EventHost[] | Promise<{ data: EventHost[] }>) => {
+  hostsRequest = Array.isArray(hosts) ? Promise.resolve({ data: hosts }) : hosts;
+  getSpy = spyOn(api, "get").mockImplementation((async (url: string) => {
+    if (url === API_ENDPOINTS.EVENTS.HOSTS(event.id)) return hostsRequest;
+    throw new Error("not stubbed");
+  }) as never);
+};
+
+const settle = () =>
+  act(async () => {
+    await hostsRequest?.catch(() => undefined);
+  });
+
+const renderPage = () => {
   testRouterState.loaderData = {
     event,
     user: null,
-    hosts,
     availability: { available: true, tiers: [] },
   };
   render(<EventPage />);
 };
 
+const originalImage = window.Image;
+class LoadingImage extends EventTarget {
+  referrerPolicy = "";
+  crossOrigin: string | null = null;
+  complete = false;
+  naturalWidth = 1;
+  set src(_value: string) {
+    this.complete = true;
+    queueMicrotask(() => this.dispatchEvent(new Event("load")));
+  }
+}
 describe("Event page Hosted By section", () => {
   beforeEach(() => {
     testRouterState.search = {};
+    window.Image = LoadingImage as unknown as typeof window.Image;
+  });
+  afterEach(() => {
+    getSpy?.mockRestore();
+    getSpy = null;
+    window.Image = originalImage;
   });
 
-  it("renders hosts with avatar images, initials fallback and subtitles", () => {
-    renderWith([
-      {
+  it("shows a skeleton while hosts load, then replaces it with the avatars", async () => {
+    let resolve!: (value: { data: EventHost[] }) => void;
+    stubHosts(new Promise((r) => (resolve = r)));
+    renderPage();
+    expect(screen.getByTestId("event-hosts-skeleton")).toBeDefined();
+    resolve({ data: [host({ id: "user-2", name: "Bob Builder" })] });
+    await settle();
+    expect(screen.queryByTestId("event-hosts-skeleton")).toBeNull();
+    expect(screen.getAllByTestId("event-host")).toHaveLength(1);
+  });
+
+  it("renders avatar images and initials fallbacks with a stable colour per host", async () => {
+    stubHosts([
+      host({
         id: "org-1",
         name: "Olivia Organizer",
         avatarUrl: "https://cdn.example.com/olivia.png",
         role: "Creator",
-        displayTitle: null,
         isCreator: true,
-      },
-      {
-        id: "user-2",
-        name: "Bob Builder",
-        avatarUrl: null,
-        role: "Co-host",
-        displayTitle: "Head of Community",
-        isCreator: false,
-      },
-      {
-        id: "user-3",
-        name: "carol",
-        avatarUrl: null,
-        role: "Volunteer",
-        displayTitle: null,
-        isCreator: false,
-      },
+      }),
+      host({ id: "user-2", name: "Bob Builder", displayTitle: "Head of Community" }),
+      host({ id: "user-3", name: "carol" }),
     ]);
-
-    const section = screen.getByTestId("event-hosts");
+    renderPage();
+    const section = await screen.findByTestId("event-hosts");
+    await waitFor(() => expect(within(section).getAllByTestId("event-host")).toHaveLength(3));
     expect(within(section).getByText("Hosted By")).toBeDefined();
-
     const items = within(section).getAllByTestId("event-host");
-    expect(items).toHaveLength(3);
-
-    const avatar = within(items[0]!).getByTestId("event-host-avatar");
-    expect(avatar.getAttribute("src")).toBe(
-      "https://cdn.example.com/olivia.png",
+    await waitFor(() =>
+      expect(within(items[0]!).getByTestId("event-host-avatar").getAttribute("src")).toBe(
+        "https://cdn.example.com/olivia.png",
+      ),
     );
-    expect(within(items[0]!).getByText("Olivia Organizer")).toBeDefined();
-    expect(within(items[0]!).queryByText("Creator")).toBeNull();
-
-    expect(within(items[1]!).getByTestId("event-host-initials").textContent).toBe(
-      "BB",
-    );
-    expect(within(items[1]!).getByText("Head of Community")).toBeDefined();
-
-    expect(within(items[2]!).getByTestId("event-host-initials").textContent).toBe(
-      "C",
-    );
-    expect(within(items[2]!).getByText("Volunteer")).toBeDefined();
+    expect(within(items[1]!).getByTestId("event-host-initials").textContent).toBe("BB");
+    expect(within(items[2]!).getByTestId("event-host-initials").textContent).toBe("C");
+    expect(items[1]!.getAttribute("title")).toBe("Head of Community");
+    expect(within(section).getByText("Olivia Organizer, Bob Builder & carol")).toBeDefined();
+    expect(within(section).queryByTestId("event-hosts-overflow")).toBeNull();
   });
 
-  it("omits the section when there are no public hosts", () => {
-    renderWith([]);
+  it("shows three avatars and a +N bubble when there are more than three hosts", async () => {
+    stubHosts(
+      ["Ann", "Ben", "Cy", "Di", "Ed"].map((name) => host({ id: `h-${name}`, name })),
+    );
+    renderPage();
+    const section = await screen.findByTestId("event-hosts");
+    await waitFor(() => expect(within(section).getAllByTestId("event-host")).toHaveLength(3));
+    expect(within(section).getByTestId("event-hosts-overflow").textContent).toBe("+2");
+    expect(within(section).getByText("Ann, Ben, Cy & 2 others")).toBeDefined();
+  });
+
+  it("omits the section when there are no public hosts", async () => {
+    stubHosts([]);
+    renderPage();
+    await settle();
+    expect(screen.queryByTestId("event-hosts")).toBeNull();
+  });
+
+  it("omits the section when the hosts request fails", async () => {
+    stubHosts(Promise.reject(new Error("network")));
+    renderPage();
+    await settle();
     expect(screen.queryByTestId("event-hosts")).toBeNull();
   });
 });

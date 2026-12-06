@@ -22,7 +22,9 @@ export default function SelectField({ field, control }: FieldRendererProps) {
     isMulti?: boolean | null;
   } | null;
 
-  const allowCustom = Boolean(optionsObj?.allowCustom);
+  // Custom answers are only supported by single_select (Dropdown) questions.
+  const allowCustom =
+    field.fieldType === "single_select" && Boolean(optionsObj?.allowCustom);
   const choices = extractChoices(field.options);
   const choicesCount = choices.length;
   const rawMin = optionsObj?.min ?? null;
@@ -46,8 +48,6 @@ export default function SelectField({ field, control }: FieldRendererProps) {
 
   const [isOtherActive, setIsOtherActive] = useState(false);
   const [customText, setCustomText] = useState("");
-  const [isOtherMultiChecked, setIsOtherMultiChecked] = useState(false);
-  const [otherMultiText, setOtherMultiText] = useState("");
 
   return (
     <Controller
@@ -57,10 +57,6 @@ export default function SelectField({ field, control }: FieldRendererProps) {
       render={({ field: f }) => {
         if (isMulti) {
           const values: string[] = Array.isArray(f.value) ? f.value : [];
-          const customInValues = values.find((v) => !choices.includes(v)) ?? "";
-          const effectiveOtherChecked =
-            isOtherMultiChecked || Boolean(customInValues);
-          const effectiveOtherText = otherMultiText || customInValues;
 
           const toggle = (choice: string) => {
             if (values.includes(choice)) {
@@ -70,29 +66,6 @@ export default function SelectField({ field, control }: FieldRendererProps) {
                 return;
               }
               f.onChange([...values, choice]);
-            }
-          };
-
-          const handleToggleOtherMulti = () => {
-            if (effectiveOtherChecked) {
-              setIsOtherMultiChecked(false);
-              setOtherMultiText("");
-              f.onChange(values.filter((v) => choices.includes(v)));
-            } else {
-              if (max != null && max > 0 && values.length >= max) {
-                return;
-              }
-              setIsOtherMultiChecked(true);
-            }
-          };
-
-          const handleOtherTextChange = (text: string) => {
-            setOtherMultiText(text);
-            const standardOnly = values.filter((v) => choices.includes(v));
-            if (text.trim()) {
-              f.onChange([...standardOnly, text.trim()]);
-            } else {
-              f.onChange(standardOnly);
             }
           };
 
@@ -126,11 +99,7 @@ export default function SelectField({ field, control }: FieldRendererProps) {
                     <button
                       type="button"
                       className={styles.clearBtn}
-                      onClick={() => {
-                        setIsOtherMultiChecked(false);
-                        setOtherMultiText("");
-                        f.onChange([]);
-                      }}
+                      onClick={() => f.onChange([])}
                     >
                       Clear
                     </button>
@@ -164,36 +133,6 @@ export default function SelectField({ field, control }: FieldRendererProps) {
                     </label>
                   );
                 })}
-
-                {allowCustom && (
-                  <div className={styles.otherCheckboxBlock}>
-                    <label
-                      htmlFor={`field-${field.id}-other`}
-                      className={`${styles.checkboxItem} ${
-                        effectiveOtherChecked ? styles.checkboxItemActive : ""
-                      } ${!effectiveOtherChecked && isMaxReached ? styles.checkboxItemDisabled : ""}`}
-                    >
-                      <Checkbox
-                        id={`field-${field.id}-other`}
-                        checked={effectiveOtherChecked}
-                        disabled={!effectiveOtherChecked && isMaxReached}
-                        onCheckedChange={handleToggleOtherMulti}
-                        className={styles.checkbox}
-                      />
-                      <span className={styles.checkboxLabelText}>Other</span>
-                    </label>
-                    {effectiveOtherChecked && (
-                      <input
-                        type="text"
-                        placeholder="Please specify..."
-                        value={effectiveOtherText}
-                        onChange={(e) => handleOtherTextChange(e.target.value)}
-                        className={styles.customInput}
-                        autoFocus
-                      />
-                    )}
-                  </div>
-                )}
               </div>
             </div>
           );

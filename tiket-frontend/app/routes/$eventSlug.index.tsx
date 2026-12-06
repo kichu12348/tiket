@@ -12,5 +12,6 @@ export const Route = createFileRoute("/$eventSlug/")({
     }
     return data;
   },
+  ssr: true,
   component: EventPage,
 });

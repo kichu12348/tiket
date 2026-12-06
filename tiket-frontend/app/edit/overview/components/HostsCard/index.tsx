@@ -32,11 +32,21 @@ export default function HostsCard({ eventId, hosts }: HostsCardProps) {
         <ul className={styles.list}>
           {visible.map((host) => (
             <li key={host.id} className={styles.row}>
-              <div className={styles.text}>
-                <span className={styles.name}>{host.name}</span>
-                {host.displayTitle && (
-                  <span className={styles.meta}>{host.displayTitle}</span>
+              <div className={styles.leftSide}>
+                {host.avatarUrl && (
+                  <img
+                    src={host.avatarUrl}
+                    className={styles.avatar}
+                    alt={host.name}
+                    crossOrigin="anonymous"
+                  />
                 )}
+                <div className={styles.text}>
+                  <span className={styles.name}>{host.name}</span>
+                  {host.displayTitle && (
+                    <span className={styles.meta}>{host.displayTitle}</span>
+                  )}
+                </div>
               </div>
               <span className={styles.chip}>
                 {host.isCreator ? "Creator" : host.role}

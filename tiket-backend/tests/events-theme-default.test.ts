@@ -125,10 +125,12 @@ const isAddedAfterBaselineLine = (line: string): boolean =>
 /**
  * `order_items` is skipped on both sides: 0003 added `gateway_fee_paise` and
  * redefined its `order_item_amounts` CHECK, so it no longer matches 0000.
+ * The `field_type` enum is skipped on both sides: 0004 added the `checkbox` value.
  */
 const isAddedAfterBaselineStatement = (statement: string): boolean =>
   statement.includes("event_host_invitations") ||
-  statement.includes('CREATE TABLE "order_items"');
+  statement.includes('CREATE TABLE "order_items"') ||
+  statement.includes('CREATE TYPE "public"."field_type"');
 
 function normalizeStatement(statement: string): string {
   return statement.trim().replace(/;$/, "");

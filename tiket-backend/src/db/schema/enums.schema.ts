@@ -59,6 +59,7 @@ export const fieldTypeEnum = pgEnum("field_type", [
   "time",
   "rating",
   "url",
+  "checkbox",
 ]);
 
 export const templateTypeEnum = pgEnum("template_type", [
@@ -97,4 +98,3 @@ export const formTypeEnum = pgEnum("form_type", [
   "feedback",
   "custom",
 ]);
-

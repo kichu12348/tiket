@@ -237,7 +237,7 @@ describe("Forms JSONB Schema & Validation", () => {
     );
   });
 
-  test("allows custom unlisted response when allowCustom is true", () => {
+  test("allows custom unlisted response only for single_select with allowCustom", () => {
     const customFields: FormFieldDefinition[] = [
       {
         id: "cf-1",
@@ -279,14 +279,12 @@ describe("Forms JSONB Schema & Validation", () => {
       validateFormResponses(customFields, customSingle),
     ).not.toThrow();
 
-    // Multi select with custom unlisted choice
+    // Multi select never accepts unlisted choices, even if allowCustom is stored
     const customMulti: FormResponse[] = [
       { fieldId: "cf-1", responseValue: "Engineer" },
       { fieldId: "cf-2", responseValue: JSON.stringify(["React", "Rust"]) },
     ];
-    expect(() =>
-      validateFormResponses(customFields, customMulti),
-    ).not.toThrow();
+    expect(() => validateFormResponses(customFields, customMulti)).toThrow();
   });
 
   test("enforces conditional visibility and requirement", () => {
@@ -626,8 +624,8 @@ describe("Forms JSONB Schema & Validation", () => {
           eventId: "evt-1",
           ticketTypeId: "tier-1",
           formResponses: [
-                { fieldId: "field-company", responseValue: "Acme Labs" },
-              ],
+            { fieldId: "field-company", responseValue: "Acme Labs" },
+          ],
         },
         "buyer-1",
         "idem-key-12345678",
@@ -942,7 +940,6 @@ describe("Forms JSONB Schema & Validation", () => {
       options: {
         choices: ["Apple", "Banana", "Cherry"],
         isMulti: false,
-        allowCustom: true,
       },
       sortOrder: 0,
       page: 1,
@@ -957,26 +954,10 @@ describe("Forms JSONB Schema & Validation", () => {
       ),
     ).not.toThrow();
 
-    // Custom choice passes because allowCustom is true
+    // Unlisted choice fails: custom answers are single_select (Dropdown) only
     expect(() =>
       validateFormResponses(
         [singleSelectField],
-        [{ fieldId: "select-field", responseValue: "Mango" }],
-      ),
-    ).not.toThrow();
-
-    // Multiple values fail when isMulti is false and allowCustom is false
-    const strictField: FormFieldDefinition = {
-      ...singleSelectField,
-      options: {
-        choices: ["Apple", "Banana", "Cherry"],
-        isMulti: false,
-        allowCustom: false,
-      },
-    };
-    expect(() =>
-      validateFormResponses(
-        [strictField],
         [{ fieldId: "select-field", responseValue: "Mango" }],
       ),
     ).toThrow();
@@ -1346,5 +1327,145 @@ describe("Forms JSONB Schema & Validation", () => {
       db.transaction = origTransaction;
       spyVerify.mockRestore();
     }
+  });
+});
+
+describe("checkbox form fields", () => {
+  const checkboxField: FormFieldDefinition = {
+    id: "cb-1",
+    eventId: "event-1",
+    name: "terms",
+    label: "I agree to the rules",
+    fieldType: "checkbox",
+    isRequired: true,
+    options: null,
+    sortOrder: 0,
+    page: 1,
+    createdAt: new Date().toISOString(),
+  };
+
+  test("accepts a ticked checkbox", () => {
+    expect(() =>
+      validateFormResponses(
+        [checkboxField],
+        [{ fieldId: "cb-1", responseValue: "Yes" }],
+      ),
+    ).not.toThrow();
+  });
+
+  test("requires a required checkbox to be ticked", () => {
+    expect(() => validateFormResponses([checkboxField], [])).toThrow();
+  });
+
+  test("rejects any value other than Yes", () => {
+    expect(() =>
+      validateFormResponses(
+        [checkboxField],
+        [{ fieldId: "cb-1", responseValue: "no" }],
+      ),
+    ).toThrow();
+  });
+
+  test("allows an optional checkbox to be left unticked", () => {
+    expect(() =>
+      validateFormResponses([{ ...checkboxField, isRequired: false }], []),
+    ).not.toThrow();
+  });
+});
+describe("numeric visibility rules and date & time modes", () => {
+  const base = {
+    eventId: "event-1",
+    isRequired: false,
+    options: null,
+    sortOrder: 0,
+    page: 1,
+    createdAt: new Date().toISOString(),
+  };
+  const age: FormFieldDefinition = {
+    ...base,
+    id: "age",
+    name: "age",
+    label: "Age",
+    fieldType: "number",
+  };
+  const guardian = (operator: "gt" | "gte" | "lt" | "lte", value: string) =>
+    ({
+      ...base,
+      id: "guardian",
+      name: "guardian",
+      label: "Guardian name",
+      fieldType: "text",
+      isRequired: true,
+      conditions: {
+        match: "all",
+        rules: [{ fieldId: "age", operator, allowedValues: [value] }],
+      },
+    }) as FormFieldDefinition;
+
+  test("a lt rule requires the dependent question only when the number is below the threshold", () => {
+    const fields = [age, guardian("lt", "18")];
+    expect(() =>
+      validateFormResponses(fields, [{ fieldId: "age", responseValue: "12" }]),
+    ).toThrow();
+    expect(() =>
+      validateFormResponses(fields, [{ fieldId: "age", responseValue: "30" }]),
+    ).not.toThrow();
+  });
+
+  test("gte includes the threshold itself and gt does not", () => {
+    const answer = [{ fieldId: "age", responseValue: "18" }];
+    expect(() =>
+      validateFormResponses([age, guardian("gte", "18")], answer),
+    ).toThrow();
+    expect(() =>
+      validateFormResponses([age, guardian("gt", "18")], answer),
+    ).not.toThrow();
+  });
+
+  test("datetime time-only mode accepts HH:mm and rejects a full date", () => {
+    const arrival: FormFieldDefinition = {
+      ...base,
+      id: "arrival",
+      name: "arrival",
+      label: "Arrival",
+      fieldType: "datetime",
+      options: { dateTimeMode: "time" },
+    };
+    expect(() =>
+      validateFormResponses([arrival], [{ fieldId: "arrival", responseValue: "09:45" }]),
+    ).not.toThrow();
+    expect(() =>
+      validateFormResponses(
+        [arrival],
+        [{ fieldId: "arrival", responseValue: "2026-06-01T10:00:00.000Z" }],
+      ),
+    ).toThrow();
+  });
+
+  test("datetime default and date modes need a parseable date", () => {
+    const when: FormFieldDefinition = {
+      ...base,
+      id: "when",
+      name: "when",
+      label: "When",
+      fieldType: "datetime",
+    };
+    expect(() =>
+      validateFormResponses(
+        [when],
+        [{ fieldId: "when", responseValue: "2026-06-01T10:00:00.000Z" }],
+      ),
+    ).not.toThrow();
+    expect(() =>
+      validateFormResponses([when], [{ fieldId: "when", responseValue: "09:45" }]),
+    ).toThrow();
+  });
+
+  test("sanitizeFieldOptions keeps only a non-default date & time mode", () => {
+    expect(sanitizeFieldOptions("datetime", { dateTimeMode: "date" })).toEqual({
+      dateTimeMode: "date",
+    });
+    expect(sanitizeFieldOptions("datetime", { dateTimeMode: "both" })).toBeNull();
+    expect(sanitizeFieldOptions("datetime", null)).toBeNull();
   });
 });

@@ -1,0 +1,21 @@
+.userRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  overflow-wrap: anywhere;
+  color: var(--color-text-soft);
+  font-size: 0.95rem;
+}
+
+.userRow strong {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.userRow img {
+  width: 24px;
+  height: 24px;
+  object-fit: cover;
+  border-radius: var(--radius-full);
+}

@@ -1,4 +1,10 @@
-import type { FormField, FormFieldOptions, FieldType } from "@/types/form";
+import { getDateTimeMode } from "@/types/form";
+import type {
+  DateTimeMode,
+  FormField,
+  FormFieldOptions,
+  FieldType,
+} from "@/types/form";
 import type { LocalField, StandardField } from "../types";
 
 export const STANDARD_PAGE1_CUSTOM_SORT_OFFSET = 3;
@@ -14,9 +20,7 @@ export const CHOICE_BASED_FIELD_TYPES: FieldType[] = [
   "multi_select",
 ];
 
-export const MULTI_CHOICE_FIELD_TYPES: FieldType[] = [
-  "multi_select",
-];
+export const MULTI_CHOICE_FIELD_TYPES: FieldType[] = ["multi_select"];
 
 /**
  * Generates a unique custom field `name` key that never collides with reserved
@@ -73,14 +77,18 @@ export function buildOptionsPayload(
   maxOptions?: number | null,
   allowCustom?: boolean | null,
   isMulti?: boolean | null,
+  dateTimeMode?: DateTimeMode | null,
 ): FormFieldOptions {
+  if (fieldType === "datetime") {
+    return dateTimeMode === "date" || dateTimeMode === "time"
+      ? { dateTimeMode }
+      : null;
+  }
   if (!isChoiceField(fieldType) || !options) {
     return null;
   }
 
-  const validChoices = options
-    .map((opt) => opt.trim())
-    .filter(Boolean);
+  const validChoices = options.map((opt) => opt.trim()).filter(Boolean);
 
   if (validChoices.length === 0) {
     return null;
@@ -88,7 +96,7 @@ export function buildOptionsPayload(
 
   const hasMin = typeof minOptions === "number";
   const hasMax = typeof maxOptions === "number";
-  const hasCustom = Boolean(allowCustom);
+  const hasCustom = fieldType === "single_select" && Boolean(allowCustom);
   const hasMulti = typeof isMulti === "boolean";
 
   if (hasMin || hasMax || hasCustom || hasMulti) {
@@ -129,7 +137,8 @@ export function serverToLocal(field: FormField): LocalField {
       parsedOptions = Array.isArray(optObj.choices) ? optObj.choices : [];
       minOptions = typeof optObj.min === "number" ? optObj.min : null;
       maxOptions = typeof optObj.max === "number" ? optObj.max : null;
-      allowCustom = Boolean(optObj.allowCustom);
+      allowCustom =
+        field.fieldType === "single_select" && Boolean(optObj.allowCustom);
       isMulti =
         typeof optObj.isMulti === "boolean"
           ? optObj.isMulti
@@ -147,12 +156,63 @@ export function serverToLocal(field: FormField): LocalField {
     options: parsedOptions,
     allowCustom,
     isMulti,
+    dateTimeMode:
+      field.fieldType === "datetime"
+        ? getDateTimeMode(field.options)
+        : undefined,
     minOptions,
     maxOptions,
     conditions: field.conditions ?? null,
     sortOrder: field.sortOrder ?? 0,
     page: field.page ?? 1,
   };
+}
+
+const RULE_EXCLUDED_FIELD_TYPES = new Set<FieldType>([
+  "multi_select",
+  "checkbox",
+  "datetime",
+  "rating",
+]);
+
+/**
+ * Builds the list of questions a visibility rule can depend on: saved
+ * personal-info fields (name, email, phone) followed by custom questions.
+ * Standard fields that are Off or not yet saved have no id and are skipped.
+ * Multi-select questions are excluded: their answer is a list, so equals /
+ * not-equals / is-one-of rules do not map cleanly onto them. Checkbox, Date &
+ * Time and Rating questions are excluded because rules cannot sensibly match
+ * on them. Number questions stay and get comparison operators.
+ */
+export function getConditionSourceFields(
+  standardFields: StandardField[],
+  customFields: LocalField[],
+): LocalField[] {
+  const personal: LocalField[] = standardFields
+    .filter((std) => std.status !== "Off" && Boolean(std.serverId))
+    .map((std, index) => ({
+      localId: std.serverId as string,
+      serverId: std.serverId,
+      name: std.name,
+      label: std.label,
+      fieldType:
+        std.name === "email"
+          ? "email"
+          : std.name === "phone"
+            ? "phone"
+            : "text",
+      isRequired:
+        std.name === "name" || std.name === "email"
+          ? true
+          : std.status === "Required",
+      options: null,
+      sortOrder: index,
+      page: 1,
+    }));
+  return [
+    ...personal,
+    ...customFields.filter((f) => !RULE_EXCLUDED_FIELD_TYPES.has(f.fieldType)),
+  ];
 }
 
 export function localToFormFields(
@@ -173,7 +233,11 @@ export function localToFormFields(
       name: std.name,
       label: std.label,
       fieldType:
-        std.name === "email" ? "email" : std.name === "phone" ? "phone" : "text",
+        std.name === "email"
+          ? "email"
+          : std.name === "phone"
+            ? "phone"
+            : "text",
       isRequired: isLocked ? true : std.status === "Required",
       isLocked,
       options: null,
@@ -211,6 +275,7 @@ export function localToFormFields(
         f.maxOptions,
         f.allowCustom,
         f.isMulti,
+        f.dateTimeMode,
       ),
       conditions: f.conditions ?? null,
       sortOrder: nextOrder,

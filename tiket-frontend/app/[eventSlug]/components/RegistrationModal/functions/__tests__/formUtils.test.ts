@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { FormField } from "@/types/form";
 import {
   buildFormResponses,
+  buildZodSchema,
   getFieldAction,
   groupFieldsByPage,
   normalizeAndSortFormFields,
@@ -74,7 +75,9 @@ describe("conditional visibility", () => {
   });
 
   test("requires the field for the matching ticket and hides it otherwise", () => {
-    expect(getFieldAction(conditional, new Map(), workshopTier.id)).toBe("require");
+    expect(getFieldAction(conditional, new Map(), workshopTier.id)).toBe(
+      "require",
+    );
     expect(getFieldAction(conditional, new Map(), "other-ticket")).toBe("hide");
   });
 
@@ -84,9 +87,9 @@ describe("conditional visibility", () => {
       conditions: [{ fieldId: "src", allowedValues: ["Yes"] }],
     });
     expect(getFieldAction(dependent, new Map(), undefined)).toBe("hide");
-    expect(getFieldAction(dependent, new Map([["src", "yes"]]), undefined)).toBe(
-      "show",
-    );
+    expect(
+      getFieldAction(dependent, new Map([["src", "yes"]]), undefined),
+    ).toBe("show");
   });
 
   test("buildFormResponses drops hidden and empty answers", () => {
@@ -129,5 +132,50 @@ describe("getQuoteBreakdown", () => {
     const quote = buildQuote(workshopTier, { platformFeePaise: 850 });
     quote.lines[0]!.passFeeToCustomer = false;
     expect(getQuoteBreakdown(quote).platformFeePaise).toBe(0);
+  });
+});
+
+describe("checkbox questions", () => {
+  const terms = formField({
+    id: "terms",
+    label: "I agree",
+    fieldType: "checkbox",
+    isRequired: true,
+  });
+
+  test("a required checkbox must be ticked", () => {
+    const schema = buildZodSchema([terms]);
+    expect(schema.safeParse({ terms: "" }).success).toBe(false);
+    expect(schema.safeParse({ terms: "Yes" }).success).toBe(true);
+  });
+
+  test("an optional checkbox may stay unticked but rejects other values", () => {
+    const optional = { ...terms, isRequired: false };
+    const schema = buildZodSchema([optional]);
+    expect(schema.safeParse({ terms: "" }).success).toBe(true);
+    expect(schema.safeParse({ terms: "maybe" }).success).toBe(false);
+  });
+
+  test("only a ticked checkbox is sent with the registration", () => {
+    expect(buildFormResponses([terms], { terms: "Yes" })).toEqual([
+      { fieldId: "terms", responseValue: "Yes" },
+    ]);
+    expect(buildFormResponses([terms], { terms: "" })).toEqual([]);
+  });
+});
+describe("date & time questions", () => {
+  const when = formField({ id: "when", fieldType: "datetime", isRequired: true });
+  const timeOnly = { ...when, options: { dateTimeMode: "time" as const } };
+
+  test("date and date-and-time modes accept a date value and reject junk", () => {
+    const schema = buildZodSchema([when]);
+    expect(schema.safeParse({ when: "2026-06-01T10:30:00.000Z" }).success).toBe(true);
+    expect(schema.safeParse({ when: "not a date" }).success).toBe(false);
+  });
+
+  test("time-only mode accepts HH:mm and rejects a full date", () => {
+    const schema = buildZodSchema([timeOnly]);
+    expect(schema.safeParse({ when: "09:45" }).success).toBe(true);
+    expect(schema.safeParse({ when: "2026-06-01T10:30:00.000Z" }).success).toBe(false);
   });
 });

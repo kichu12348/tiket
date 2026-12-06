@@ -11,6 +11,8 @@ export interface Availability {
   version: number;
   remaining: number | null;
   serverTime: string;
+  /** True while the event has at least one code that can still be redeemed. */
+  hasCoupons?: boolean;
   tiers: AvailabilityTier[];
 }
 export interface PriceLine {

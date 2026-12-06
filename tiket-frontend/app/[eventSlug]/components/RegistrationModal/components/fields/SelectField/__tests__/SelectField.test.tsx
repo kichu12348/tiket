@@ -81,7 +81,7 @@ describe("SelectField with allowCustom", () => {
     expect(customInput).toHaveValue("Data Scientist");
   });
 
-  test("multi_select renders Other checkbox and input when allowCustom is true", () => {
+  test("multi_select never renders Other even if allowCustom is stored", () => {
     const field: FormField = {
       id: "tools_field",
       eventId: "evt-1",
@@ -102,17 +102,7 @@ describe("SelectField with allowCustom", () => {
 
     expect(screen.getByText("Figma")).toBeInTheDocument();
     expect(screen.getByText("VS Code")).toBeInTheDocument();
-    expect(screen.getByText("Other")).toBeInTheDocument();
-
-    // Check Other checkbox
-    const otherCheckbox = screen.getByLabelText("Other");
-    fireEvent.click(otherCheckbox);
-
-    const customInput = screen.getByPlaceholderText("Please specify...");
-    expect(customInput).toBeInTheDocument();
-
-    fireEvent.change(customInput, { target: { value: "Cursor" } });
-    expect(customInput).toHaveValue("Cursor");
+    expect(screen.queryByText("Other")).not.toBeInTheDocument();
   });
 
   test("multi_select with isMulti: false renders as single select buttons", () => {

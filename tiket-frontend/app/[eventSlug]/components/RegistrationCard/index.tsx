@@ -1,11 +1,9 @@
 import type { CSSProperties } from "react";
 import {
   AlarmClock,
-  Ban,
   CheckCircle2,
   Clock,
   Settings,
-  Ticket,
   UserCheck,
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
@@ -16,10 +14,13 @@ import type { AuthenticatedUser } from "../../api/eventApi";
 import type { Event } from "@/types/event";
 import type { Availability } from "@/types/commerce";
 import type { TicketSelectionSearch } from "../../utils/ticketSelection";
-import { formatFriendlyDate } from "../../utils/formatters";
-import { formatTicketPrice } from "./functions/formatTicketPrice";
+import { getCardCopy } from "./functions/getCardCopy";
+import { getRegistrationStatus } from "./functions/getRegistrationStatus";
 import RegistrationModal from "../RegistrationModal";
+import Notice from "./components/Notice";
+import SinglePrice from "./components/SinglePrice";
 import TicketOptions from "./components/TicketOptions";
+import UserRow from "./components/UserRow";
 import styles from "./RegistrationCard.module.css";
 
 interface RegistrationCardProps {
@@ -51,98 +52,63 @@ export default function RegistrationCard({
     order?.status === "completed"
       ? (order.ticketId ?? checkout.completedTicketId)
       : null;
-  const title = isAssociated
-    ? "Event Dashboard"
-    : order
-      ? "Your Registration"
-      : multiple
-        ? "Get Tickets"
-        : "Registration";
-
-  const status = card.ended
-    ? {
-        title: "Registration Closed",
-        text: "This event is no longer accepting registrations.",
-        Icon: Ban,
-      }
-    : card.notStarted
-      ? {
-          title: "Registration Not Started",
-          text: `Registration opens on ${formatFriendlyDate(event.registrationStart!)}.`,
-          Icon: AlarmClock,
-        }
-      : !availability
-        ? {
-            title: "Availability Unavailable",
-            text: "We couldn't check ticket availability. Please refresh to try again.",
-            Icon: Ticket,
-          }
-        : card.soldOut
-          ? {
-              title: "Sold Out",
-              text: "All available tickets for this event have been claimed.",
-              Icon: Ticket,
-            }
-          : card.noActiveTickets
-            ? {
-                title: "No active tickets",
-                text: "There are no tickets on sale right now. Check back later.",
-                Icon: Ticket,
-              }
-            : null;
-
+  const status = getRegistrationStatus({
+    event,
+    availability,
+    ended: card.ended,
+    notStarted: card.notStarted,
+    soldOut: card.soldOut,
+    noActiveTickets: card.noActiveTickets,
+  });
   const selectedIsFree = selected ? Number(selected.tier.price) === 0 : false;
-  const cta = event.requireApproval && selectedIsFree ? "Request to Join" : "Register";
-  const welcome = card.currentUser?.name
-    ? `Welcome, ${card.currentUser.name.trim().split(/\s+/)[0]}!`
-    : "Welcome!";
+  const copy = getCardCopy({
+    isAssociated,
+    hasOrder: Boolean(order),
+    multiple,
+    hasPaidTicket: Boolean(selected) && !selectedIsFree,
+    selectedIsFree,
+    requireApproval: event.requireApproval,
+    userName: card.currentUser?.name,
+  });
+  const showApprovalNotice = event.requireApproval && selectedIsFree && !multiple;
   const themeStyle: CSSProperties = {
     ...generateBrandTheme(event.theme?.color),
     fontFamily: event.theme?.fontFamily,
   };
+  const registrantAvatar =
+    user && user.id === card.currentUser?.id ? user.avatarUrl : undefined;
 
   return (
     <>
       <section
         className={styles.registrationCard}
-        aria-label={title}
+        aria-label={copy.title}
         style={themeStyle}
       >
-        <h2 className={styles.regHeader}>{title}</h2>
+        <h2 className={styles.regHeader}>{copy.title}</h2>
         <div className={styles.body}>
           {isAssociated ? (
             <>
-              <div className={styles.notice}>
-                <Settings className={styles.icon} aria-hidden="true" />
-                <div>
-                  <strong>Host / Handler Access</strong>
-                  <p>You are managing this event as a host or team handler.</p>
-                </div>
+              <div className={styles.notices}>
+                <Notice
+                  Icon={Settings}
+                  title="Host / Handler Access"
+                  text="You are managing this event as a host or team handler."
+                />
+                {event.status === "draft" && (
+                  <Notice
+                    Icon={Clock}
+                    title="Draft Event"
+                    text="This event is not published yet. Only your team can see this page."
+                  />
+                )}
               </div>
-              {event.status === "draft" && (
-                <div className={styles.notice}>
-                  <Clock className={styles.icon} aria-hidden="true" />
-                  <div>
-                    <strong>Draft Event</strong>
-                    <p>
-                      This event is not published yet. Only your team can see
-                      this page.
-                    </p>
-                  </div>
-                </div>
-              )}
               {user && (
-                <div className={styles.userInfo}>
-                  {user.avatarUrl && (
-                    <img
-                      src={user.avatarUrl}
-                      alt=""
-                      referrerPolicy="no-referrer"
-                    />
-                  )}
-                  <strong>{user.name}</strong>
-                  <span>{user.email}</span>
-                </div>
+                <UserRow
+                  name={user.name}
+                  email={user.email}
+                  avatarUrl={user.avatarUrl}
+                />
               )}
               <Button asChild className={styles.joinBtn}>
                 <Link
@@ -155,19 +121,15 @@ export default function RegistrationCard({
             </>
           ) : order ? (
             <>
-              <div className={styles.notice}>
-                <CheckCircle2 className={styles.icon} aria-hidden="true" />
-                <div>
-                  <strong>
-                    {ORDER_STATUS_LABELS[order.status] ?? order.status}
-                  </strong>
-                  <p>
-                    {order.status === "pending_approval"
-                      ? "You are registered. The organizer still needs to approve your request."
-                      : "You are registered for this event."}
-                  </p>
-                </div>
-              </div>
+              <Notice
+                Icon={CheckCircle2}
+                title={ORDER_STATUS_LABELS[order.status] ?? order.status}
+                text={
+                  order.status === "pending_approval"
+                    ? "You are registered. The organizer still needs to approve your request."
+                    : "You are registered for this event."
+                }
+              />
               {passTicketId && (
                 <Button asChild className={styles.joinBtn}>
                   <Link
@@ -182,53 +144,40 @@ export default function RegistrationCard({
           ) : (
             <>
               {status && (
-                <div className={styles.notice}>
-                  <status.Icon className={styles.icon} aria-hidden="true" />
-                  <div>
-                    <strong>{status.title}</strong>
-                    <p>{status.text}</p>
-                  </div>
-                </div>
-              )}
-              {!status && (event.requireApproval || card.lowSpots !== null) && (
                 <div className={styles.notices}>
-                  {card.lowSpots !== null && (
-                    <div className={styles.notice}>
-                      <AlarmClock className={styles.icon} aria-hidden="true" />
-                      <div>
-                        <strong>
-                          {card.lowSpots}{" "}
-                          {card.lowSpots === 1 ? "Spot" : "Spots"} Remaining
-                        </strong>
-                        <p>Register before the event fills up.</p>
-                      </div>
-                    </div>
-                  )}
-                  {event.requireApproval && selectedIsFree && (
-                    <div className={styles.notice}>
-                      <UserCheck className={styles.icon} aria-hidden="true" />
-                      <div>
-                        <strong>Approval Required</strong>
-                        <p>Your registration is subject to host approval.</p>
-                      </div>
-                    </div>
-                  )}
+                  <Notice
+                    Icon={status.Icon}
+                    title={status.title}
+                    text={status.text}
+                  />
                 </div>
               )}
-              {!status && (
-                <p className={styles.welcomeText}>
-                  {welcome}{" "}
-                  {multiple
-                    ? "Please choose your ticket."
-                    : "To join the event, please register below."}
-                </p>
+              {!status &&
+                (showApprovalNotice || card.lowSpots !== null) && (
+                  <div className={styles.notices}>
+                    {card.lowSpots !== null && (
+                      <Notice
+                        Icon={AlarmClock}
+                        title={`${card.lowSpots} ${card.lowSpots === 1 ? "Spot" : "Spots"} Remaining`}
+                        text="Register before the event fills up."
+                      />
+                    )}
+                    {showApprovalNotice && (
+                      <Notice
+                        Icon={UserCheck}
+                        title="Approval Required"
+                        text="Your registration is subject to host approval."
+                      />
+                    )}
+                  </div>
+                )}
+              {!status && selected && !multiple && !selectedIsFree && (
+                <SinglePrice
+                  name={selected.tier.name}
+                  price={selected.tier.price}
+                />
               )}
-              {!status && selected && !multiple && (
-                <div className={styles.priceBlock}>
-                  <span>{selected.tier.name}</span>
-                  <strong>{formatTicketPrice(selected.tier.price)}</strong>
-                </div>
-              )}
+              {!status && <p className={styles.welcomeText}>{copy.welcome}</p>}
               {multiple && (
                 <TicketOptions
                   rows={
@@ -246,13 +195,22 @@ export default function RegistrationCard({
                   {status?.title ?? "Tickets Unavailable"}
                 </Button>
               ) : (
-                <Button
-                  type="button"
-                  className={styles.joinBtn}
-                  onClick={card.openModal}
-                >
-                  {cta}
-                </Button>
+                <>
+                  {card.currentUser && (
+                    <UserRow
+                      name={card.currentUser.name}
+                      email={card.currentUser.email}
+                      avatarUrl={registrantAvatar}
+                    />
+                  )}
+                  <Button
+                    type="button"
+                    className={styles.joinBtn}
+                    onClick={card.openModal}
+                  >
+                    {copy.cta}
+                  </Button>
+                </>
               )}
             </>
           )}
@@ -263,6 +221,7 @@ export default function RegistrationCard({
           event={event}
           isOpen={card.isModalOpen}
           onClose={card.closeModal}
+          hasCoupons={availability?.hasCoupons ?? false}
           tickets={card.activeRows.map(({ tier }) => tier)}
           selectedTicket={selected?.tier ?? null}
           onSelectTicket={card.setSelectedId}

@@ -199,6 +199,7 @@ export function useFormData(eventId?: string) {
       fieldData.maxOptions,
       fieldData.allowCustom,
       fieldData.isMulti,
+      fieldData.dateTimeMode,
     );
 
     if (!isEdit) {
@@ -211,7 +212,8 @@ export function useFormData(eventId?: string) {
         sortOrder: getNextCustomSortOrder(customFields, targetPage),
         page: targetPage,
         options: isChoice ? (fieldData.options || []) : null,
-        allowCustom: isChoice ? fieldData.allowCustom : false,
+        allowCustom:
+          fieldData.fieldType === "single_select" ? fieldData.allowCustom : false,
         isMulti: fieldData.fieldType === "multi_select" ? fieldData.isMulti : undefined,
         minOptions: isMulti ? (fieldData.minOptions ?? null) : null,
         maxOptions: isMulti ? (fieldData.maxOptions ?? null) : null,
@@ -256,7 +258,8 @@ export function useFormData(eventId?: string) {
         sortOrder: Math.max(minSort, fieldData.sortOrder ?? originalField.sortOrder),
         page: targetPage,
         options: isChoice ? (fieldData.options || []) : null,
-        allowCustom: isChoice ? fieldData.allowCustom : false,
+        allowCustom:
+          fieldData.fieldType === "single_select" ? fieldData.allowCustom : false,
         isMulti: fieldData.fieldType === "multi_select" ? fieldData.isMulti : undefined,
         minOptions: isMulti ? (fieldData.minOptions ?? null) : null,
         maxOptions: isMulti ? (fieldData.maxOptions ?? null) : null,

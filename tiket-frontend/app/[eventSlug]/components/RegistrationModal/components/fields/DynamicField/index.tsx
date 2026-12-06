@@ -4,13 +4,9 @@ import SelectField from "../SelectField";
 import InputField from "../InputField";
 import DateTimeField from "../DateTimeField";
 import PhoneField from "../PhoneField";
+import CheckboxField from "../CheckboxField";
 
-const SELECT_TYPES = new Set([
-  "single_select",
-  "multi_select",
-]);
-
-const DATE_TIME_TYPES = new Set(["date", "datetime", "time"]);
+const SELECT_TYPES = new Set(["single_select", "multi_select"]);
 
 /**
  * Open/Closed router: maps a field's type to the correct renderer.
@@ -28,7 +24,11 @@ export default function DynamicField(props: FieldRendererProps) {
     return <RatingField {...props} />;
   }
 
-  if (DATE_TIME_TYPES.has(field.fieldType)) {
+  if (field.fieldType === "checkbox") {
+    return <CheckboxField {...props} />;
+  }
+
+  if (field.fieldType === "datetime") {
     return <DateTimeField {...props} />;
   }
 

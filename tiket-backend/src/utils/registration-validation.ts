@@ -8,11 +8,29 @@ export const RESERVED_STANDARD_FIELD_NAMES = new Set([
 ]);
 
 export const STANDARD_PAGE1_CUSTOM_SORT_OFFSET = 3;
+/** Response value stored when a checkbox question is ticked. */
+export const CHECKBOX_CHECKED_VALUE = "Yes";
 
 const CHOICE_FIELD_TYPES = new Set<FormFieldType>([
   "single_select",
   "multi_select",
 ]);
+
+export type DateTimeMode = "both" | "date" | "time";
+
+/**
+ * Reads which part of a `datetime` question guests answer. Anything missing
+ * or unrecognised means both date and time.
+ */
+export function getDateTimeMode(
+  options: FormFieldDefinition["options"] | undefined,
+): DateTimeMode {
+  if (options && typeof options === "object" && !Array.isArray(options)) {
+    const mode = (options as { dateTimeMode?: unknown }).dateTimeMode;
+    if (mode === "date" || mode === "time") return mode;
+  }
+  return "both";
+}
 
 /**
  * Returns the canonical Page 1 rank for standard fields (`name`: 0, `email`: 1, `phone`: 2)
@@ -26,7 +44,10 @@ export function getStandardFieldRank(field: FormFieldDefinition): number {
   if (key === "name" && (field.isLocked === true || field.isLocked !== false)) {
     return 0;
   }
-  if (key === "email" && (field.isLocked === true || field.isLocked !== false)) {
+  if (
+    key === "email" &&
+    (field.isLocked === true || field.isLocked !== false)
+  ) {
     return 1;
   }
   if (key === "phone" && field.fieldType === "phone") {
@@ -66,6 +87,10 @@ export function sanitizeFieldOptions(
   fieldType: FormFieldType,
   options: FormFieldDefinition["options"] | undefined,
 ): FormFieldDefinition["options"] {
+  if (fieldType === "datetime") {
+    const mode = getDateTimeMode(options);
+    return mode === "both" ? null : { dateTimeMode: mode };
+  }
   if (!CHOICE_FIELD_TYPES.has(fieldType) || !options) {
     return null;
   }
@@ -111,7 +136,22 @@ export function sortFormFields(
   });
 }
 
-export type VisibilityConditionOperator = "equals" | "not_equals" | "in";
+export type VisibilityConditionOperator =
+  | "equals"
+  | "not_equals"
+  | "in"
+  | "gt"
+  | "gte"
+  | "lt"
+  | "lte";
+
+/** Operators that compare numerically against a single number. */
+const NUMERIC_OPERATORS = new Set<VisibilityConditionOperator>([
+  "gt",
+  "gte",
+  "lt",
+  "lte",
+]);
 
 export interface VisibilityConditionRule {
   fieldId: string; // Selected via Radix UI Select dropdown (single form question)
@@ -163,18 +203,22 @@ export function evaluateVisibilityConditions(
 
   const match: "all" | "any" = Array.isArray(conditions)
     ? "all"
-    : conditions.match ?? "all";
+    : (conditions.match ?? "all");
 
   const rules: VisibilityConditionRule[] = Array.isArray(conditions)
     ? conditions
-    : conditions.rules ?? [];
+    : (conditions.rules ?? []);
 
   if (rules.length === 0) {
     return true;
   }
 
   const evaluateRule = (rule: VisibilityConditionRule): boolean => {
-    if (!rule.fieldId || !rule.allowedValues || rule.allowedValues.length === 0) {
+    if (
+      !rule.fieldId ||
+      !rule.allowedValues ||
+      rule.allowedValues.length === 0
+    ) {
       return true;
     }
     const rawAnswer = answers.get(rule.fieldId) ?? "";
@@ -200,7 +244,18 @@ export function evaluateVisibilityConditions(
     const compareEq = (a: string, b: string) =>
       a.trim().toLowerCase() === b.trim().toLowerCase();
 
-    const op = rule.operator ?? (rule.allowedValues.length > 1 ? "in" : "equals");
+    const op =
+      rule.operator ?? (rule.allowedValues.length > 1 ? "in" : "equals");
+
+    if (NUMERIC_OPERATORS.has(op)) {
+      const answer = Number(rawAnswer);
+      const threshold = Number(rule.allowedValues[0]);
+      if (!Number.isFinite(answer) || !Number.isFinite(threshold)) return false;
+      if (op === "gt") return answer > threshold;
+      if (op === "gte") return answer >= threshold;
+      if (op === "lt") return answer < threshold;
+      return answer <= threshold;
+    }
 
     switch (op) {
       case "not_equals":
@@ -346,9 +401,11 @@ export function getFieldAction(
     typeof field.options === "object" &&
     !Array.isArray(field.options) &&
     "conditions" in field.options
-      ? (field.options as {
-          conditions?: VisibilityConditions | FieldConditionConfig;
-        }).conditions
+      ? (
+          field.options as {
+            conditions?: VisibilityConditions | FieldConditionConfig;
+          }
+        ).conditions
       : null);
 
   if (!rawConditions) {
@@ -376,11 +433,7 @@ export function getFieldAction(
     if (legacyConfig.rules.length === 0) {
       return field.isRequired ? "require" : "optional";
     }
-    const isMatch = evaluateConditionGroup(
-      legacyConfig,
-      answers,
-      ticketTypeId,
-    );
+    const isMatch = evaluateConditionGroup(legacyConfig, answers, ticketTypeId);
     return isMatch ? legacyConfig.thenAction : legacyConfig.elseAction;
   }
 
@@ -442,7 +495,10 @@ export function validateFormResponses(
     const isDynamicallyRequired =
       action === "require" || (action === "show" && field.isRequired);
 
-    if (isDynamicallyRequired && (!value || (multiple && selected.length === 0))) {
+    if (
+      isDynamicallyRequired &&
+      (!value || (multiple && selected.length === 0))
+    ) {
       throw new HttpError(400, `${field.label} is required.`);
     }
 
@@ -469,6 +525,9 @@ export function validateFormResponses(
         Number(value) > 5)
     )
       invalid();
+    if (field.fieldType === "checkbox" && value !== CHECKBOX_CHECKED_VALUE) {
+      invalid();
+    }
     if (field.fieldType === "url") {
       try {
         if (!["http:", "https:"].includes(new URL(value).protocol)) invalid();
@@ -476,16 +535,14 @@ export function validateFormResponses(
         invalid();
       }
     }
-    if (
-      ["date", "datetime"].includes(field.fieldType) &&
-      Number.isNaN(Date.parse(value))
-    )
-      invalid();
-    if (
-      field.fieldType === "time" &&
-      !/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(value)
-    )
-      invalid();
+    if (field.fieldType === "datetime") {
+      const mode = getDateTimeMode(options);
+      if (mode === "time") {
+        if (!/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(value)) invalid();
+      } else if (Number.isNaN(Date.parse(value))) {
+        invalid();
+      }
+    }
     const choices: string[] = Array.isArray(options)
       ? options.filter((item): item is string => typeof item === "string")
       : options &&
@@ -496,16 +553,19 @@ export function validateFormResponses(
             (item): item is string => typeof item === "string",
           )
         : [];
-    const allowCustom = Boolean(
-      options &&
+    // Custom answers are only supported by single_select (Dropdown) questions.
+    const allowCustom =
+      field.fieldType === "single_select" &&
+      Boolean(
+        options &&
         typeof options === "object" &&
         !Array.isArray(options) &&
         (options as { allowCustom?: boolean }).allowCustom,
-    );
+      );
 
     if (multiple) {
       if (new Set(selected).size !== selected.length) invalid();
-      if (!allowCustom && selected.some((item) => !choices.includes(item))) {
+      if (selected.some((item) => !choices.includes(item))) {
         invalid();
       }
       if (options && !Array.isArray(options) && typeof options === "object") {

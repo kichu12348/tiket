@@ -1,4 +1,5 @@
 import type {
+  DateTimeMode,
   FieldType,
   FormFieldOptions,
   VisibilityConditions,
@@ -7,6 +8,7 @@ import type {
 
 export { FIELD_TYPES } from "@/types/form";
 export type {
+  DateTimeMode,
   FieldType,
   FormFieldOptions,
   VisibilityConditions,
@@ -23,6 +25,7 @@ export interface LocalField {
   options: string[] | null;
   allowCustom?: boolean;
   isMulti?: boolean;
+  dateTimeMode?: DateTimeMode;
   minOptions?: number | null;
   maxOptions?: number | null;
   conditions?: VisibilityConditions | FieldConditionConfig | null;

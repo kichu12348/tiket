@@ -16,6 +16,7 @@ import SummaryPanel from "./components/SummaryPanel";
 import YourInfoForm from "./components/YourInfoForm";
 import { formatPrice } from "./functions/formUtils";
 import { getQuoteBreakdown } from "./functions/quoteBreakdown";
+import { getLowStockLabel } from "./functions/ticketBadge";
 import type { RegistrationUser } from "./types";
 import styles from "./RegistrationModal.module.css";
 
@@ -23,6 +24,7 @@ interface RegistrationModalProps {
   event: Event;
   isOpen: boolean;
   onClose: () => void;
+  hasCoupons: boolean;
   tickets: AvailabilityTier[];
   selectedTicket: AvailabilityTier | null;
   onSelectTicket: (ticketId: string) => void;
@@ -35,6 +37,7 @@ export default function RegistrationModal({
   event,
   isOpen,
   onClose,
+  hasCoupons,
   tickets,
   selectedTicket,
   onSelectTicket,
@@ -121,10 +124,13 @@ export default function RegistrationModal({
                     id: tier.id,
                     name: tier.name,
                     priceLabel: formatPrice(tier.price),
+                    description: tier.description,
+                    badge: getLowStockLabel(tier),
                   }))}
                   selectedTicketId={selectedTicket?.id ?? ""}
                   onSelectTicket={onSelectTicket}
                   isPaid={modal.isPaidTicket}
+                  couponsEnabled={hasCoupons}
                   breakdown={quote ? getQuoteBreakdown(quote) : null}
                   isQuoteLoading={orderQuote.isLoading}
                   quoteError={orderQuote.quoteError}

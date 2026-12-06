@@ -19,25 +19,15 @@ import { formatEventDates } from "./utils/formatters";
 import { buildGoogleCalendarUrl, buildIcsContent } from "@/lib/calendar";
 import RegistrationCard from "./components/RegistrationCard";
 import EventLocation from "./components/EventLocation";
+import HostedBy from "./components/HostedBy";
 import { generateBrandTheme } from "@/lib/color";
 
 const routeApi = getRouteApi("/$eventSlug/");
 
-const getInitials = (name: string) => {
-  const initials = name
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join("");
-  return initials || "H";
-};
-
 export default function EventPage() {
   const data = routeApi.useLoaderData();
   const ticketSelection = routeApi.useSearch();
-  const { event, user, hosts, availability } = data;
+  const { event, user, availability } = data;
   const isAssociated = Boolean(event.isAssociated);
 
   const { formattedDate, formattedTime, monthShort, dayNumber } =
@@ -169,56 +159,8 @@ export default function EventPage() {
                 />
               )}
             </div>
-
-            {hosts.length > 0 && (
-              <section
-                className={styles.hostSection}
-                aria-labelledby="event-hosts-heading"
-                data-testid="event-hosts"
-              >
-                <h2 id="event-hosts-heading" className={styles.hostedByLabel}>
-                  Hosted By
-                </h2>
-                <ul className={styles.hostList}>
-                  {hosts.map((host) => {
-                    const subtitle =
-                      host.displayTitle || (host.isCreator ? "" : host.role);
-                    return (
-                      <li
-                        key={host.id}
-                        className={styles.hostItem}
-                        data-testid="event-host"
-                      >
-                        {host.avatarUrl ? (
-                          <img
-                            src={getImageUrl(host.avatarUrl)}
-                            alt={host.name}
-                            className={styles.hostAvatar}
-                            data-testid="event-host-avatar"
-                          />
-                        ) : (
-                          <span
-                            className={`${styles.hostAvatar} ${styles.hostMonogram}`}
-                            aria-hidden="true"
-                            data-testid="event-host-initials"
-                          >
-                            {getInitials(host.name)}
-                          </span>
-                        )}
-                        <div className={styles.hostDetails}>
-                          <span className={styles.hostName}>{host.name}</span>
-                          {subtitle && (
-                            <span className={styles.hostSubtitle}>
-                              {subtitle}
-                            </span>
-                          )}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            )}            {socialItems.length > 0 && (
+            <HostedBy eventId={event.id} />
+            {socialItems.length > 0 && (
               <div
                 className={styles.socialSection}
                 data-testid="event-social-links"
@@ -354,7 +296,6 @@ export default function EventPage() {
 
             {/* Registration Card Component */}
             <RegistrationCard
-              key={JSON.stringify([event.id, ticketSelection.t])}
               event={event}
               user={user}
               isAssociated={isAssociated}

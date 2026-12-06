@@ -1,41 +1,36 @@
 import { Controller } from "react-hook-form";
-import { CalendarIcon, Clock } from "lucide-react";
+import { CalendarIcon } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import Dropdown from "@/components/Dropdown";
+import TimePicker from "@/components/TimePicker";
 import { format } from "date-fns";
+import { getDateTimeMode } from "@/types/form";
 import type { FieldRendererProps } from "../../../types";
+import { DEFAULT_TIME, isoToTime, timeToIso } from "./functions/timeValue";
 import styles from "./DateTimeField.module.css";
-
-const TIME_OPTIONS = Array.from({ length: 48 }).map((_, i) => {
-  const hours = Math.floor(i / 2);
-  const minutes = i % 2 === 0 ? "00" : "30";
-  const label = `${hours.toString().padStart(2, "0")}:${minutes}`;
-  return { label, value: label, LeftComponent: <Clock size={14} /> };
-});
 
 export default function DateTimeField({
   field,
   control,
   error,
 }: FieldRendererProps) {
-  const isTimeOnly = field.fieldType === "time";
-  const isDateTime = field.fieldType === "datetime";
-
+  const mode = getDateTimeMode(field.options);
+  const isTimeOnly = mode === "time";
+  const showDate = mode !== "time";
+  const showTime = mode !== "date";
   return (
     <Controller
       name={field.id}
       control={control}
       defaultValue=""
       render={({ field: f }) => {
-        const currentDate = f.value ? new Date(f.value) : null;
+        const currentDate = !isTimeOnly && f.value ? new Date(f.value) : null;
         const validDate =
           currentDate && !isNaN(currentDate.getTime()) ? currentDate : null;
-
         const handleDateSelect = (newDate: Date | undefined) => {
           if (!newDate) return;
           const baseDate = validDate ? new Date(validDate) : new Date();
@@ -46,34 +41,27 @@ export default function DateTimeField({
           );
           f.onChange(baseDate.toISOString());
         };
-
-        const handleTimeSelect = (timeValue: string) => {
-          const [hours, minutes] = timeValue.split(":").map(Number);
-          const baseDate = validDate ? new Date(validDate) : new Date();
-          baseDate.setHours(hours, minutes, 0, 0);
-          f.onChange(isTimeOnly ? timeValue : baseDate.toISOString());
-        };
-
-        const currentTimeString = isTimeOnly
-          ? f.value || ""
-          : validDate
-            ? format(validDate, "HH:mm")
-            : "";
-
+        const timeDate = isTimeOnly
+          ? f.value
+            ? timeToIso(f.value)
+            : ""
+          : (validDate?.toISOString() ?? "");
         return (
-          <div className={styles.pickersBox}>
-            {!isTimeOnly && (
+          <div
+            className={styles.pickersBox}
+            data-error={error ? "true" : undefined}
+          >
+            {showDate && (
               <Popover>
                 <PopoverTrigger asChild>
                   <button
                     type="button"
-                    className={`${styles.datePickerBtn} ${
-                      error ? styles.inputError : ""
-                    }`}
+                    className={styles.datePickerBtn}
+                    data-empty={!validDate}
                   >
                     <CalendarIcon size={16} className={styles.icon} />
                     {validDate ? (
-                      format(validDate, "PPP")
+                      format(validDate, "MMM d, yyyy")
                     ) : (
                       <span className={styles.placeholder}>Pick a date</span>
                     )}
@@ -88,17 +76,24 @@ export default function DateTimeField({
                 </PopoverContent>
               </Popover>
             )}
-
-            {(isDateTime || isTimeOnly) && (
-              <Dropdown
-                options={TIME_OPTIONS}
-                value={currentTimeString}
-                onChange={(val) => handleTimeSelect(val as string)}
-                placeholder="Select time"
-                btnColor="transparent"
-                maxHeight="250px"
-              />
-            )}
+            {showTime &&
+              (isTimeOnly && !f.value ? (
+                <button
+                  type="button"
+                  className={styles.timeStartBtn}
+                  onClick={() => f.onChange(DEFAULT_TIME)}
+                >
+                  Select time
+                </button>
+              ) : (
+                <TimePicker
+                  date={timeDate}
+                  placeholder="Select time"
+                  onChange={(iso) =>
+                    f.onChange(isTimeOnly ? isoToTime(iso) : iso)
+                  }
+                />
+              ))}
           </div>
         );
       }}

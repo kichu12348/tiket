@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getDateTimeMode } from "@/types/form";
 import type { FormField } from "@/types/form";
 
 export interface RegistrationValidationResult {
@@ -42,15 +43,11 @@ export function validateRegistrationResponses(
         errors[field.id] =
           emailResult.error.issues[0]?.message || "Invalid email address";
       }
-    } else if (
-      fieldType === "phone" ||
-      field.name.toLowerCase() === "phone"
-    ) {
+    } else if (fieldType === "phone" || field.name.toLowerCase() === "phone") {
       const cleaned = strVal.replace(/[\s-]/g, "");
       const phoneValid = /^\+?[0-9]{7,15}$/.test(cleaned);
       if (!phoneValid) {
-        errors[field.id] =
-          "Enter a valid phone number (at least 7 digits).";
+        errors[field.id] = "Enter a valid phone number (at least 7 digits).";
       }
     } else if (fieldType === "url") {
       const urlResult = z
@@ -58,17 +55,19 @@ export function validateRegistrationResponses(
         .url("Invalid URL format (e.g. https://example.com)")
         .safeParse(strVal);
       if (!urlResult.success) {
-        errors[field.id] =
-          urlResult.error.issues[0]?.message || "Invalid URL";
+        errors[field.id] = urlResult.error.issues[0]?.message || "Invalid URL";
       }
     } else if (fieldType === "number") {
       const num = Number(strVal);
       if (Number.isNaN(num)) {
         errors[field.id] = "Please enter a valid number.";
       }
-    } else if (fieldType === "date" || fieldType === "datetime") {
-      const dateParsed = Date.parse(strVal);
-      if (Number.isNaN(dateParsed)) {
+    } else if (fieldType === "datetime") {
+      if (getDateTimeMode(field.options) === "time") {
+        if (!/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(strVal)) {
+          errors[field.id] = "Enter a valid time.";
+        }
+      } else if (Number.isNaN(Date.parse(strVal))) {
         errors[field.id] = "Enter a valid date.";
       }
     } else if (fieldType === "rating") {
@@ -81,12 +80,9 @@ export function validateRegistrationResponses(
       fieldType === "checkbox" ||
       fieldType === "select"
     ) {
-      if (
-        field.isRequired &&
-        Array.isArray(rawVal) &&
-        rawVal.length === 0
-      ) {
-        errors[field.id] = `Please select at least one option for ${field.label}.`;
+      if (field.isRequired && Array.isArray(rawVal) && rawVal.length === 0) {
+        errors[field.id] =
+          `Please select at least one option for ${field.label}.`;
       }
     } else if (fieldType === "file") {
       if (field.isRequired && !strVal && typeof rawVal !== "object") {

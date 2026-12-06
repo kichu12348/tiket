@@ -1,5 +1,4 @@
-﻿
-import { useState, useEffect, useCallback } from "react";
+﻿import { useState, useEffect, useCallback } from "react";
 import {
   getFormFields,
   createFormField,
@@ -83,7 +82,8 @@ export default function RegistrationFormPanel({ eventId }: Props) {
     try {
       setIsSubmitting(true);
       const optionsArray =
-        (fieldType === "single_select" || fieldType === "multi_select") && optionsStr.trim()
+        (fieldType === "single_select" || fieldType === "multi_select") &&
+        optionsStr.trim()
           ? optionsStr
               .split(",")
               .map((s) => s.trim())
@@ -164,9 +164,10 @@ export default function RegistrationFormPanel({ eventId }: Props) {
                   Type:{" "}
                   {FIELD_TYPES.find((t) => t.value === field.fieldType)
                     ?.label || field.fieldType}
-                  {(field.fieldType === "single_select" || field.fieldType === "multi_select") &&
+                  {(field.fieldType === "single_select" ||
+                    field.fieldType === "multi_select") &&
                     field.options &&
-                    ` • Options: ${(Array.isArray(field.options) ? field.options : field.options.choices).length}`}
+                    ` • Options: ${(Array.isArray(field.options) ? field.options : (field.options.choices ?? [])).length}`}
                 </div>
               </div>
               <div className={styles.fieldActions}>

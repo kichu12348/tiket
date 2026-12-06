@@ -1,12 +1,15 @@
 import { z } from "zod";
 import type { TicketType } from "@/types/ticketType";
-import type {
-  FormField,
-  ConditionRule,
-  ConditionGroup,
-  FieldConditionConfig,
-  VisibilityConditionRule,
-  VisibilityConditions,
+import {
+  CHECKBOX_CHECKED_VALUE,
+  NUMERIC_OPERATORS,
+  getDateTimeMode,
+  type FormField,
+  type ConditionRule,
+  type ConditionGroup,
+  type FieldConditionConfig,
+  type VisibilityConditionRule,
+  type VisibilityConditions,
 } from "@/types/form";
 
 export function evaluateVisibilityConditions(
@@ -19,18 +22,22 @@ export function evaluateVisibilityConditions(
 
   const match: "all" | "any" = Array.isArray(conditions)
     ? "all"
-    : conditions.match ?? "all";
+    : (conditions.match ?? "all");
 
   const rules: VisibilityConditionRule[] = Array.isArray(conditions)
     ? conditions
-    : conditions.rules ?? [];
+    : (conditions.rules ?? []);
 
   if (rules.length === 0) {
     return true;
   }
 
   const evaluateRule = (rule: VisibilityConditionRule): boolean => {
-    if (!rule.fieldId || !rule.allowedValues || rule.allowedValues.length === 0) {
+    if (
+      !rule.fieldId ||
+      !rule.allowedValues ||
+      rule.allowedValues.length === 0
+    ) {
       return true;
     }
     const rawAnswer = answers.get(rule.fieldId) ?? "";
@@ -56,7 +63,18 @@ export function evaluateVisibilityConditions(
     const compareEq = (a: string, b: string) =>
       a.trim().toLowerCase() === b.trim().toLowerCase();
 
-    const op = rule.operator ?? (rule.allowedValues.length > 1 ? "in" : "equals");
+    const op =
+      rule.operator ?? (rule.allowedValues.length > 1 ? "in" : "equals");
+
+    if (NUMERIC_OPERATORS.includes(op)) {
+      const answer = Number(rawAnswer);
+      const threshold = Number(rule.allowedValues[0]);
+      if (!Number.isFinite(answer) || !Number.isFinite(threshold)) return false;
+      if (op === "gt") return answer > threshold;
+      if (op === "gte") return answer >= threshold;
+      if (op === "lt") return answer < threshold;
+      return answer <= threshold;
+    }
 
     switch (op) {
       case "not_equals":
@@ -229,11 +247,7 @@ export function getFieldAction(
     if (legacyConfig.rules.length === 0) {
       return field.isRequired ? "require" : "optional";
     }
-    const isMatch = evaluateConditionGroup(
-      legacyConfig,
-      answers,
-      ticketTypeId,
-    );
+    const isMatch = evaluateConditionGroup(legacyConfig, answers, ticketTypeId);
     return isMatch ? legacyConfig.thenAction : legacyConfig.elseAction;
   }
 
@@ -283,7 +297,10 @@ function getRegistrationStandardRank(field: FormField): number {
   if (key === "name" && (field.isLocked === true || field.isLocked !== false)) {
     return 0;
   }
-  if (key === "email" && (field.isLocked === true || field.isLocked !== false)) {
+  if (
+    key === "email" &&
+    (field.isLocked === true || field.isLocked !== false)
+  ) {
     return 1;
   }
   if (key === "phone" && field.fieldType === "phone") {
@@ -353,8 +370,15 @@ export function getSharedFieldAction(
   answers: Map<string, string>,
   ticketTypeIds: readonly (string | undefined)[],
 ) {
-  const actions = ticketTypeIds.map((ticketTypeId) => getFieldAction(field, answers, ticketTypeId));
-  if (actions.some((action) => action === "require" || (action === "show" && field.isRequired))) {
+  const actions = ticketTypeIds.map((ticketTypeId) =>
+    getFieldAction(field, answers, ticketTypeId),
+  );
+  if (
+    actions.some(
+      (action) =>
+        action === "require" || (action === "show" && field.isRequired),
+    )
+  ) {
     return "require";
   }
   return actions.some((action) => action !== "hide") ? "optional" : "hide";
@@ -385,8 +409,12 @@ export function buildZodSchema(
     }
 
     for (const field of fields) {
-      const action = getSharedFieldAction(field, answers,
-        typeof ticketTypeId === "string" || ticketTypeId === undefined ? [ticketTypeId] : ticketTypeId,
+      const action = getSharedFieldAction(
+        field,
+        answers,
+        typeof ticketTypeId === "string" || ticketTypeId === undefined
+          ? [ticketTypeId]
+          : ticketTypeId,
       );
       if (action === "hide") {
         // Hidden field: do not validate or issue any errors
@@ -406,7 +434,9 @@ export function buildZodSchema(
         !Array.isArray(field.options)
           ? field.options
           : null;
-      const allowCustom = Boolean(opts?.allowCustom);
+      // Custom answers are only supported by single_select (Dropdown) questions.
+      const allowCustom =
+        field.fieldType === "single_select" && Boolean(opts?.allowCustom);
 
       if (multiple) {
         if (isReq && items.length === 0) {
@@ -428,7 +458,6 @@ export function buildZodSchema(
         }
         const choices = extractChoices(field.options);
         if (
-          !allowCustom &&
           choices.length > 0 &&
           items.some((item) => !choices.includes(item))
         ) {
@@ -511,6 +540,17 @@ export function buildZodSchema(
         }
       }
 
+      if (
+        field.fieldType === "checkbox" &&
+        trimmed !== CHECKBOX_CHECKED_VALUE
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [field.id],
+          message: `Invalid answer for ${field.label}`,
+        });
+      }
+
       if (field.fieldType === "url") {
         try {
           const u = new URL(trimmed);
@@ -530,26 +570,22 @@ export function buildZodSchema(
         }
       }
 
-      if (
-        ["date", "datetime"].includes(field.fieldType) &&
-        Number.isNaN(Date.parse(trimmed))
-      ) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: [field.id],
-          message: "Enter a valid date",
-        });
-      }
-
-      if (
-        field.fieldType === "time" &&
-        !/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(trimmed)
-      ) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: [field.id],
-          message: "Enter a valid time (HH:mm)",
-        });
+      if (field.fieldType === "datetime") {
+        if (getDateTimeMode(field.options) === "time") {
+          if (!/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(trimmed)) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: [field.id],
+              message: "Enter a valid time (HH:mm)",
+            });
+          }
+        } else if (Number.isNaN(Date.parse(trimmed))) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [field.id],
+            message: "Enter a valid date",
+          });
+        }
       }
 
       const choices = extractChoices(field.options);

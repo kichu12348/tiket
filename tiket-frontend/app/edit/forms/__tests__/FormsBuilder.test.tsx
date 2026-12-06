@@ -39,6 +39,7 @@ try {
 
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import type { FormField } from "@/types/form";
+import { FIELD_TYPES } from "@/types/form";
 import {
   serverToLocal,
   localToFormFields,
@@ -49,6 +50,7 @@ import {
   buildOptionsPayload,
   generateCustomFieldName,
   getNextCustomSortOrder,
+  getConditionSourceFields,
   CHOICE_BASED_FIELD_TYPES,
   MULTI_CHOICE_FIELD_TYPES,
 } from "../functions/formHelpers";
@@ -106,7 +108,7 @@ describe("formHelpers unit tests", () => {
 
     const local = serverToLocal(raw);
     expect(local.options).toEqual(["AI", "Design", "DevOps"]);
-    expect(local.allowCustom).toBe(true);
+    expect(local.allowCustom).toBe(false);
     expect(local.minOptions).toBe(1);
     expect(local.maxOptions).toBe(2);
     expect(local.page).toBe(2);
@@ -190,8 +192,20 @@ describe("formHelpers unit tests", () => {
     ];
 
     const standard = [
-      { name: "name", label: "Full Name", icon: null, status: "Required" as const, serverId: "std-name" },
-      { name: "email", label: "Email", icon: null, status: "Required" as const, serverId: "std-email" },
+      {
+        name: "name",
+        label: "Full Name",
+        icon: null,
+        status: "Required" as const,
+        serverId: "std-name",
+      },
+      {
+        name: "email",
+        label: "Email",
+        icon: null,
+        status: "Required" as const,
+        serverId: "std-email",
+      },
       { name: "phone", label: "Phone", icon: null, status: "Off" as const },
     ];
 
@@ -212,10 +226,46 @@ describe("formHelpers unit tests", () => {
     expect(getPagesFromFields([])).toEqual([1]);
 
     const fields = [
-      { localId: "1", name: "a", label: "A", fieldType: "text" as const, isRequired: false, options: null, sortOrder: 0, page: 3 },
-      { localId: "2", name: "b", label: "B", fieldType: "text" as const, isRequired: false, options: null, sortOrder: 0, page: 1 },
-      { localId: "3", name: "c", label: "C", fieldType: "text" as const, isRequired: false, options: null, sortOrder: 1, page: 3 },
-      { localId: "4", name: "d", label: "D", fieldType: "text" as const, isRequired: false, options: null, sortOrder: 0, page: 2 },
+      {
+        localId: "1",
+        name: "a",
+        label: "A",
+        fieldType: "text" as const,
+        isRequired: false,
+        options: null,
+        sortOrder: 0,
+        page: 3,
+      },
+      {
+        localId: "2",
+        name: "b",
+        label: "B",
+        fieldType: "text" as const,
+        isRequired: false,
+        options: null,
+        sortOrder: 0,
+        page: 1,
+      },
+      {
+        localId: "3",
+        name: "c",
+        label: "C",
+        fieldType: "text" as const,
+        isRequired: false,
+        options: null,
+        sortOrder: 1,
+        page: 3,
+      },
+      {
+        localId: "4",
+        name: "d",
+        label: "D",
+        fieldType: "text" as const,
+        isRequired: false,
+        options: null,
+        sortOrder: 0,
+        page: 2,
+      },
     ];
 
     expect(getPagesFromFields(fields)).toEqual([1, 2, 3]);
@@ -223,9 +273,36 @@ describe("formHelpers unit tests", () => {
 
   test("getActivePageFields filters by activePage and orders by sortOrder", () => {
     const fields = [
-      { localId: "1", name: "a", label: "A", fieldType: "text" as const, isRequired: false, options: null, sortOrder: 2, page: 1 },
-      { localId: "2", name: "b", label: "B", fieldType: "text" as const, isRequired: false, options: null, sortOrder: 0, page: 1 },
-      { localId: "3", name: "c", label: "C", fieldType: "text" as const, isRequired: false, options: null, sortOrder: 1, page: 2 },
+      {
+        localId: "1",
+        name: "a",
+        label: "A",
+        fieldType: "text" as const,
+        isRequired: false,
+        options: null,
+        sortOrder: 2,
+        page: 1,
+      },
+      {
+        localId: "2",
+        name: "b",
+        label: "B",
+        fieldType: "text" as const,
+        isRequired: false,
+        options: null,
+        sortOrder: 0,
+        page: 1,
+      },
+      {
+        localId: "3",
+        name: "c",
+        label: "C",
+        fieldType: "text" as const,
+        isRequired: false,
+        options: null,
+        sortOrder: 1,
+        page: 2,
+      },
     ];
 
     const page1Fields = getActivePageFields(fields, 1);
@@ -236,10 +313,7 @@ describe("formHelpers unit tests", () => {
   });
 
   test("isChoiceField and isMultiChoiceField classify field types correctly", () => {
-    expect(CHOICE_BASED_FIELD_TYPES).toEqual([
-      "single_select",
-      "multi_select",
-    ]);
+    expect(CHOICE_BASED_FIELD_TYPES).toEqual(["single_select", "multi_select"]);
 
     expect(MULTI_CHOICE_FIELD_TYPES).toEqual(["multi_select"]);
 
@@ -263,10 +337,21 @@ describe("formHelpers unit tests", () => {
     expect(buildOptionsPayload("single_select", ["  ", ""])).toBeNull();
 
     // Single choice returns string array when allowCustom is not set
-    expect(buildOptionsPayload("single_select", ["Small", "Large"])).toEqual(["Small", "Large"]);
+    expect(buildOptionsPayload("single_select", ["Small", "Large"])).toEqual([
+      "Small",
+      "Large",
+    ]);
 
     // Single choice with allowCustom returns object
-    expect(buildOptionsPayload("single_select", ["Small", "Large"], null, null, true)).toEqual({
+    expect(
+      buildOptionsPayload(
+        "single_select",
+        ["Small", "Large"],
+        null,
+        null,
+        true,
+      ),
+    ).toEqual({
       choices: ["Small", "Large"],
       min: null,
       max: null,
@@ -274,18 +359,24 @@ describe("formHelpers unit tests", () => {
     });
 
     // Multi-select without constraints returns array
-    expect(buildOptionsPayload("multi_select", ["A", "B"], null, null)).toEqual(["A", "B"]);
+    expect(buildOptionsPayload("multi_select", ["A", "B"], null, null)).toEqual(
+      ["A", "B"],
+    );
 
-    // Multi-select with min, max or allowCustom returns object
-    expect(buildOptionsPayload("multi_select", ["A", "B", "C"], 1, 2, true)).toEqual({
+    // Multi-select with min or max returns object and ignores allowCustom
+    expect(
+      buildOptionsPayload("multi_select", ["A", "B", "C"], 1, 2, true),
+    ).toEqual({
       choices: ["A", "B", "C"],
       min: 1,
       max: 2,
-      allowCustom: true,
+      allowCustom: false,
     });
 
     // Multi-select with isMulti specified returns object with isMulti
-    expect(buildOptionsPayload("multi_select", ["A", "B"], null, null, false, false)).toEqual({
+    expect(
+      buildOptionsPayload("multi_select", ["A", "B"], null, null, false, false),
+    ).toEqual({
       choices: ["A", "B"],
       min: null,
       max: null,
@@ -298,9 +389,9 @@ describe("formHelpers unit tests", () => {
     expect(generateCustomFieldName("email")).toBe("custom_email");
     expect(generateCustomFieldName("Name")).toBe("custom_name");
     expect(generateCustomFieldName("Phone")).toBe("custom_phone");
-    expect(
-      generateCustomFieldName("Email", new Set(["custom_email"])),
-    ).toBe("custom_email_2");
+    expect(generateCustomFieldName("Email", new Set(["custom_email"]))).toBe(
+      "custom_email_2",
+    );
     expect(generateCustomFieldName("T-Shirt Size")).toBe("t-shirt_size");
   });
 
@@ -338,9 +429,27 @@ describe("formHelpers unit tests", () => {
       },
     ];
     const standard = [
-      { name: "name", label: "Full Name", icon: null, status: "Required" as const, serverId: "s1" },
-      { name: "email", label: "Email", icon: null, status: "Required" as const, serverId: "s2" },
-      { name: "phone", label: "Phone", icon: null, status: "Optional" as const, serverId: "s3" },
+      {
+        name: "name",
+        label: "Full Name",
+        icon: null,
+        status: "Required" as const,
+        serverId: "s1",
+      },
+      {
+        name: "email",
+        label: "Email",
+        icon: null,
+        status: "Required" as const,
+        serverId: "s2",
+      },
+      {
+        name: "phone",
+        label: "Phone",
+        icon: null,
+        status: "Optional" as const,
+        serverId: "s3",
+      },
     ];
     const result = localToFormFields(custom, standard, "evt-1");
     expect(result.map((f) => [f.name, f.sortOrder])).toEqual([
@@ -515,12 +624,8 @@ describe("EditFormsPage Component Integration", () => {
       expect(screen.getByText("Registration Questions")).toBeInTheDocument();
     });
 
-    expect(
-      screen.getByText("Personal Information"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Custom Questions"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Personal Information")).toBeInTheDocument();
+    expect(screen.getByText("Custom Questions")).toBeInTheDocument();
 
     // Standard fields: Full Name & Email display locked Page 1 status
     expect(screen.getByText("Full Name")).toBeInTheDocument();
@@ -654,8 +759,8 @@ describe("EditFormsPage Component Integration", () => {
 
     // Edit the question text
     const textInputs = screen.getAllByRole("textbox");
-    const questionInput = textInputs.find((i) =>
-      (i as HTMLInputElement).value === "Dietary Requirements",
+    const questionInput = textInputs.find(
+      (i) => (i as HTMLInputElement).value === "Dietary Requirements",
     );
     expect(questionInput).toBeTruthy();
     if (questionInput) {
@@ -803,5 +908,312 @@ describe("EditFormsPage Component Integration", () => {
     expect(screen.getAllByText("Page 1 Standard Field (Locked)").length).toBe(
       2,
     );
+  });
+});
+
+describe("getConditionSourceFields", () => {
+  const custom = [
+    {
+      localId: "c1",
+      serverId: "c1",
+      name: "dietary",
+      label: "Dietary",
+      fieldType: "single_select" as const,
+      isRequired: false,
+      options: ["Vegan"],
+      sortOrder: 3,
+      page: 1,
+    },
+  ];
+
+  test("puts saved personal fields before custom questions using their server ids", () => {
+    const standard = [
+      {
+        name: "name",
+        label: "Full Name",
+        icon: null,
+        status: "Required" as const,
+        serverId: "s1",
+      },
+      {
+        name: "email",
+        label: "Email",
+        icon: null,
+        status: "Required" as const,
+        serverId: "s2",
+      },
+      {
+        name: "phone",
+        label: "Phone",
+        icon: null,
+        status: "Optional" as const,
+        serverId: "s3",
+      },
+    ];
+    const result = getConditionSourceFields(standard, custom);
+    expect(result.map((f) => [f.localId, f.name, f.fieldType])).toEqual([
+      ["s1", "name", "text"],
+      ["s2", "email", "email"],
+      ["s3", "phone", "phone"],
+      ["c1", "dietary", "single_select"],
+    ]);
+  });
+
+  test("skips phone when it is Off or has no saved field", () => {
+    const standard = [
+      {
+        name: "name",
+        label: "Full Name",
+        icon: null,
+        status: "Required" as const,
+        serverId: "s1",
+      },
+      {
+        name: "email",
+        label: "Email",
+        icon: null,
+        status: "Required" as const,
+      },
+      { name: "phone", label: "Phone", icon: null, status: "Off" as const },
+    ];
+    const result = getConditionSourceFields(standard, custom);
+    expect(result.map((f) => f.name)).toEqual(["name", "dietary"]);
+  });
+});
+
+describe("EditFormsPage visibility rules personal fields", () => {
+  test("a visibility rule on a custom question can reference the Name field", async () => {
+    mockDbFields = [
+      {
+        id: "std-name",
+        eventId: "evt-test-123",
+        name: "name",
+        label: "Full Name",
+        fieldType: "text",
+        isRequired: true,
+        isLocked: true,
+        options: null,
+        sortOrder: 0,
+        page: 1,
+        createdAt: "2026-01-01T00:00:00Z",
+      },
+      {
+        id: "std-email",
+        eventId: "evt-test-123",
+        name: "email",
+        label: "Email",
+        fieldType: "email",
+        isRequired: true,
+        isLocked: true,
+        options: null,
+        sortOrder: 1,
+        page: 1,
+        createdAt: "2026-01-01T00:00:00Z",
+      },
+      {
+        id: "custom-1",
+        eventId: "evt-test-123",
+        name: "dietary",
+        label: "Dietary Requirements",
+        fieldType: "text",
+        isRequired: false,
+        options: null,
+        sortOrder: 3,
+        page: 1,
+        createdAt: "2026-01-01T00:00:00Z",
+      },
+    ];
+    fnUpdateFormField.mockClear();
+
+    render(<EditFormsPage />);
+    await waitFor(() => {
+      expect(screen.getByText("Dietary Requirements")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTitle("Quick Inline Edit"));
+    await waitFor(() => {
+      expect(screen.getByText("Response Type")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getAllByRole("switch")[0]);
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Add Condition Rule/i }),
+    );
+    fireEvent.change(screen.getByPlaceholderText("Expected value..."), {
+      target: { value: "Alice" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(fnUpdateFormField).toHaveBeenCalledTimes(1);
+    });
+    expect(fnUpdateFormField.mock.calls[0][2]).toMatchObject({
+      conditions: {
+        rules: [{ fieldId: "std-name", allowedValues: ["Alice"] }],
+      },
+    });
+  });
+});
+
+describe("form builder select options", () => {
+  test("getConditionSourceFields excludes multi-select questions", () => {
+    const fields = [
+      {
+        localId: "a",
+        name: "diet",
+        label: "Diet",
+        fieldType: "single_select" as const,
+        isRequired: false,
+        options: ["Vegan"],
+        sortOrder: 3,
+        page: 1,
+      },
+      {
+        localId: "b",
+        name: "interests",
+        label: "Interests",
+        fieldType: "multi_select" as const,
+        isRequired: false,
+        options: ["AI"],
+        sortOrder: 4,
+        page: 1,
+      },
+    ];
+    expect(getConditionSourceFields([], fields).map((f) => f.localId)).toEqual([
+      "a",
+    ]);
+  });
+
+  test("the inline editor offers Allow Custom Answer for Dropdown only", async () => {
+    mockDbFields = [
+      {
+        id: "custom-1",
+        eventId: "evt-test-123",
+        name: "dietary",
+        label: "Dietary Requirements",
+        fieldType: "single_select",
+        isRequired: false,
+        options: ["None", "Vegan"],
+        sortOrder: 3,
+        page: 1,
+        createdAt: "2026-01-01T00:00:00Z",
+      },
+    ];
+    render(<EditFormsPage />);
+    await waitFor(() => {
+      expect(screen.getByText("Dietary Requirements")).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByTitle("Quick Inline Edit"));
+    await waitFor(() => {
+      expect(screen.getByText("Response Type")).toBeInTheDocument();
+    });
+    expect(screen.getByText("Allow Custom Answer")).toBeInTheDocument();
+  });
+});
+
+describe("EditFormsPage checkbox questions", () => {
+  test("adds a Checkbox question without options", async () => {
+    mockDbFields = [
+      {
+        id: "std-name",
+        eventId: "evt-test-123",
+        name: "name",
+        label: "Full Name",
+        fieldType: "text",
+        isRequired: true,
+        isLocked: true,
+        options: null,
+        sortOrder: 0,
+        page: 1,
+        createdAt: "2026-01-01T00:00:00Z",
+      },
+    ];
+    fnCreateFormField.mockClear();
+
+    render(<EditFormsPage />);
+    await waitFor(() => {
+      expect(screen.getByText("Custom Questions")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Add Question/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /Checkbox/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("A single checkbox with the question beside it"),
+      ).toBeInTheDocument();
+    });
+    expect(screen.queryByPlaceholderText("Add options")).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Question"), {
+      target: { value: "I agree to the rules" },
+    });
+    const submitBtns = screen.getAllByRole("button", { name: "Add Question" });
+    fireEvent.click(submitBtns[submitBtns.length - 1]);
+
+    await waitFor(() => {
+      expect(fnCreateFormField).toHaveBeenCalledTimes(1);
+    });
+    expect(fnCreateFormField.mock.calls[0][1]).toMatchObject({
+      label: "I agree to the rules",
+      fieldType: "checkbox",
+      options: null,
+    });
+  });
+
+  test("checkbox questions cannot be used as visibility rule sources", () => {
+    const fields = [
+      { localId: "cb", name: "terms", label: "Terms", fieldType: "checkbox" as const, isRequired: false, options: null, sortOrder: 3, page: 1 },
+      { localId: "tx", name: "bio", label: "Bio", fieldType: "text" as const, isRequired: false, options: null, sortOrder: 4, page: 1 },
+    ];
+    expect(getConditionSourceFields([], fields).map((f) => f.localId)).toEqual(["tx"]);
+  });
+});
+describe("date & time and rule sources", () => {
+  const base = { isRequired: false, options: null, sortOrder: 3, page: 1 };
+
+  test("rules can use number questions but not rating or date & time", () => {
+    const fields = [
+      { ...base, localId: "n", name: "age", label: "Age", fieldType: "number" as const },
+      { ...base, localId: "r", name: "stars", label: "Stars", fieldType: "rating" as const },
+      { ...base, localId: "d", name: "when", label: "When", fieldType: "datetime" as const },
+      { ...base, localId: "t", name: "bio", label: "Bio", fieldType: "text" as const },
+    ];
+    expect(getConditionSourceFields([], fields).map((f) => f.localId)).toEqual(["n", "t"]);
+  });
+
+  test("buildOptionsPayload stores the date & time mode only when it is not both", () => {
+    expect(buildOptionsPayload("datetime", null, null, null, null, null, "both")).toBeNull();
+    expect(buildOptionsPayload("datetime", null)).toBeNull();
+    expect(buildOptionsPayload("datetime", null, null, null, null, null, "date")).toEqual({
+      dateTimeMode: "date",
+    });
+    expect(buildOptionsPayload("datetime", null, null, null, null, null, "time")).toEqual({
+      dateTimeMode: "time",
+    });
+  });
+
+  test("serverToLocal reads the date & time mode and defaults to both", () => {
+    const raw: FormField = {
+      id: "dt1",
+      eventId: "evt-1",
+      name: "arrival",
+      label: "Arrival",
+      fieldType: "datetime",
+      isRequired: false,
+      options: { dateTimeMode: "time" },
+      sortOrder: 3,
+      page: 1,
+      createdAt: "2026-01-01T00:00:00Z",
+    };
+    expect(serverToLocal(raw).dateTimeMode).toBe("time");
+    expect(serverToLocal({ ...raw, options: null }).dateTimeMode).toBe("both");
+  });
+
+  test("the question type list has Date & Time but no separate Date or Time", () => {
+    const values = FIELD_TYPES.map((t) => t.value);
+    expect(values).toContain("datetime");
+    expect(values).not.toContain("date");
+    expect(values).not.toContain("time");
   });
 });

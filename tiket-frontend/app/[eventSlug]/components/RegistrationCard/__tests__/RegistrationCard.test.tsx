@@ -66,7 +66,7 @@ describe("RegistrationCard", () => {
     ).toBeDisabled();
   });
 
-  test("shows one ticket as a name and price with a Register button and no radio list", () => {
+  test("shows one paid ticket as a plain price with a Get Ticket button and no radio list", () => {
     api = installApi();
     render(
       <RegistrationCard
@@ -75,14 +75,15 @@ describe("RegistrationCard", () => {
         availability={availability([workshopTier])}
       />,
     );
-    expect(screen.getByRole("heading", { name: "Registration" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Get Tickets" })).toBeInTheDocument();
+    expect(screen.getByText(/get your ticket below/i)).toBeInTheDocument();
     expect(screen.getByText("Workshop")).toBeInTheDocument();
     expect(screen.getByText("₹200.00")).toBeInTheDocument();
     expect(screen.queryByRole("radio")).toBeNull();
-    expect(screen.getByRole("button", { name: "Register" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Get Ticket" })).toBeEnabled();
   });
 
-  test("labels a free single ticket Free", () => {
+  test("shows a lone free ticket as plain Registration copy without a price block", () => {
     api = installApi();
     render(
       <RegistrationCard
@@ -91,7 +92,10 @@ describe("RegistrationCard", () => {
         availability={availability([freeTier])}
       />,
     );
-    expect(screen.getByText("Free")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Registration" })).toBeInTheDocument();
+    expect(screen.getByText(/register below/i)).toBeInTheDocument();
+    expect(screen.queryByText("Free")).toBeNull();
+    expect(screen.getByRole("button", { name: "Register" })).toBeEnabled();
   });
 
   test("shows low capacity and approval with Request to Join", () => {
@@ -108,7 +112,7 @@ describe("RegistrationCard", () => {
     expect(screen.getByRole("button", { name: "Request to Join" })).toBeEnabled();
   });
 
-  test("keeps Register for a paid ticket even when the event needs approval", () => {
+  test("uses Get Ticket for a paid ticket even when the event needs approval", () => {
     api = installApi();
     render(
       <RegistrationCard
@@ -117,7 +121,7 @@ describe("RegistrationCard", () => {
         availability={availability([workshopTier])}
       />,
     );
-    expect(screen.getByRole("button", { name: "Register" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Get Ticket" })).toBeInTheDocument();
     expect(screen.queryByText("Approval Required")).toBeNull();
   });
 
@@ -137,6 +141,7 @@ describe("RegistrationCard", () => {
       />,
     );
     expect(screen.getByRole("heading", { name: "Get Tickets" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Get Ticket" })).toBeEnabled();
     const one = screen.getByRole("radio", { name: /General Admission/i });
     const two = screen.getByRole("radio", { name: /Workshop/i });
     expect(screen.getByRole("radio", { name: /Future/i })).toBeDisabled();
@@ -195,7 +200,7 @@ describe("RegistrationCard", () => {
     expect(screen.queryByText("Hidden")).toBeNull();
     expect(screen.queryByText("Workshop")).toBeNull();
     expect(screen.queryByRole("radio")).toBeNull();
-    expect(screen.getByText("General Admission")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Register" })).toBeEnabled();
     rerender(
       <RegistrationCard
         event={event}
@@ -297,4 +302,43 @@ describe("RegistrationCard", () => {
     expect(await screen.findByText("Pending Approval")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "View Entry Pass" })).toBeNull();
   });
-});
+  test("shows a description and an N Left pill on ticket rows only when stock is low", () => {
+    api = installApi();
+    render(
+      <RegistrationCard
+        event={event}
+        user={null}
+        availability={availability([
+          { ...freeTier, remaining: 1, description: "its fun" },
+          { ...workshopTier, remaining: 40 },
+        ])}
+      />,
+    );
+    expect(screen.getByText("1 Left")).toBeInTheDocument();
+    expect(screen.getByText("its fun")).toBeInTheDocument();
+    expect(screen.queryByText("40 Left")).toBeNull();
+  });
+  test("shows the signed-in user's name and email above the Register button", () => {
+    api = installApi();
+    render(
+      <RegistrationCard
+        event={event}
+        user={verifiedUser}
+        availability={availability([freeTier])}
+      />,
+    );
+    expect(screen.getByText(verifiedUser.name)).toBeInTheDocument();
+    expect(screen.getByText(verifiedUser.email)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Register" })).toBeEnabled();
+  });
+  test("hides the user row for guests", () => {
+    api = installApi();
+    render(
+      <RegistrationCard
+        event={event}
+        user={null}
+        availability={availability([freeTier])}
+      />,
+    );
+    expect(screen.queryByText(verifiedUser.email)).toBeNull();
+  });});

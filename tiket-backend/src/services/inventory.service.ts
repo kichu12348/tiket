@@ -246,6 +246,41 @@ export async function validateCoupon(
     throw new HttpError(409, "Code usage limit reached.");
   return coupon;
 }
+/** True when at least one code can still be redeemed right now: active, inside its window and under its use limit. */
+export async function hasUsableCoupons(tx: Transaction, eventId: string) {
+  const now = new Date();
+  const candidates = await tx
+    .select()
+    .from(coupons)
+    .where(
+      and(
+        eq(coupons.eventId, eventId),
+        eq(coupons.isActive, true),
+        or(isNull(coupons.startsAt), lte(coupons.startsAt, now)),
+        or(isNull(coupons.endsAt), gt(coupons.endsAt, now)),
+      ),
+    );
+  for (const coupon of candidates) {
+    if (coupon.maxUses === null) return true;
+    const [usage] = await tx
+      .select({ count: sql<number>`count(*)::int` })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.couponId, coupon.id),
+          or(
+            eq(orders.reservationState, "confirmed"),
+            and(
+              eq(orders.reservationState, "held"),
+              gt(orders.expiresAt, sql`now()`),
+            ),
+          ),
+        ),
+      );
+    if (Number(usage?.count || 0) < coupon.maxUses) return true;
+  }
+  return false;
+}
 export async function cleanupExpiredHolds() {
   const candidates = await db
     .selectDistinct({ eventId: orders.eventId })

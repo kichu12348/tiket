@@ -1,52 +1,89 @@
+/* One soft pill holding date and time, like the create-event page. */
 .pickersBox {
   display: flex;
-  align-items: center;
-  gap: 0.65rem;
+  align-items: stretch;
   width: 100%;
+  height: 40px;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--color-soft-bg);
+  transition: border-color 0.2s ease;
 }
-
+.pickersBox:hover,
+.pickersBox:focus-within {
+  border-color: var(--border-strong);
+}
+.pickersBox[data-error="true"] {
+  border-color: var(--status-danger);
+}
 .datePickerBtn {
   display: inline-flex;
+  flex: 1 1 auto;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.65rem 0.85rem;
-  border-radius: var(--radius-sm, 8px);
-  background: var(--color-soft-bg-subtle);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-primary);
-  font-size: 0.92rem;
+  min-width: 0;
+  padding: 0 0.85rem;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text-primary);
   font-family: inherit;
+  font-size: 0.9375rem;
+  white-space: nowrap;
   cursor: pointer;
   outline: none;
-  transition:
-    border-color 0.2s ease,
-    background 0.2s ease;
-  height: 40px;
-  flex: 1;
-  box-sizing: border-box;
+  transition: background 0.15s ease;
 }
-
-.datePickerBtn:hover {
-  border-color: var(--border-strong);
+.datePickerBtn:hover,
+.datePickerBtn:focus-visible {
   background: var(--color-soft-bg);
 }
-
 .icon {
   color: var(--text-muted);
   flex-shrink: 0;
 }
-
 .placeholder {
+  overflow: hidden;
   color: var(--text-muted);
+  text-overflow: ellipsis;
+}
+/* TimePicker renders a bare div; give it the divider and a stable width. */
+.pickersBox > div,
+.timeStartBtn {
+  flex: 0 0 auto;
+  min-width: 7rem;
+  justify-content: center;
+  border-left: 1px solid var(--border-subtle);
+  border-radius: 0;
+}
+/* Time-only: the picker is alone in the pill, so it fills it from the left. */
+.pickersBox > :only-child {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  border-left: none;
+}
+.timeStartBtn {
+  display: flex;
+  align-items: center;
+  padding: 0 0.75rem;
+  border-top: none;
+  border-right: none;
+  border-bottom: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.timeStartBtn:hover {
+  background: var(--color-soft-bg);
 }
 
-.inputError {
-  border-color: var(--status-danger) !important;
-}
-
-@media (max-width: 480px) {
-  .pickersBox {
-    flex-direction: column;
-    align-items: stretch;
-  }
+.dayBtn {
+  border-radius: 1px;
+  background: red;
 }

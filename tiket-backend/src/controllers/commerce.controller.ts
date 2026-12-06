@@ -28,6 +28,7 @@ import {
   allocatedByTier,
   emitEvent,
   expireHolds,
+  hasUsableCoupons,
   lockEvent,
 } from "../services/inventory.service";
 import { commandKey } from "../services/checkout.service";
@@ -1090,6 +1091,7 @@ export async function getAvailability(
       version: version!.version,
       remaining: eventRemaining,
       serverTime: new Date().toISOString(),
+      hasCoupons: await hasUsableCoupons(tx, event.id),
       tiers: tiers
         .filter(
           (tier) =>

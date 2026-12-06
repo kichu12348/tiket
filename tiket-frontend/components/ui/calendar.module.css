@@ -1,0 +1,47 @@
+/* ---- constants ---- */
+.root {
+  --cell-radius: var(--radius-md);
+  --selected-bg: var(--brand-bg-color, var(--primary));
+  --selected-fg: var(--brand-fg-color, var(--primary-foreground));
+}
+
+/* ---- day cell ---- */
+.day {
+  border-radius: var(--cell-radius);
+}
+
+.rangeStart {
+  border-top-left-radius: var(--cell-radius);
+  border-bottom-left-radius: var(--cell-radius);
+}
+
+.rangeEnd {
+  border-top-right-radius: var(--cell-radius);
+  border-bottom-right-radius: var(--cell-radius);
+}
+
+.today {
+  border-radius: var(--cell-radius);
+}
+
+.today[data-selected="true"] {
+  border-radius: 0;
+}
+
+/* ---- day button ---- */
+.dayButton {
+  border-radius: var(--cell-radius);
+}
+
+.dayButton[data-selected-single="true"],
+.dayButton[data-range-start="true"],
+.dayButton[data-range-end="true"] {
+  background-color: var(--selected-bg);
+  color: var(--selected-fg);
+}
+
+.dayButton[data-range-middle="true"] {
+  border-radius: 0;
+  background-color: var(--muted);
+  color: var(--foreground);
+}

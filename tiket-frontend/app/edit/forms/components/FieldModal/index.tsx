@@ -4,7 +4,6 @@ import {
   Type,
   AlignLeft,
   List,
-  Calendar,
   Mail,
   Hash,
   X,
@@ -13,13 +12,14 @@ import {
   ChevronDown,
   CalendarClock,
   Star,
-  Clock,
   Link,
   Upload,
+  CheckSquare,
 } from "lucide-react";
 import Modal from "@/components/Modal";
 import { confirm } from "@/components/ConfirmModal";
 import Switch from "@/components/Switch";
+import Dropdown from "@/components/Dropdown";
 import type { LocalField, FieldType } from "../../types";
 import { FIELD_TYPES } from "../../types";
 import {
@@ -38,13 +38,17 @@ import type {
   FieldConditionConfig,
 } from "@/types/form";
 import ConditionBuilder from "@/components/ConditionBuilder";
+import { DATE_TIME_MODES } from "@/types/form";
+import type { DateTimeMode } from "@/types/form";
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
   mode: "add" | "edit";
   initialField?:
-    | (LocalField & { conditions?: VisibilityConditions | FieldConditionConfig | null })
+    | (LocalField & {
+        conditions?: VisibilityConditions | FieldConditionConfig | null;
+      })
     | null;
   availableFields?: (LocalField | FormField)[];
   onSave: (
@@ -63,11 +67,10 @@ const TYPE_ICONS: Record<string, React.ReactNode> = {
   number: <Hash size={18} />,
   single_select: <ChevronDown size={18} />,
   multi_select: <List size={18} />,
-  date: <Calendar size={18} />,
   datetime: <CalendarClock size={18} />,
-  time: <Clock size={18} />,
   rating: <Star size={18} />,
   url: <Link size={18} />,
+  checkbox: <CheckSquare size={18} />,
 };
 
 const TYPE_DESCRIPTIONS: Record<string, string> = {
@@ -78,11 +81,10 @@ const TYPE_DESCRIPTIONS: Record<string, string> = {
   number: "Ask for a numerical value",
   single_select: "Let the guest choose one option from a dropdown",
   multi_select: "Let the guest choose from a list of options",
-  date: "Ask guests for a specific date",
-  datetime: "Ask guests for a specific date and time",
-  time: "Ask guests for a specific time",
+  datetime: "Ask guests for a date, a time, or both",
   rating: "Ask guests for a rating out of 5",
   url: "Ask guests for a website link",
+  checkbox: "A single checkbox with the question beside it",
 };
 
 function FieldModalContent({
@@ -116,6 +118,9 @@ function FieldModalContent({
   const [maxOptions, setMaxOptions] = useState<number | "">(
     typeof initialField?.maxOptions === "number" ? initialField.maxOptions : "",
   );
+  const [dateTimeMode, setDateTimeMode] = useState<DateTimeMode>(
+    initialField?.dateTimeMode ?? "both",
+  );
   const [allowCustom, setAllowCustom] = useState<boolean>(
     Boolean(initialField?.allowCustom),
   );
@@ -126,62 +131,82 @@ function FieldModalContent({
   });
 
   const initialConditions =
-    (initialField as unknown as {
-      conditions?: VisibilityConditions | FieldConditionConfig | null;
-    })?.conditions ?? null;
+    (
+      initialField as unknown as {
+        conditions?: VisibilityConditions | FieldConditionConfig | null;
+      }
+    )?.conditions ?? null;
 
   const [hasConditions, setHasConditions] = useState(() => {
     if (!initialConditions) return false;
     if (Array.isArray(initialConditions)) return initialConditions.length > 0;
-    return Boolean(initialConditions.rules && initialConditions.rules.length > 0);
+    return Boolean(
+      initialConditions.rules && initialConditions.rules.length > 0,
+    );
   });
 
-  const [conditions, setConditions] = useState<VisibilityConditionsConfig>(() => {
-    if (!initialConditions) return { match: "all", rules: [] };
-    if (Array.isArray(initialConditions)) {
-      return {
-        match: "all",
-        rules: initialConditions.map((r) => ({
-          fieldId: r.fieldId,
-          operator: r.operator ?? (r.allowedValues.length > 1 ? "in" : "equals"),
-          allowedValues: r.allowedValues,
-        })),
-      };
-    }
-    if ("rules" in initialConditions && Array.isArray(initialConditions.rules)) {
-      const match = (initialConditions.match as "all" | "any") ?? "all";
-      return {
-        match,
-        rules: initialConditions.rules.map((r) => {
-          if ("fieldId" in r) {
-            const vr = r as VisibilityConditionRule;
-            return {
-              fieldId: vr.fieldId,
-              operator: vr.operator ?? (vr.allowedValues.length > 1 ? "in" : "equals"),
-              allowedValues: vr.allowedValues,
+  const [conditions, setConditions] = useState<VisibilityConditionsConfig>(
+    () => {
+      if (!initialConditions) return { match: "all", rules: [] };
+      if (Array.isArray(initialConditions)) {
+        return {
+          match: "all",
+          rules: initialConditions.map((r) => ({
+            fieldId: r.fieldId,
+            operator:
+              r.operator ?? (r.allowedValues.length > 1 ? "in" : "equals"),
+            allowedValues: r.allowedValues,
+          })),
+        };
+      }
+      if (
+        "rules" in initialConditions &&
+        Array.isArray(initialConditions.rules)
+      ) {
+        const match = (initialConditions.match as "all" | "any") ?? "all";
+        return {
+          match,
+          rules: initialConditions.rules.map((r) => {
+            if ("fieldId" in r) {
+              const vr = r as VisibilityConditionRule;
+              return {
+                fieldId: vr.fieldId,
+                operator:
+                  vr.operator ??
+                  (vr.allowedValues.length > 1 ? "in" : "equals"),
+                allowedValues: vr.allowedValues,
+              };
+            }
+            const legacyR = r as unknown as {
+              sourceId: string;
+              value?: unknown;
+              operator?: string;
             };
-          }
-          const legacyR = r as unknown as { sourceId: string; value?: unknown; operator?: string };
-          return {
-            fieldId: legacyR.sourceId,
-            operator: (legacyR.operator as VisibilityConditionOperator) ?? "equals",
-            allowedValues: Array.isArray(legacyR.value)
-              ? (legacyR.value as string[])
-              : legacyR.value
-                ? [String(legacyR.value)]
-                : [],
-          };
-        }),
-      };
-    }
-    return { match: "all", rules: [] };
-  });
+            return {
+              fieldId: legacyR.sourceId,
+              operator:
+                (legacyR.operator as VisibilityConditionOperator) ?? "equals",
+              allowedValues: Array.isArray(legacyR.value)
+                ? (legacyR.value as string[])
+                : legacyR.value
+                  ? [String(legacyR.value)]
+                  : [],
+            };
+          }),
+        };
+      }
+      return { match: "all", rules: [] };
+    },
+  );
 
   const normalizedAvailableFields: FormField[] = (availableFields || []).map(
     (f) => {
       const isFormField = "options" in f && !Array.isArray(f.options);
       return {
-        id: (f as LocalField).serverId || (f as LocalField).localId || (f as FormField).id,
+        id:
+          (f as LocalField).serverId ||
+          (f as LocalField).localId ||
+          (f as FormField).id,
         eventId: (f as FormField).eventId || "",
         name: f.name,
         label: f.label,
@@ -390,8 +415,9 @@ function FieldModalContent({
         fieldType,
         isRequired,
         options: isChoice ? validOptions : null,
-        allowCustom: isChoice ? allowCustom : false,
+        allowCustom: fieldType === "single_select" ? allowCustom : false,
         isMulti: fieldType === "multi_select" ? isMulti : undefined,
+        dateTimeMode: fieldType === "datetime" ? dateTimeMode : undefined,
         conditions: conditionsConfig,
         minOptions: finalMin,
         maxOptions: finalMax,
@@ -490,184 +516,213 @@ function FieldModalContent({
                 </div>
               </div>
 
-          {/* Question input */}
-          <div className={styles.formGroup}>
-            <label htmlFor="field-modal-question">Question</label>
-            <input
-              id="field-modal-question"
-              type="text"
-              className={styles.input}
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-              autoFocus
-            />
-          </div>
-
-          {isChoice && (
-            <div className={styles.formGroup}>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                }}
-              >
-                <label style={{ margin: 0 }}>Options</label>
-                <button
-                  type="button"
-                  className={styles.bulkAddBtn}
-                  onClick={() => setIsBulkAdding(!isBulkAdding)}
-                >
-                  {isBulkAdding ? "Done" : "Bulk Add"}
-                </button>
+              {/* Question input */}
+              <div className={styles.formGroup}>
+                <label htmlFor="field-modal-question">Question</label>
+                <input
+                  id="field-modal-question"
+                  type="text"
+                  className={styles.input}
+                  value={label}
+                  onChange={(e) => setLabel(e.target.value)}
+                  autoFocus
+                />
               </div>
-
-              <div
-                className={`${styles.expandableContainer} ${isBulkAdding ? styles.expanded : ""}`}
-              >
-                <div className={styles.expandableInner}>
-                  <div
-                    className={`${styles.fileDropzone} ${isDraggingFile ? styles.dragOver : ""}`}
-                    onDragOver={handleDragOver}
-                    onDragLeave={handleDragLeave}
-                    onDrop={handleDrop}
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    <Upload size={20} className={styles.uploadIcon} />
-                    <p>
-                      Click or drag a CSV or JSON file here to import options
-                    </p>
-                    <input
-                      type="file"
-                      accept=".csv,.json,.txt"
-                      ref={fileInputRef}
-                      style={{ display: "none" }}
-                      onChange={handleFileSelect}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div
-                className={`${styles.expandableContainer} ${!isBulkAdding ? styles.expanded : ""}`}
-              >
-                <div className={styles.expandableInner}>
-                  <div
-                    className={styles.tagInputWrapper}
-                    onClick={() => tagInputRef.current?.focus()}
-                  >
-                    {options.map((opt, i) => (
-                      <span key={i} className={styles.tag}>
-                        {opt}
-                        <button
-                          className={styles.removeTagBtn}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            removeTag(i);
-                          }}
-                        >
-                          <X size={12} />
-                        </button>
-                      </span>
-                    ))}
-                    <input
-                      ref={tagInputRef}
-                      type="text"
-                      className={styles.tagInput}
-                      placeholder={options.length === 0 ? "Add options" : ""}
-                      value={tagInput}
-                      onChange={(e) => setTagInput(e.target.value)}
-                      onKeyDown={handleTagKeyDown}
-                    />
-                  </div>
-                  <p className={styles.hint}>
-                    Press Enter or Tab key to add a new option.
-                  </p>
-                </div>
-              </div>
-
-              {fieldType === "multi_select" && (
-                <div className={styles.switchRow} style={{ marginTop: "0.5rem" }}>
-                  <span>Multi Select</span>
-                  <Switch checked={isMulti} onChange={setIsMulti} />
+              {fieldType === "datetime" && (
+                <div className={styles.formGroup}>
+                  <label>Ask guests for</label>
+                  <Dropdown
+                    options={DATE_TIME_MODES}
+                    value={dateTimeMode}
+                    onChange={(val) => setDateTimeMode(val as DateTimeMode)}
+                    alignSelf="flex-start"
+                  />
                 </div>
               )}
 
-              {fieldType === "multi_select" && isMulti && (
-                <div
-                  style={{ display: "flex", gap: "1rem", marginTop: "0.5rem" }}
-                >
-                  <div className={styles.formGroup} style={{ flex: 1 }}>
-                    <label style={{ fontSize: "0.85rem" }}>
-                      Min Selections
-                    </label>
-                    <input
-                      type="number"
-                      className={styles.input}
-                      min={0}
-                      max={options.length}
-                      placeholder="No min"
-                      value={minOptions}
-                      onChange={(e) =>
-                        setMinOptions(
-                          e.target.value ? parseInt(e.target.value, 10) : "",
-                        )
-                      }
-                    />
+              {isChoice && (
+                <div className={styles.formGroup}>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                    }}
+                  >
+                    <label style={{ margin: 0 }}>Options</label>
+                    <button
+                      type="button"
+                      className={styles.bulkAddBtn}
+                      onClick={() => setIsBulkAdding(!isBulkAdding)}
+                    >
+                      {isBulkAdding ? "Done" : "Bulk Add"}
+                    </button>
                   </div>
-                  <div className={styles.formGroup} style={{ flex: 1 }}>
-                    <label style={{ fontSize: "0.85rem" }}>
-                      Max Selections
-                    </label>
-                    <input
-                      type="number"
-                      className={styles.input}
-                      min={1}
-                      max={options.length}
-                      placeholder="No max"
-                      value={maxOptions}
-                      onChange={(e) =>
-                        setMaxOptions(
-                          e.target.value ? parseInt(e.target.value, 10) : "",
-                        )
-                      }
-                    />
+
+                  <div
+                    className={`${styles.expandableContainer} ${isBulkAdding ? styles.expanded : ""}`}
+                  >
+                    <div className={styles.expandableInner}>
+                      <div
+                        className={`${styles.fileDropzone} ${isDraggingFile ? styles.dragOver : ""}`}
+                        onDragOver={handleDragOver}
+                        onDragLeave={handleDragLeave}
+                        onDrop={handleDrop}
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        <Upload size={20} className={styles.uploadIcon} />
+                        <p>
+                          Click or drag a CSV or JSON file here to import
+                          options
+                        </p>
+                        <input
+                          type="file"
+                          accept=".csv,.json,.txt"
+                          ref={fileInputRef}
+                          style={{ display: "none" }}
+                          onChange={handleFileSelect}
+                        />
+                      </div>
+                    </div>
                   </div>
+
+                  <div
+                    className={`${styles.expandableContainer} ${!isBulkAdding ? styles.expanded : ""}`}
+                  >
+                    <div className={styles.expandableInner}>
+                      <div
+                        className={styles.tagInputWrapper}
+                        onClick={() => tagInputRef.current?.focus()}
+                      >
+                        {options.map((opt, i) => (
+                          <span key={i} className={styles.tag}>
+                            {opt}
+                            <button
+                              className={styles.removeTagBtn}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                removeTag(i);
+                              }}
+                            >
+                              <X size={12} />
+                            </button>
+                          </span>
+                        ))}
+                        <input
+                          ref={tagInputRef}
+                          type="text"
+                          className={styles.tagInput}
+                          placeholder={
+                            options.length === 0 ? "Add options" : ""
+                          }
+                          value={tagInput}
+                          onChange={(e) => setTagInput(e.target.value)}
+                          onKeyDown={handleTagKeyDown}
+                        />
+                      </div>
+                      <p className={styles.hint}>
+                        Press Enter or Tab key to add a new option.
+                      </p>
+                    </div>
+                  </div>
+
+                  {fieldType === "single_select" && (
+                    <div
+                      className={styles.switchRow}
+                      style={{ marginTop: "0.5rem" }}
+                    >
+                      <span>Allow Custom Answer</span>
+                      <Switch checked={allowCustom} onChange={setAllowCustom} />
+                    </div>
+                  )}
+                  {fieldType === "multi_select" && (
+                    <div
+                      className={styles.switchRow}
+                      style={{ marginTop: "0.5rem" }}
+                    >
+                      <span>Multi Select</span>
+                      <Switch checked={isMulti} onChange={setIsMulti} />
+                    </div>
+                  )}
+
+                  {fieldType === "multi_select" && isMulti && (
+                    <div
+                      style={{
+                        display: "flex",
+                        gap: "1rem",
+                        marginTop: "0.5rem",
+                      }}
+                    >
+                      <div className={styles.formGroup} style={{ flex: 1 }}>
+                        <label style={{ fontSize: "0.85rem" }}>
+                          Min Selections
+                        </label>
+                        <input
+                          type="number"
+                          className={styles.input}
+                          min={0}
+                          max={options.length}
+                          placeholder="No min"
+                          value={minOptions}
+                          onChange={(e) =>
+                            setMinOptions(
+                              e.target.value
+                                ? parseInt(e.target.value, 10)
+                                : "",
+                            )
+                          }
+                        />
+                      </div>
+                      <div className={styles.formGroup} style={{ flex: 1 }}>
+                        <label style={{ fontSize: "0.85rem" }}>
+                          Max Selections
+                        </label>
+                        <input
+                          type="number"
+                          className={styles.input}
+                          min={1}
+                          max={options.length}
+                          placeholder="No max"
+                          value={maxOptions}
+                          onChange={(e) =>
+                            setMaxOptions(
+                              e.target.value
+                                ? parseInt(e.target.value, 10)
+                                : "",
+                            )
+                          }
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
-              <div className={styles.switchRow} style={{ marginTop: "0.5rem" }}>
-                <span>Allow Custom Answer</span>
-                <Switch checked={allowCustom} onChange={setAllowCustom} />
+              {/* Required toggle */}
+              <div className={styles.switchRow}>
+                <span>Required</span>
+                <Switch checked={isRequired} onChange={setIsRequired} />
               </div>
-            </div>
-          )}
 
-          {/* Required toggle */}
-          <div className={styles.switchRow}>
-            <span>Required</span>
-            <Switch checked={isRequired} onChange={setIsRequired} />
-          </div>
+              {/* Visibility Conditions */}
+              <div className={styles.switchRow}>
+                <span>Visibility Rules</span>
+                <Switch checked={hasConditions} onChange={setHasConditions} />
+              </div>
 
-          {/* Visibility Conditions */}
-          <div className={styles.switchRow}>
-            <span>Visibility Rules</span>
-            <Switch checked={hasConditions} onChange={setHasConditions} />
-          </div>
-
-          {hasConditions && (
-            <div className={styles.conditionSection}>
-              <ConditionBuilder
-                conditions={conditions}
-                onChange={setConditions}
-                availableFields={normalizedAvailableFields.filter(
-                  (f) =>
-                    f.id !==
-                    (initialField?.serverId || initialField?.localId),
-                )}
-              />
-            </div>
-          )}
+              {hasConditions && (
+                <div className={styles.conditionSection}>
+                  <ConditionBuilder
+                    conditions={conditions}
+                    onChange={setConditions}
+                    availableFields={normalizedAvailableFields.filter(
+                      (f) =>
+                        f.id !==
+                        (initialField?.serverId || initialField?.localId),
+                    )}
+                  />
+                </div>
+              )}
             </div>
           </div>
 
