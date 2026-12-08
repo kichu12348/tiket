@@ -30,7 +30,7 @@
   border: none;
   border-right: 1px solid var(--border-subtle);
   color: var(--text-primary);
-  font-size: 0.88rem;
+  font-size: 1rem;
   font-family: inherit;
   cursor: pointer;
   outline: none;
@@ -52,7 +52,7 @@
 
 .dialCode {
   font-weight: 600;
-  font-size: 0.88rem;
+  font-size: 1rem;
   color: var(--text-primary);
 }
 
@@ -68,7 +68,7 @@
   border: none;
   outline: none;
   color: var(--text-primary);
-  font-size: 0.92rem;
+  font-size: 1rem;
   font-family: inherit;
 }
 
@@ -108,7 +108,7 @@
   border: none;
   outline: none;
   color: var(--text-primary);
-  font-size: 0.85rem;
+  font-size: 1rem;
 }
 
 .searchInput::placeholder {

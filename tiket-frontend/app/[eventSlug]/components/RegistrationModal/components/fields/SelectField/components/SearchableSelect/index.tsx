@@ -43,6 +43,7 @@ export default function SearchableSelect({
 }: SearchableSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [navigated, setNavigated] = useState(false);
 
   // Guest-written answers that are already picked stay in the list so they can be unpicked.
   const options = [...choices, ...value.filter((v) => !choices.includes(v))];
@@ -56,6 +57,7 @@ export default function SearchableSelect({
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
+    setNavigated(false);
     if (!next) setQuery("");
   };
 
@@ -109,8 +111,14 @@ export default function SearchableSelect({
         align="start"
         className="z-[9999] w-(--radix-popover-trigger-width) min-w-[220px] gap-0 p-0"
       >
-        <Command>
+        <Command
+          className={styles.command}
+          data-navigated={navigated}
+          onPointerMove={() => setNavigated(true)}
+          onKeyDown={() => setNavigated(true)}
+        >
           <CommandInput
+            className="text-base"
             placeholder="Search..."
             value={query}
             onValueChange={setQuery}

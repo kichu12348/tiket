@@ -154,6 +154,7 @@ export default function YourInfoForm({
             )}
             {paginated && !isLastPage ? (
               <Button
+                key="next"
                 type="button"
                 className={styles.cta}
                 disabled={isBusy}
@@ -163,7 +164,11 @@ export default function YourInfoForm({
                 <ChevronRight size={18} aria-hidden="true" />
               </Button>
             ) : (
+              // Separate element from Next: if React reused that DOM button and
+              // flipped it to type="submit" while the Next click was still being
+              // handled, the browser would submit the form when the click ended.
               <Button
+                key="submit"
                 type="submit"
                 className={styles.cta}
                 disabled={ctaDisabled}

@@ -215,4 +215,20 @@ describe("select answers in buildZodSchema", () => {
     expect(legacy.safeParse({ pick: "Gold" }).success).toBe(true);
     expect(legacy.safeParse({ pick: "Bronze" }).success).toBe(false);
   });
-});
+
+  test("nothing is preselected: an empty optional select is valid and not sent, a required one is rejected", () => {
+    const optional = pick({ choices: ["A", "B"] }, "single_select");
+    const required = formField({
+      id: "pick",
+      name: "pick",
+      fieldType: "single_select",
+      options: { choices: ["A", "B"] },
+      isRequired: true,
+    });
+    expect(buildZodSchema([optional]).safeParse({ pick: "" }).success).toBe(true);
+    expect(buildFormResponses([optional], { pick: "" })).toEqual([]);
+    expect(buildZodSchema([required]).safeParse({ pick: "" }).success).toBe(false);
+    const multi = pick({ choices: ["A", "B"] }, "multi_select");
+    expect(buildZodSchema([multi]).safeParse({ pick: [] }).success).toBe(true);
+    expect(buildFormResponses([multi], { pick: [] })).toEqual([]);
+  });});

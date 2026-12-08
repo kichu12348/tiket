@@ -736,10 +736,22 @@ describe("dynamic form fields", () => {
     expect(within(dialog).queryByRole("button", { name: "Register" })).toBeNull();
     expect(within(dialog).queryByRole("button", { name: "Back" })).toBeNull();
 
-    fireEvent.click(within(dialog).getByRole("button", { name: /Next/ }));
+    const nextButton = within(dialog).getByRole("button", { name: /Next/ });
+    fireEvent.click(nextButton);
     expect(await within(dialog).findByLabelText(/Company/)).toBeInTheDocument();
     expect(within(dialog).queryByLabelText(/Full Name/)).toBeNull();
-    expect(within(dialog).getByRole("button", { name: "Register" })).toBeInTheDocument();
+    const register = within(dialog).getByRole("button", { name: "Register" });
+    // Arriving on the last page must not submit by itself. If React reused the
+    // Next button as the submit button, the browser would submit the form as soon
+    // as the Next click finished, so they have to be different elements.
+    expect(register).not.toBe(nextButton);
+    expect(register).toHaveAttribute("type", "submit");
+    expect(within(dialog).queryByText(/Company is required/)).toBeNull();
+    expect(api.postSpy).not.toHaveBeenCalledWith(
+      API_ENDPOINTS.ORDERS.CREATE,
+      expect.anything(),
+      expect.anything(),
+    );
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Back" }));
     expect(await within(dialog).findByLabelText(/Full Name/)).toHaveValue(

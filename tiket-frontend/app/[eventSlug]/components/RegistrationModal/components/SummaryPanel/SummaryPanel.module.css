@@ -334,6 +334,7 @@ button.ticketRow {
 
 .couponInput {
   flex: 1;
+  font-size: 1rem;
   min-width: 0;
   background: var(--color-soft-bg-subtle);
   color: var(--color-text-primary);

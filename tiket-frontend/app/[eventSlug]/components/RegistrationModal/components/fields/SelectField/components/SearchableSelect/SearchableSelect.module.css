@@ -13,7 +13,7 @@
   background-color: var(--color-soft-bg);
   color: var(--text-primary);
   font-family: inherit;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   text-align: left;
   cursor: pointer;
   outline: none;
@@ -80,4 +80,8 @@
 
 .checkOff {
   opacity: 0;
+}
+/* cmdk highlights the first row on open, which reads as a preselected answer. */
+.command:not([data-navigated="true"]) [data-selected="true"] {
+  background: transparent;
 }
