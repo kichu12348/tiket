@@ -61,11 +61,6 @@ export default function InlineEditForm({
   const [allowCustom, setAllowCustom] = useState<boolean>(
     Boolean(field.allowCustom),
   );
-  const [isMulti, setIsMulti] = useState<boolean>(() => {
-    if (typeof field.isMulti === "boolean") return field.isMulti;
-    if (field.fieldType === "multi_select") return true;
-    return false;
-  });
 
   const initialConditions =
     (
@@ -194,7 +189,7 @@ export default function InlineEditForm({
         return;
       }
 
-      if (fieldType === "multi_select" && isMulti) {
+      if (fieldType === "multi_select") {
         finalMin = typeof minOptions === "number" ? minOptions : null;
         finalMax = typeof maxOptions === "number" ? maxOptions : null;
 
@@ -247,8 +242,8 @@ export default function InlineEditForm({
         fieldType,
         isRequired,
         options: parsedOptions,
-        allowCustom: fieldType === "single_select" ? allowCustom : false,
-        isMulti: fieldType === "multi_select" ? isMulti : undefined,
+        allowCustom: isChoice ? allowCustom : false,
+        isMulti: undefined,
         dateTimeMode: fieldType === "datetime" ? dateTimeMode : undefined,
         conditions: conditionsConfig,
         minOptions: finalMin,
@@ -334,7 +329,7 @@ export default function InlineEditForm({
           </div>
         </div>
       )}
-      {fieldType === "single_select" && (
+      {isChoice && (
         <div className={styles.editFormRow}>
           <div className={styles.switchRow}>
             <Switch checked={allowCustom} onChange={setAllowCustom} />
@@ -342,16 +337,8 @@ export default function InlineEditForm({
           </div>
         </div>
       )}
-      {isChoice && fieldType === "multi_select" && (
-        <div className={styles.editFormRow}>
-          <div className={styles.switchRow}>
-            <Switch checked={isMulti} onChange={setIsMulti} />
-            <label>Multi Select</label>
-          </div>
-        </div>
-      )}
 
-      {isChoice && fieldType === "multi_select" && isMulti && (
+      {isChoice && fieldType === "multi_select" && (
         <div className={styles.editFormRow}>
           <div className={styles.formGroup}>
             <label>Min Selections</label>

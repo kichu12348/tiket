@@ -107,12 +107,29 @@ describe("formHelpers unit tests", () => {
     };
 
     const local = serverToLocal(raw);
+    expect(local.fieldType).toBe("multi_select");
     expect(local.options).toEqual(["AI", "Design", "DevOps"]);
-    expect(local.allowCustom).toBe(false);
+    expect(local.allowCustom).toBe(true);
     expect(local.minOptions).toBe(1);
     expect(local.maxOptions).toBe(2);
     expect(local.page).toBe(2);
     expect(local.sortOrder).toBe(2);
+  });
+
+  test("serverToLocal opens a legacy single-answer multi_select as a Select", () => {
+    const raw: FormField = {
+      id: "f2b",
+      eventId: "evt-123",
+      name: "tier",
+      label: "Tier",
+      fieldType: "multi_select",
+      isRequired: false,
+      options: { choices: ["Gold", "Silver"], isMulti: false },
+      sortOrder: 0,
+      page: 1,
+      createdAt: "2026-01-01T00:00:00Z",
+    };
+    expect(serverToLocal(raw).fieldType).toBe("single_select");
   });
 
   test("serverToLocal handles null options and default fallbacks", () => {
@@ -363,14 +380,14 @@ describe("formHelpers unit tests", () => {
       ["A", "B"],
     );
 
-    // Multi-select with min or max returns object and ignores allowCustom
+    // Multi-select with min, max and allowCustom keeps all three
     expect(
       buildOptionsPayload("multi_select", ["A", "B", "C"], 1, 2, true),
     ).toEqual({
       choices: ["A", "B", "C"],
       min: 1,
       max: 2,
-      allowCustom: false,
+      allowCustom: true,
     });
 
     // Multi-select with isMulti specified returns object with isMulti
@@ -640,7 +657,7 @@ describe("EditFormsPage Component Integration", () => {
     expect(screen.getByText(/3 options/)).toBeInTheDocument();
   });
 
-  test("2. Adds a new custom field (Dropdown with options) via modal", async () => {
+  test("2. Adds a new custom field (Select with options) via modal", async () => {
     render(<EditFormsPage />);
 
     await waitFor(() => {
@@ -651,19 +668,21 @@ describe("EditFormsPage Component Integration", () => {
     const addBtn = screen.getByRole("button", { name: /Add Question/i });
     fireEvent.click(addBtn);
 
-    // Type selection step: Click "Dropdown"
+    // Type selection step: Click "Select"
     await waitFor(() => {
       expect(
         screen.getByText("Ask guests custom questions when they register."),
       ).toBeInTheDocument();
     });
-    const dropdownBtn = screen.getByRole("button", { name: /Dropdown/i });
+    const dropdownBtn = screen.getByRole("button", {
+      name: /^Select$/,
+    });
     fireEvent.click(dropdownBtn);
 
     // Details step: Enter label and options
     await waitFor(() => {
       expect(
-        screen.getByText("Let the guest choose one option from a dropdown"),
+        screen.getByText("Let the guest pick one option from a searchable list"),
       ).toBeInTheDocument();
       expect(screen.getByText("Question")).toBeInTheDocument();
     });

@@ -440,6 +440,12 @@ export function getFieldAction(
   return field.isRequired ? "require" : "optional";
 }
 
+const MAX_CUSTOM_ANSWER_LENGTH = 255;
+
+function isValidCustomAnswer(value: string) {
+  return value.trim().length > 0 && value.length <= MAX_CUSTOM_ANSWER_LENGTH;
+}
+
 export function validateFormResponses(
   fields: Field[],
   responses: FormResponse[] = [],
@@ -553,9 +559,10 @@ export function validateFormResponses(
             (item): item is string => typeof item === "string",
           )
         : [];
-    // Custom answers are only supported by single_select (Dropdown) questions.
+    // Select and Multi Select questions can opt in to guest-written answers.
     const allowCustom =
-      field.fieldType === "single_select" &&
+      (field.fieldType === "single_select" ||
+        field.fieldType === "multi_select") &&
       Boolean(
         options &&
         typeof options === "object" &&
@@ -565,7 +572,13 @@ export function validateFormResponses(
 
     if (multiple) {
       if (new Set(selected).size !== selected.length) invalid();
-      if (selected.some((item) => !choices.includes(item))) {
+      if (
+        selected.some(
+          (item) =>
+            !choices.includes(item) &&
+            !(allowCustom && isValidCustomAnswer(item)),
+        )
+      ) {
         invalid();
       }
       if (options && !Array.isArray(options) && typeof options === "object") {
@@ -586,7 +599,10 @@ export function validateFormResponses(
       field.fieldType === "single_select" ||
       (field.fieldType === "multi_select" && !multiple)
     ) {
-      if (!allowCustom && !choices.includes(value)) {
+      if (
+        !choices.includes(value) &&
+        !(allowCustom && isValidCustomAnswer(value))
+      ) {
         invalid();
       }
     }

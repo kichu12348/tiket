@@ -179,3 +179,40 @@ describe("date & time questions", () => {
     expect(schema.safeParse({ when: "2026-06-01T10:30:00.000Z" }).success).toBe(false);
   });
 });
+
+describe("select answers in buildZodSchema", () => {
+  const pick = (options: FormField["options"], fieldType: FormField["fieldType"]) =>
+    formField({ id: "pick", name: "pick", fieldType, options });
+
+  test("a Select takes one value from the choices", () => {
+    const schema = buildZodSchema([pick({ choices: ["A", "B"] }, "single_select")]);
+    expect(schema.safeParse({ pick: "A" }).success).toBe(true);
+    expect(schema.safeParse({ pick: "C" }).success).toBe(false);
+  });
+
+  test("a Multi Select takes an array and rejects unlisted values unless custom answers are on", () => {
+    const strict = buildZodSchema([pick({ choices: ["A", "B"] }, "multi_select")]);
+    expect(strict.safeParse({ pick: ["A", "B"] }).success).toBe(true);
+    expect(strict.safeParse({ pick: ["A", "Z"] }).success).toBe(false);
+    const open = buildZodSchema([
+      pick({ choices: ["A", "B"], allowCustom: true }, "multi_select"),
+    ]);
+    expect(open.safeParse({ pick: ["A", "Z"] }).success).toBe(true);
+    expect(open.safeParse({ pick: ["A", " "] }).success).toBe(false);
+  });
+
+  test("custom answers also work on a Select", () => {
+    const open = buildZodSchema([
+      pick({ choices: ["A"], allowCustom: true }, "single_select"),
+    ]);
+    expect(open.safeParse({ pick: "Something else" }).success).toBe(true);
+  });
+
+  test("a legacy multi_select saved with isMulti: false validates a single string", () => {
+    const legacy = buildZodSchema([
+      pick({ choices: ["Gold", "Silver"], isMulti: false }, "multi_select"),
+    ]);
+    expect(legacy.safeParse({ pick: "Gold" }).success).toBe(true);
+    expect(legacy.safeParse({ pick: "Bronze" }).success).toBe(false);
+  });
+});

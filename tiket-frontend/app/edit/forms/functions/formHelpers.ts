@@ -96,7 +96,7 @@ export function buildOptionsPayload(
 
   const hasMin = typeof minOptions === "number";
   const hasMax = typeof maxOptions === "number";
-  const hasCustom = fieldType === "single_select" && Boolean(allowCustom);
+  const hasCustom = Boolean(allowCustom);
   const hasMulti = typeof isMulti === "boolean";
 
   if (hasMin || hasMax || hasCustom || hasMulti) {
@@ -126,7 +126,7 @@ export function serverToLocal(field: FormField): LocalField {
   let minOptions: number | null = null;
   let maxOptions: number | null = null;
   let allowCustom = false;
-  let isMulti = false;
+  let isMulti = field.fieldType === "multi_select";
 
   if (field.options) {
     if (Array.isArray(field.options)) {
@@ -137,8 +137,7 @@ export function serverToLocal(field: FormField): LocalField {
       parsedOptions = Array.isArray(optObj.choices) ? optObj.choices : [];
       minOptions = typeof optObj.min === "number" ? optObj.min : null;
       maxOptions = typeof optObj.max === "number" ? optObj.max : null;
-      allowCustom =
-        field.fieldType === "single_select" && Boolean(optObj.allowCustom);
+      allowCustom = Boolean(optObj.allowCustom);
       isMulti =
         typeof optObj.isMulti === "boolean"
           ? optObj.isMulti
@@ -151,11 +150,14 @@ export function serverToLocal(field: FormField): LocalField {
     serverId: field.id,
     name: field.name,
     label: field.label,
-    fieldType: field.fieldType,
+    // A multi_select saved as single-answer is the same thing as a Select now.
+    fieldType:
+      field.fieldType === "multi_select" && !isMulti
+        ? "single_select"
+        : field.fieldType,
     isRequired: field.isRequired,
     options: parsedOptions,
     allowCustom,
-    isMulti,
     dateTimeMode:
       field.fieldType === "datetime"
         ? getDateTimeMode(field.options)
@@ -274,7 +276,7 @@ export function localToFormFields(
         f.minOptions,
         f.maxOptions,
         f.allowCustom,
-        f.isMulti,
+        undefined,
         f.dateTimeMode,
       ),
       conditions: f.conditions ?? null,

@@ -384,6 +384,27 @@ export function getSharedFieldAction(
   return actions.some((action) => action !== "hide") ? "optional" : "hide";
 }
 
+/**
+ * A Multi Select question collects several answers. A multi_select saved
+ * with isMulti: false before that toggle was removed still answers with one value.
+ */
+export function isMultiSelect(field: Pick<FormField, "fieldType" | "options">) {
+  if (field.fieldType !== "multi_select") return false;
+  const opts =
+    field.options &&
+    typeof field.options === "object" &&
+    !Array.isArray(field.options)
+      ? field.options
+      : null;
+  return opts?.isMulti !== false;
+}
+
+const MAX_CUSTOM_ANSWER_LENGTH = 255;
+
+function isValidCustomAnswer(value: string) {
+  return value.trim().length > 0 && value.length <= MAX_CUSTOM_ANSWER_LENGTH;
+}
+
 export function buildZodSchema(
   fields: FormField[],
   ticketTypeId?: string | readonly string[],
@@ -391,7 +412,7 @@ export function buildZodSchema(
   const shape: z.ZodRawShape = {};
 
   for (const field of fields) {
-    const multiple = field.fieldType === "multi_select";
+    const multiple = isMultiSelect(field);
     shape[field.id] = multiple
       ? z.array(z.string()).default([])
       : z.string().default("");
@@ -422,7 +443,7 @@ export function buildZodSchema(
       }
 
       const val = data[field.id];
-      const multiple = field.fieldType === "multi_select";
+      const multiple = isMultiSelect(field);
       const items: string[] = Array.isArray(val) ? (val as string[]) : [];
       const trimmed = typeof val === "string" ? val.trim() : "";
 
@@ -434,9 +455,11 @@ export function buildZodSchema(
         !Array.isArray(field.options)
           ? field.options
           : null;
-      // Custom answers are only supported by single_select (Dropdown) questions.
-      const allowCustom =
-        field.fieldType === "single_select" && Boolean(opts?.allowCustom);
+      // Select and Multi Select questions can opt in to guest-written answers.
+      const isSelect =
+        field.fieldType === "single_select" ||
+        field.fieldType === "multi_select";
+      const allowCustom = isSelect && Boolean(opts?.allowCustom);
 
       if (multiple) {
         if (isReq && items.length === 0) {
@@ -459,7 +482,11 @@ export function buildZodSchema(
         const choices = extractChoices(field.options);
         if (
           choices.length > 0 &&
-          items.some((item) => !choices.includes(item))
+          items.some(
+            (item) =>
+              !choices.includes(item) &&
+              !(allowCustom && isValidCustomAnswer(item)),
+          )
         ) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
@@ -590,10 +617,10 @@ export function buildZodSchema(
 
       const choices = extractChoices(field.options);
       if (
-        field.fieldType === "single_select" &&
+        isSelect &&
         choices.length > 0 &&
-        !allowCustom &&
-        !choices.includes(trimmed)
+        !choices.includes(trimmed) &&
+        !(allowCustom && isValidCustomAnswer(trimmed))
       ) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,

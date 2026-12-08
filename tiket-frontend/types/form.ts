@@ -22,8 +22,8 @@ export const FIELD_TYPES: FieldTypeOption[] = [
   { label: "Email", value: "email" },
   { label: "Phone", value: "phone" },
   { label: "Number", value: "number" },
-  { label: "Dropdown", value: "single_select" },
-  { label: "Select", value: "multi_select" },
+  { label: "Select", value: "single_select" },
+  { label: "Multi Select", value: "multi_select" },
   { label: "Date & Time", value: "datetime" },
   { label: "Rating", value: "rating" },
   { label: "URL", value: "url" },
@@ -135,7 +135,9 @@ export interface CreateFormFieldPayload {
 export type UpdateFormFieldPayload = Partial<CreateFormFieldPayload>;
 
 /** Reads the Date & Time mode from a question's options; defaults to both. */
-export function getDateTimeMode(options: FormFieldOptions | undefined): DateTimeMode {
+export function getDateTimeMode(
+  options: FormFieldOptions | undefined,
+): DateTimeMode {
   if (options && typeof options === "object" && !Array.isArray(options)) {
     const mode = options.dateTimeMode;
     if (mode === "date" || mode === "time") return mode;

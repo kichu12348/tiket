@@ -237,7 +237,7 @@ describe("Forms JSONB Schema & Validation", () => {
     );
   });
 
-  test("allows custom unlisted response only for single_select with allowCustom", () => {
+  test("allows custom unlisted responses on select and multi_select only with allowCustom", () => {
     const customFields: FormFieldDefinition[] = [
       {
         id: "cf-1",
@@ -279,15 +279,33 @@ describe("Forms JSONB Schema & Validation", () => {
       validateFormResponses(customFields, customSingle),
     ).not.toThrow();
 
-    // Multi select never accepts unlisted choices, even if allowCustom is stored
+    // Multi select accepts unlisted choices when allowCustom is stored
     const customMulti: FormResponse[] = [
       { fieldId: "cf-1", responseValue: "Engineer" },
       { fieldId: "cf-2", responseValue: JSON.stringify(["React", "Rust"]) },
     ];
-    expect(() => validateFormResponses(customFields, customMulti)).toThrow();
-  });
-
-  test("enforces conditional visibility and requirement", () => {
+    expect(() => validateFormResponses(customFields, customMulti)).not.toThrow();
+    // ...but not blank or oversized ones
+    for (const bad of [" ", "x".repeat(256)]) {
+      expect(() =>
+        validateFormResponses(customFields, [
+          { fieldId: "cf-1", responseValue: "Engineer" },
+          { fieldId: "cf-2", responseValue: JSON.stringify(["React", bad]) },
+        ]),
+      ).toThrow();
+    }
+    // Without allowCustom, unlisted choices are still rejected
+    const strictFields = customFields.map((f) => ({
+      ...f,
+      options: { choices: ["Engineer", "Designer", "React", "Bun"] },
+    }));
+    expect(() => validateFormResponses(strictFields, customMulti)).toThrow();
+    expect(() =>
+      validateFormResponses(strictFields, [
+        { fieldId: "cf-1", responseValue: "Chief Happiness Officer" },
+      ]),
+    ).toThrow();
+  });  test("enforces conditional visibility and requirement", () => {
     // When condition is NOT met (Dietary Needs = ["Vegetarian"]), field-7 is hidden and not required
     const withoutCondition: FormResponse[] = [
       { fieldId: "field-1", responseValue: "Ada Lovelace" },

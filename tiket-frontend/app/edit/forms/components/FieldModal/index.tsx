@@ -79,8 +79,8 @@ const TYPE_DESCRIPTIONS: Record<string, string> = {
   email: "Ask for an email address",
   phone: "Ask for a phone number",
   number: "Ask for a numerical value",
-  single_select: "Let the guest choose one option from a dropdown",
-  multi_select: "Let the guest choose from a list of options",
+  single_select: "Let the guest pick one option from a searchable list",
+  multi_select: "Let the guest pick several options from a searchable list",
   datetime: "Ask guests for a date, a time, or both",
   rating: "Ask guests for a rating out of 5",
   url: "Ask guests for a website link",
@@ -124,11 +124,6 @@ function FieldModalContent({
   const [allowCustom, setAllowCustom] = useState<boolean>(
     Boolean(initialField?.allowCustom),
   );
-  const [isMulti, setIsMulti] = useState<boolean>(() => {
-    if (typeof initialField?.isMulti === "boolean") return initialField.isMulti;
-    if (initialField?.fieldType === "multi_select") return true;
-    return false;
-  });
 
   const initialConditions =
     (
@@ -232,9 +227,6 @@ function FieldModalContent({
 
   const handleTypeSelect = (type: FieldType) => {
     setFieldType(type);
-    if (type === "multi_select" && initialField?.isMulti === undefined) {
-      setIsMulti(false);
-    }
     setStep("details");
   };
 
@@ -356,7 +348,7 @@ function FieldModalContent({
     let finalMin = typeof minOptions === "number" ? minOptions : null;
     let finalMax = typeof maxOptions === "number" ? maxOptions : null;
 
-    if (fieldType === "multi_select" && isMulti) {
+    if (fieldType === "multi_select") {
       if (finalMin !== null && finalMin < 0) {
         toast.error("Minimum selections cannot be negative.");
         return;
@@ -415,8 +407,7 @@ function FieldModalContent({
         fieldType,
         isRequired,
         options: isChoice ? validOptions : null,
-        allowCustom: fieldType === "single_select" ? allowCustom : false,
-        isMulti: fieldType === "multi_select" ? isMulti : undefined,
+        allowCustom: isChoice ? allowCustom : false,
         dateTimeMode: fieldType === "datetime" ? dateTimeMode : undefined,
         conditions: conditionsConfig,
         minOptions: finalMin,
@@ -626,26 +617,15 @@ function FieldModalContent({
                     </div>
                   </div>
 
-                  {fieldType === "single_select" && (
-                    <div
-                      className={styles.switchRow}
-                      style={{ marginTop: "0.5rem" }}
-                    >
-                      <span>Allow Custom Answer</span>
-                      <Switch checked={allowCustom} onChange={setAllowCustom} />
-                    </div>
-                  )}
-                  {fieldType === "multi_select" && (
-                    <div
-                      className={styles.switchRow}
-                      style={{ marginTop: "0.5rem" }}
-                    >
-                      <span>Multi Select</span>
-                      <Switch checked={isMulti} onChange={setIsMulti} />
-                    </div>
-                  )}
+                  <div
+                    className={styles.switchRow}
+                    style={{ marginTop: "0.5rem" }}
+                  >
+                    <span>Allow Custom Answer</span>
+                    <Switch checked={allowCustom} onChange={setAllowCustom} />
+                  </div>
 
-                  {fieldType === "multi_select" && isMulti && (
+                  {fieldType === "multi_select" && (
                     <div
                       style={{
                         display: "flex",

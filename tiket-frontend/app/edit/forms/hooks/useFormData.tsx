@@ -181,8 +181,7 @@ export function useFormData(eventId?: string) {
     if (!eventId) return;
 
     const isChoice = isChoiceField(fieldData.fieldType);
-    const isMulti =
-      fieldData.fieldType === "multi_select" && fieldData.isMulti !== false;
+    const isMulti = fieldData.fieldType === "multi_select";
 
     if (isChoice) {
       const validChoices = (fieldData.options || []).map((o) => o.trim()).filter(Boolean);
@@ -198,7 +197,7 @@ export function useFormData(eventId?: string) {
       fieldData.minOptions,
       fieldData.maxOptions,
       fieldData.allowCustom,
-      fieldData.isMulti,
+      undefined,
       fieldData.dateTimeMode,
     );
 
@@ -212,9 +211,8 @@ export function useFormData(eventId?: string) {
         sortOrder: getNextCustomSortOrder(customFields, targetPage),
         page: targetPage,
         options: isChoice ? (fieldData.options || []) : null,
-        allowCustom:
-          fieldData.fieldType === "single_select" ? fieldData.allowCustom : false,
-        isMulti: fieldData.fieldType === "multi_select" ? fieldData.isMulti : undefined,
+        allowCustom: isChoice ? fieldData.allowCustom : false,
+        isMulti: undefined,
         minOptions: isMulti ? (fieldData.minOptions ?? null) : null,
         maxOptions: isMulti ? (fieldData.maxOptions ?? null) : null,
         conditions: fieldData.conditions ?? null,
@@ -258,9 +256,8 @@ export function useFormData(eventId?: string) {
         sortOrder: Math.max(minSort, fieldData.sortOrder ?? originalField.sortOrder),
         page: targetPage,
         options: isChoice ? (fieldData.options || []) : null,
-        allowCustom:
-          fieldData.fieldType === "single_select" ? fieldData.allowCustom : false,
-        isMulti: fieldData.fieldType === "multi_select" ? fieldData.isMulti : undefined,
+        allowCustom: isChoice ? fieldData.allowCustom : false,
+        isMulti: undefined,
         minOptions: isMulti ? (fieldData.minOptions ?? null) : null,
         maxOptions: isMulti ? (fieldData.maxOptions ?? null) : null,
         conditions:
