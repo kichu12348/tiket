@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getPhoneError } from "@/lib/validators/phone.validator";
 import type { TicketType } from "@/types/ticketType";
 import {
   CHECKBOX_CHECKED_VALUE,
@@ -534,14 +535,13 @@ export function buildZodSchema(
         });
       }
 
-      if (
-        field.fieldType === "phone" &&
-        !/^\+?[\d\s\-()]{7,20}$/.test(trimmed)
-      ) {
+      const phoneError =
+        field.fieldType === "phone" ? getPhoneError(trimmed) : null;
+      if (phoneError) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: [field.id],
-          message: "Enter a valid phone number",
+          message: phoneError,
         });
       }
 

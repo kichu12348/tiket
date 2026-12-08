@@ -9,6 +9,8 @@ export const MAP_ID = getEnv("MAP_ID", "NEXT_PUBLIC_MAP_ID");
 
 //constants
 export const TOKEN_KEY = "authToken";
+/** Header that lets a guest follow the one order they just placed. */
+export const ORDER_TOKEN_HEADER = "x-order-token";
 export const MAX_AGE = 30 * 24 * 60 * 60;
 
 export const API_ENDPOINTS = {
@@ -118,6 +120,7 @@ export const API_ENDPOINTS = {
     RESUME: (key: string) => `/api/orders/resume/${key}`,
     CANCEL: (id: string) => `/api/orders/${id}/cancel`,
     CREATE: `/api/orders`,
+    CHECK_EMAIL: "/api/orders/check-email",
   },
   CHECK_IN: "/api/check-ins/scan",
   PAYMENTS: {

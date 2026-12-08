@@ -9,6 +9,7 @@ import {
 } from "../services/payment-lifecycle.service";
 import { checkoutStatus } from "../services/checkout.service";
 import { HttpError } from "../utils/errors";
+import { resolveOrderUserId } from "../utils/order-token";
 
 interface VerifyBody {
   orderId: string;
@@ -24,9 +25,8 @@ interface VerifyBody {
 export async function verifyPayment(
   request: FastifyRequest<{ Body: VerifyBody }>,
 ) {
-  await request.jwtVerify();
-  const userId = (request.user as { id: string }).id;
   const body = request.body;
+  const userId = await resolveOrderUserId(request, body.orderId);
   const [order] = await db
     .select()
     .from(orders)

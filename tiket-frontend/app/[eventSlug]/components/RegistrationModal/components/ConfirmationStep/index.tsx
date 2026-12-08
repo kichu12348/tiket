@@ -8,6 +8,8 @@ interface ConfirmationStepProps {
   status: string | undefined;
   ticketId: string | null;
   alreadyRegistered: boolean;
+  /** Set for a guest: the address their pass was emailed to. */
+  guestEmail?: string;
   onClose: () => void;
 }
 
@@ -16,6 +18,7 @@ export default function ConfirmationStep({
   status,
   ticketId,
   alreadyRegistered,
+  guestEmail,
   onClose,
 }: ConfirmationStepProps) {
   const isPending = status === "pending_approval";
@@ -23,14 +26,18 @@ export default function ConfirmationStep({
     ? "Already Registered"
     : isPending
       ? "Pending Approval"
-      : "Registration Confirmed";
+      : guestEmail
+        ? "Thank you for registering!"
+        : "Registration Confirmed";
   const text = isPending
     ? alreadyRegistered
       ? `You have already requested to join ${eventTitle}. The organizer will review your request.`
       : `Your request to join ${eventTitle} was sent. The organizer will review it and you will be notified.`
     : alreadyRegistered
       ? `You are already registered for ${eventTitle}.`
-      : `You're in. Your entry pass for ${eventTitle} is ready.`;
+      : guestEmail
+        ? `You're in for ${eventTitle}. We emailed your entry pass to ${guestEmail}.`
+        : `You're in. Your entry pass for ${eventTitle} is ready.`;
   const Icon = isPending ? Clock : CheckCircle2;
 
   return (

@@ -54,7 +54,7 @@ describe("useCheckout", () => {
     expect(result.current.completedTicketId).toBe("tkt-1");
   });
 
-  test("refreshes the event order status when checkout answers 409", async () => {
+  test("a signed-in buyer refreshes the event order status when checkout answers 409", async () => {
     const get = spyOn(api, "get").mockResolvedValue({
       data: {
         hasActiveOrder: true,
@@ -68,17 +68,46 @@ describe("useCheckout", () => {
       } as never),
     );
     spies.push(get, post);
-    const { result } = renderHook(() => useCheckout(eventId, null));
+    const { result } = renderHook(() =>
+      useCheckout(eventId, {
+        id: "user-1",
+        name: "Priya Sharma",
+        email: "priya@example.com",
+      }),
+    );
     await act(async () => {
       await result.current.submitCheckout(payload);
     });
     await waitFor(() =>
       expect(result.current.activeOrder?.ticketId).toBe("tkt-9"),
     );
-    expect(get).toHaveBeenCalledWith(API_ENDPOINTS.ORDERS.GET(eventId));
+    expect(get).toHaveBeenCalledWith(API_ENDPOINTS.ORDERS.GET(eventId), {
+      headers: undefined,
+    });
     expect(result.current.errorMessage).toBe(
       "You are already registered for this event.",
     );
     expect(result.current.orderResponse).toBeNull();
   });
-});
+  test("a guest keeps the 409 message and never looks the order up without a token", async () => {
+    const get = spyOn(api, "get").mockResolvedValue({ data: {} } as never);
+    const post = spyOn(api, "post").mockRejectedValue(
+      new AxiosError("Conflict", "ERR_BAD_REQUEST", undefined, undefined, {
+        status: 409,
+        data: { error: "You are already registered for this event." },
+      } as never),
+    );
+    spies.push(get, post);
+    const { result } = renderHook(() => useCheckout(eventId, null));
+    await act(async () => {
+      await result.current.submitCheckout({
+        ...payload,
+        guest: { name: "Priya Sharma", email: "priya@example.com" },
+      });
+    });
+    expect(result.current.errorMessage).toBe(
+      "You are already registered for this event.",
+    );
+    expect(result.current.activeOrder).toBeNull();
+    expect(get).not.toHaveBeenCalled();
+  });});

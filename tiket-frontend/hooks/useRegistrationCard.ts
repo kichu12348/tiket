@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useCheckout } from "@/hooks/useCheckout";
 import type { Availability } from "@/types/commerce";
 import type { Event } from "@/types/event";
@@ -46,12 +46,7 @@ export function useRegistrationCard(
   const lowSpots =
     remaining != null && remaining >= 1 && remaining <= 5 ? remaining : null;
 
-  // The user can change on the client once a guest verifies their email.
-  const [currentUser, setCurrentUser] = useState<RegistrationUser | null>(user);
-  useEffect(() => {
-    setCurrentUser(user);
-  }, [user]);
-  const checkout = useCheckout(event.id, currentUser);
+  const checkout = useCheckout(event.id, user);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const openModal = useCallback(() => setIsModalOpen(true), []);
@@ -67,8 +62,7 @@ export function useRegistrationCard(
     soldOut,
     noActiveTickets,
     lowSpots,
-    currentUser,
-    setCurrentUser,
+    currentUser: user,
     checkout,
     isModalOpen,
     openModal,

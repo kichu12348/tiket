@@ -15,4 +15,4 @@ export interface FieldRendererProps {
   timezone?: string;
 }
 
-export type RegistrationModalStep = "form" | "otp" | "confirmation";
+export type RegistrationModalStep = "form" | "confirmation";

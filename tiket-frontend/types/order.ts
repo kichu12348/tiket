@@ -32,9 +32,16 @@ export interface PurchaseFormResponse {
   responseValue: string;
 }
 
+export interface GuestIdentity {
+  name: string;
+  email: string;
+}
+
 export interface CreateOrderPayload {
   eventId: string;
   ticketTypeId: string;
+  /** Set when the buyer is not signed in; the order attaches to this email. */
+  guest?: GuestIdentity;
   formResponses?: PurchaseFormResponse[];
   code?: string;
 }
@@ -106,6 +113,8 @@ export interface CreateOrderResponse {
   items?: PriceLine[];
   tickets?: Ticket[];
   razorpayOrder?: RazorpayOrderData | null;
+  /** Only returned to guests. Authorizes follow-up calls for this order. */
+  orderToken?: string;
 }
 
 export interface PayOrderResponse {

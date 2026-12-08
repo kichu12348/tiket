@@ -103,7 +103,11 @@ export default function YourInfoForm({
             {fields.map((field) => {
               const error = errors[field.id];
               return (
-                <div key={field.id} className={styles.fieldGroup}>
+                <div
+                  key={field.id}
+                  className={styles.fieldGroup}
+                  data-field-id={field.id}
+                >
                   {field.fieldType !== "checkbox" && (
                     <Label
                       htmlFor={`field-${field.id}`}

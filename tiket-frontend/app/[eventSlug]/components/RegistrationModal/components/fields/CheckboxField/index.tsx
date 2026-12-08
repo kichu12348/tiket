@@ -25,9 +25,7 @@ export default function CheckboxField({
         return (
           <label
             htmlFor={inputId}
-            className={`${styles.item} ${isChecked ? styles.itemActive : ""} ${
-              error ? styles.itemError : ""
-            }`}
+            className={`${styles.item} ${error ? styles.itemError : ""}`}
           >
             <Checkbox
               id={inputId}
@@ -35,6 +33,7 @@ export default function CheckboxField({
               onCheckedChange={(checked) =>
                 f.onChange(checked === true ? CHECKBOX_CHECKED_VALUE : "")
               }
+              onBlur={f.onBlur}
               className={styles.checkbox}
               aria-invalid={!!error}
             />

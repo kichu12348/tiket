@@ -1,7 +1,8 @@
 import "@/happydom";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { AxiosError } from "axios";
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -9,18 +10,25 @@ import {
   within,
 } from "@testing-library/react";
 import { testRouterState } from "@/testing-library";
-import { API_ENDPOINTS } from "@/constants/config";
+import { API_ENDPOINTS, ORDER_TOKEN_HEADER } from "@/constants/config";
+import {
+  getRegistrationMarkerKey,
+  writeRegistrationMarker,
+} from "@/lib/registrationMarker";
 import { generateBrandTheme } from "@/lib/color";
+import { getFormDraftKey } from "@/lib/formDraft";
 import type { FormField } from "@/types/form";
 import RegistrationCard from "../../RegistrationCard";
 import {
   availability,
   baseFields,
   buildQuote,
+  emailField,
   event,
   formField,
   freeTier,
   installApi,
+  nameField,
   pinApiModules,
   proTier,
   unpinApiModules,
@@ -40,6 +48,7 @@ afterEach(() => {
   api?.restore();
   api = null;
   document.body.style.overflow = "";
+  localStorage.clear();
 });
 
 async function openModal(label: RegExp | string = /^(Register|Get Ticket|Request to Join)$/) {
@@ -410,8 +419,8 @@ describe("coupons", () => {
   });
 });
 
-describe("guest registration with inline OTP", () => {
-  test("verifies the email, keeps answers on Back, then registers and confirms", async () => {
+describe("guest registration without a login", () => {
+  test("checks the email, registers the guest, says thank you and leaves a sign-in link", async () => {
     api = installApi({ tiers: [freeTier] });
     render(
       <RegistrationCard
@@ -424,35 +433,15 @@ describe("guest registration with inline OTP", () => {
     await fillGuestDetails(dialog);
     fireEvent.click(within(dialog).getByRole("button", { name: "Register" }));
 
-    expect(await within(dialog).findByText("Verify your email")).toBeInTheDocument();
-    expect(api.otpSendSpy).toHaveBeenCalledWith({
-      data: { email: "priya@example.com", name: "Priya Sharma" },
-    });
-    expect(within(dialog).getByRole("button", { name: /Verify/ })).toBeDisabled();
-    expect(api.postSpy).not.toHaveBeenCalledWith(
-      API_ENDPOINTS.ORDERS.CREATE,
-      expect.anything(),
-      expect.anything(),
-    );
-
-    fireEvent.click(within(dialog).getByRole("button", { name: "Back" }));
-    expect(within(dialog).getByLabelText(/Full Name/)).toHaveValue("Priya Sharma");
-    expect(within(dialog).getByLabelText(/Email Address/)).toHaveValue(
+    expect(
+      await within(dialog).findByText("Thank you for registering!"),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole("status")).toHaveTextContent(
       "priya@example.com",
     );
-
-    fireEvent.click(within(dialog).getByRole("button", { name: "Register" }));
-    await within(dialog).findByText("Verify your email");
-    const code = within(dialog).getByLabelText(/6-digit verification code/i);
-    fireEvent.change(code, { target: { value: "12ab34567" } });
-    expect(code).toHaveValue("123456");
-    fireEvent.click(within(dialog).getByRole("button", { name: /Verify/ }));
-
-    expect(
-      await within(dialog).findByText("Registration Confirmed"),
-    ).toBeInTheDocument();
-    expect(api.otpVerifySpy).toHaveBeenCalledWith({
-      data: { email: "priya@example.com", otp: "123456" },
+    expect(api.postSpy).toHaveBeenCalledWith(API_ENDPOINTS.ORDERS.CHECK_EMAIL, {
+      eventId: event.id,
+      email: "priya@example.com",
     });
     expect(api.postSpy).toHaveBeenCalledWith(
       API_ENDPOINTS.ORDERS.CREATE,
@@ -464,26 +453,34 @@ describe("guest registration with inline OTP", () => {
           { fieldId: "field-email", responseValue: "priya@example.com" },
         ],
         code: undefined,
+        guest: { name: "Priya Sharma", email: "priya@example.com" },
       },
       expect.objectContaining({
         headers: expect.objectContaining({ "Idempotency-Key": expect.any(String) }),
       }),
     );
-    expect(
-      within(dialog).getByRole("link", { name: "View Entry Pass" }),
-    ).toHaveAttribute("href", "/passes/tkt-1");
+    // Their ticket sits behind sign in, so the modal offers no pass link.
+    expect(within(dialog).queryByRole("link", { name: "View Entry Pass" })).toBeNull();
+    // The status lookup that follows uses the order token, not a login.
+    expect(api.getSpy).toHaveBeenCalledWith(
+      API_ENDPOINTS.ORDERS.GET("ord-1"),
+      { headers: { [ORDER_TOKEN_HEADER]: "tok-guest" } },
+    );
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByText("Confirmed")).toBeInTheDocument();
+    const signIn = screen.getByRole("link", { name: "Sign in to view your ticket" });
+    expect(signIn.getAttribute("href")).toContain("/signin");
+    expect(screen.queryByRole("button", { name: "Register" })).toBeNull();
+    expect(JSON.parse(localStorage.getItem(getRegistrationMarkerKey(event.id)) ?? "")).toMatchObject({
+      id: "ord-1",
+      status: "completed",
+      ticketId: "tkt-1",
+    });
   });
 
-  test("shows the OTP error and keeps the code editable when verification fails", async () => {
+  test("closes the modal by itself after the thank-you", async () => {
     api = installApi({ tiers: [freeTier] });
-    api.otpVerifySpy.mockRejectedValue({
-      status: 400,
-      data: { error: "Invalid OTP" },
-    });
     render(
       <RegistrationCard
         event={event}
@@ -494,30 +491,25 @@ describe("guest registration with inline OTP", () => {
     const dialog = await openModal();
     await fillGuestDetails(dialog);
     fireEvent.click(within(dialog).getByRole("button", { name: "Register" }));
-    await within(dialog).findByText("Verify your email");
-    fireEvent.change(within(dialog).getByLabelText(/6-digit verification code/i), {
-      target: { value: "000000" },
+    await within(dialog).findByText("Thank you for registering!");
+    // A fixed wait inside act: waitFor is slow at noticing removals here.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 3800));
     });
-    fireEvent.click(within(dialog).getByRole("button", { name: /Verify/ }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Sign in to view your ticket" }),
+    ).toBeInTheDocument();
+  }, 10000);
 
-    expect(await within(dialog).findByText("Invalid OTP")).toBeInTheDocument();
-    expect(within(dialog).getByLabelText(/6-digit verification code/i)).toBeEnabled();
-    expect(api.postSpy).not.toHaveBeenCalledWith(
-      API_ENDPOINTS.ORDERS.CREATE,
-      expect.anything(),
-      expect.anything(),
-    );
-  });
-
-  test("shows Already Registered without creating an order when the email already has one", async () => {
+  test("shows the server's reason on the email field and does not register", async () => {
     api = installApi({
       tiers: [freeTier],
-      orderAfterVerify: {
-        id: "ord-existing",
-        status: "completed",
-        totalAmount: "0.00",
-        ticketId: "tkt-existing",
-        ticketTypeName: "General Admission",
+      checkEmail: () => {
+        throw badRequest(
+          "You're already registered with this email. Sign in to view your ticket.",
+          409,
+        );
       },
     });
     render(
@@ -530,38 +522,38 @@ describe("guest registration with inline OTP", () => {
     const dialog = await openModal();
     await fillGuestDetails(dialog);
     fireEvent.click(within(dialog).getByRole("button", { name: "Register" }));
-    await within(dialog).findByText("Verify your email");
-    fireEvent.change(within(dialog).getByLabelText(/6-digit verification code/i), {
-      target: { value: "123456" },
-    });
-    fireEvent.click(within(dialog).getByRole("button", { name: /Verify/ }));
 
-    expect(await within(dialog).findByText("Already Registered")).toBeInTheDocument();
     expect(
-      within(dialog).getByRole("link", { name: "View Entry Pass" }),
-    ).toHaveAttribute("href", "/passes/tkt-existing");
+      await within(dialog).findByText(
+        "You're already registered with this email. Sign in to view your ticket.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/Email Address/)).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
     expect(api.postSpy).not.toHaveBeenCalledWith(
       API_ENDPOINTS.ORDERS.CREATE,
       expect.anything(),
       expect.anything(),
     );
+    // Fixing the email clears the error.
+    fireEvent.change(within(dialog).getByLabelText(/Email Address/), {
+      target: { value: "other@example.com" },
+    });
+    expect(within(dialog).getByLabelText(/Email Address/)).not.toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
   });
 
-  test("refreshes the order status when checkout answers 409", async () => {
-    const context = installApi({
+  test("shows checkout's own refusal and stays on the form", async () => {
+    api = installApi({
       tiers: [freeTier],
       createOrder: () => {
-        context.scenario.order = {
-          id: "ord-existing",
-          status: "completed",
-          totalAmount: "0.00",
-          ticketId: "tkt-existing",
-          ticketTypeName: "General Admission",
-        };
         throw badRequest("You are already registered for this event.", 409);
       },
     });
-    api = context;
     render(
       <RegistrationCard
         event={event}
@@ -572,21 +564,42 @@ describe("guest registration with inline OTP", () => {
     const dialog = await openModal();
     await fillGuestDetails(dialog);
     fireEvent.click(within(dialog).getByRole("button", { name: "Register" }));
-    await within(dialog).findByText("Verify your email");
-    fireEvent.change(within(dialog).getByLabelText(/6-digit verification code/i), {
-      target: { value: "123456" },
-    });
-    fireEvent.click(within(dialog).getByRole("button", { name: /Verify/ }));
 
-    expect(await within(dialog).findByText("Already Registered")).toBeInTheDocument();
     expect(
-      within(dialog).getByRole("link", { name: "View Entry Pass" }),
-    ).toHaveAttribute("href", "/passes/tkt-existing");
+      await within(dialog).findByText("You are already registered for this event."),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Register" })).toBeEnabled();
+  });
+
+  test("remembers a past guest registration in this browser", async () => {
+    writeRegistrationMarker(event.id, {
+      id: "ord-1",
+      status: "completed",
+      totalAmount: "0.00",
+      ticketId: "tkt-1",
+      ticketTypeName: "General Admission",
+    });
+    api = installApi({ tiers: [freeTier] });
+    render(
+      <RegistrationCard
+        event={event}
+        user={null}
+        availability={availability([freeTier])}
+      />,
+    );
+    expect(
+      await screen.findByRole("link", { name: "Sign in to view your ticket" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Register" })).toBeNull();
+    // A guest with no order token never asks the server for an order.
+    expect(api.getSpy).not.toHaveBeenCalledWith(
+      API_ENDPOINTS.ORDERS.GET(event.id),
+      expect.anything(),
+    );
   });
 });
-
 describe("signed-in registration", () => {
-  test("prefills name and email and registers without an OTP step", async () => {
+  test("prefills name and email and registers without an email check", async () => {
     api = installApi({ tiers: [freeTier] });
     render(
       <RegistrationCard
@@ -607,7 +620,10 @@ describe("signed-in registration", () => {
     expect(
       await within(dialog).findByText("Registration Confirmed"),
     ).toBeInTheDocument();
-    expect(api.otpSendSpy).not.toHaveBeenCalled();
+    expect(api.postSpy).not.toHaveBeenCalledWith(
+      API_ENDPOINTS.ORDERS.CHECK_EMAIL,
+      expect.anything(),
+    );
   });
 
   test("approval events label the CTA Request to Join and end in Pending Approval", async () => {
@@ -662,7 +678,70 @@ describe("signed-in registration", () => {
   });
 });
 
-describe("dynamic form fields", () => {
+describe("saved form answers", () => {
+  const draftKey = getFormDraftKey(event.id);
+  test("saves answers to local storage after a pause, and restores them next time", async () => {
+    api = installApi({ tiers: [freeTier] });
+    const first = render(
+      <RegistrationCard
+        event={event}
+        user={null}
+        availability={availability([freeTier])}
+      />,
+    );
+    const dialog = await openModal();
+    fireEvent.change(await within(dialog).findByLabelText(/Full Name/), {
+      target: { value: "Asha" },
+    });
+    expect(localStorage.getItem(draftKey)).toBeNull();
+    await waitFor(() => expect(localStorage.getItem(draftKey)).not.toBeNull());
+    expect(JSON.parse(localStorage.getItem(draftKey) ?? "")).toEqual({
+      [nameField.id]: "Asha",
+    });
+    fireEvent.change(within(dialog).getByLabelText(/Email Address/), {
+      target: { value: "asha@example.com" },
+    });
+    await waitFor(() =>
+      expect(JSON.parse(localStorage.getItem(draftKey) ?? "")).toEqual({
+        [nameField.id]: "Asha",
+        [emailField.id]: "asha@example.com",
+      }),
+    );
+    first.unmount();
+    render(
+      <RegistrationCard
+        event={event}
+        user={null}
+        availability={availability([freeTier])}
+      />,
+    );
+    const reopened = await openModal();
+    expect(await within(reopened).findByLabelText(/Full Name/)).toHaveValue("Asha");
+    expect(within(reopened).getByLabelText(/Email Address/)).toHaveValue(
+      "asha@example.com",
+    );
+  });
+  test("a successful registration removes the saved answers", async () => {
+    api = installApi({ tiers: [freeTier] });
+    render(
+      <RegistrationCard
+        event={event}
+        user={verifiedUser}
+        availability={availability([freeTier])}
+      />,
+    );
+    const dialog = await openModal();
+    fireEvent.change(await within(dialog).findByLabelText(/Full Name/), {
+      target: { value: "Priya S" },
+    });
+    await waitFor(() => expect(localStorage.getItem(draftKey)).not.toBeNull());
+    fireEvent.click(within(dialog).getByRole("button", { name: "Register" }));
+    expect(
+      await within(dialog).findByText("Registration Confirmed"),
+    ).toBeInTheDocument();
+    expect(localStorage.getItem(draftKey)).toBeNull();
+  });
+});describe("dynamic form fields", () => {
   const experience: FormField = formField({
     id: "field-experience",
     name: "experience",
@@ -714,7 +793,100 @@ describe("dynamic form fields", () => {
     );
   });
 
-  test("paginates only when a later page has visible fields", async () => {
+  test("clears a field's error when it is edited, then centers the first failing field on the next submit", async () => {
+    const scrollSpy = mock(() => {});
+    const original = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scrollSpy;
+    try {
+      api = installApi({ formFields: [...baseFields, experience] });
+      render(
+        <RegistrationCard
+          event={event}
+          user={verifiedUser}
+          availability={availability([workshopTier, proTier])}
+        />,
+      );
+      const dialog = await openModal();
+      const input = await within(dialog).findByLabelText(/Workshop Experience/);
+      const pay = await within(dialog).findByRole("button", { name: "Pay ₹200.00" });
+      await waitFor(() => expect(pay).toBeEnabled());
+      expect(input).not.toHaveAttribute("aria-invalid", "true");
+      fireEvent.click(pay);
+      await waitFor(() => expect(input).toHaveAttribute("aria-invalid", "true"));
+      expect(scrollSpy).toHaveBeenCalledTimes(1);
+      expect(scrollSpy).toHaveBeenCalledWith({ behavior: "smooth", block: "center" });
+      const group = dialog.querySelector('[data-field-id="field-experience"]');
+      expect(scrollSpy.mock.contexts[0]).toBe(group);
+      fireEvent.change(input, { target: { value: "Beginner" } });
+      await waitFor(() => expect(input).not.toHaveAttribute("aria-invalid", "true"));
+      fireEvent.change(input, { target: { value: "" } });
+      expect(input).not.toHaveAttribute("aria-invalid", "true");
+      fireEvent.click(pay);
+      await waitFor(() => expect(input).toHaveAttribute("aria-invalid", "true"));
+      expect(scrollSpy).toHaveBeenCalledTimes(2);
+    } finally {
+      HTMLElement.prototype.scrollIntoView = original;
+    }
+  });  test("validates a field when it loses focus, and only that field", async () => {
+    api = installApi({ formFields: [...baseFields, experience] });
+    render(
+      <RegistrationCard
+        event={event}
+        user={verifiedUser}
+        availability={availability([workshopTier])}
+      />,
+    );
+    const dialog = await openModal();
+    const input = await within(dialog).findByLabelText(/Workshop Experience/);
+    const name = within(dialog).getByLabelText(/Full Name/);
+    fireEvent.change(name, { target: { value: "" } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(input).toHaveAttribute("aria-invalid", "true"));
+    expect(name).not.toHaveAttribute("aria-invalid", "true");
+    fireEvent.change(input, { target: { value: "Beginner" } });
+    expect(input).not.toHaveAttribute("aria-invalid", "true");
+    fireEvent.blur(input);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(input).not.toHaveAttribute("aria-invalid", "true");
+  });
+  test("checks the phone number with libphonenumber on blur and on submit", async () => {
+    const phone = formField({
+      id: "field-phone",
+      name: "phone",
+      label: "Phone",
+      fieldType: "phone",
+      isRequired: true,
+      sortOrder: 3,
+    });
+    api = installApi({ formFields: [...baseFields, phone] });
+    render(
+      <RegistrationCard
+        event={event}
+        user={verifiedUser}
+        availability={availability([workshopTier])}
+      />,
+    );
+    const dialog = await openModal();
+    const input = await within(dialog).findByPlaceholderText("Phone number");
+    fireEvent.change(input, { target: { value: "98765" } });
+    fireEvent.blur(input);
+    expect(
+      await within(dialog).findByText("Phone number is too short"),
+    ).toBeInTheDocument();
+    const pay = await within(dialog).findByRole("button", { name: "Pay ₹200.00" });
+    await waitFor(() => expect(pay).toBeEnabled());
+    fireEvent.click(pay);
+    expect(
+      await within(dialog).findAllByText("Phone number is too short"),
+    ).not.toHaveLength(0);
+    expect(api.postSpy).not.toHaveBeenCalledWith(
+      API_ENDPOINTS.ORDERS.CREATE,
+      expect.anything(),
+      expect.anything(),
+    );
+    fireEvent.change(input, { target: { value: "9876543210" } });
+    expect(within(dialog).queryByText("Phone number is too short")).toBeNull();
+  });  test("paginates only when a later page has visible fields", async () => {
     const pageTwo = formField({
       id: "field-company",
       name: "company",

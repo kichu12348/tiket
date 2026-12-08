@@ -8,6 +8,10 @@ import {
 } from "@/components/ui/popover";
 import countryData from "@/data/countryDial.json";
 import type { FieldRendererProps } from "../../../types";
+import {
+  getCountryFromPhone,
+  getPrimaryDialCode,
+} from "./functions/phoneCountry";
 import styles from "./PhoneField.module.css";
 
 export interface CountryDial {
@@ -76,8 +80,9 @@ export default function PhoneField({
   timezone,
 }: FieldRendererProps) {
   const defaultCountry = useMemo(() => getDefaultCountry(timezone), [timezone]);
-  const [selectedCountry, setSelectedCountry] =
-    useState<CountryDial>(defaultCountry);
+  // Only set when the visitor picks a country. The country shown is derived
+  // from the stored number so it survives this field remounting (page changes).
+  const [pickedCountry, setPickedCountry] = useState<CountryDial | null>(null);
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
 
@@ -98,12 +103,19 @@ export default function PhoneField({
       control={control}
       defaultValue=""
       render={({ field: f }) => {
+        const value: string = f.value ?? "";
+        const fallbackCountry = pickedCountry ?? defaultCountry;
+        const selectedCountry =
+          pickedCountry &&
+          value.replace(/\s/g, "").startsWith(getPrimaryDialCode(pickedCountry))
+            ? pickedCountry
+            : getCountryFromPhone(value, ALL_COUNTRIES, fallbackCountry);
         // Extract raw phone digits if value has dial code prefix
-        const dialPrefix = selectedCountry.dial_code || "";
-        const rawPhone = f.value
-          ? f.value.startsWith(dialPrefix)
-            ? f.value.slice(dialPrefix.length).trim()
-            : f.value
+        const dialPrefix = getPrimaryDialCode(selectedCountry);
+        const rawPhone = value
+          ? value.startsWith(dialPrefix)
+            ? value.slice(dialPrefix.length).trim()
+            : value
           : "";
 
         const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -120,9 +132,9 @@ export default function PhoneField({
         };
 
         const handleSelectCountry = (country: CountryDial) => {
-          setSelectedCountry(country);
+          setPickedCountry(country);
           setOpen(false);
-          const nextPrefix = country.dial_code || "";
+          const nextPrefix = getPrimaryDialCode(country);
           const fullNumber = rawPhone ? `${nextPrefix} ${rawPhone}` : "";
           f.onChange(fullNumber);
         };
@@ -199,7 +211,9 @@ export default function PhoneField({
               placeholder="Phone number"
               value={rawPhone}
               onChange={handlePhoneChange}
+              onBlur={f.onBlur}
               className={styles.phoneInput}
+              aria-invalid={!!error}
               autoComplete="off"
             />
           </div>

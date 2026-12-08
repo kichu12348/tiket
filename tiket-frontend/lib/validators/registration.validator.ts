@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { getDateTimeMode } from "@/types/form";
+import { getPhoneError } from "./phone.validator";
 import type { FormField } from "@/types/form";
 
 export interface RegistrationValidationResult {
@@ -44,11 +45,8 @@ export function validateRegistrationResponses(
           emailResult.error.issues[0]?.message || "Invalid email address";
       }
     } else if (fieldType === "phone" || field.name.toLowerCase() === "phone") {
-      const cleaned = strVal.replace(/[\s-]/g, "");
-      const phoneValid = /^\+?[0-9]{7,15}$/.test(cleaned);
-      if (!phoneValid) {
-        errors[field.id] = "Enter a valid phone number (at least 7 digits).";
-      }
+      const phoneError = getPhoneError(strVal);
+      if (phoneError) errors[field.id] = phoneError;
     } else if (fieldType === "url") {
       const urlResult = z
         .string()
@@ -104,10 +102,8 @@ export function validateRegistrationResponses(
   }
 
   if (responses.phone && typeof responses.phone === "string") {
-    const cleaned = responses.phone.trim().replace(/[\s-]/g, "");
-    if (cleaned && !/^\+?[0-9]{7,15}$/.test(cleaned)) {
-      errors.phone = "Enter a valid phone number.";
-    }
+    const phoneError = getPhoneError(responses.phone);
+    if (phoneError) errors.phone = phoneError;
   }
 
   return {

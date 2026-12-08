@@ -42,7 +42,7 @@ export interface CheckoutBody {
   formResponses?: FormResponse[];
   code?: string;
 }
-const REGISTERED_STATUSES = [
+export const REGISTERED_STATUSES = [
   "pending",
   "pending_approval",
   "active",

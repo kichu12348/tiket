@@ -43,10 +43,13 @@ declare global {
   }
 }
 
-export async function cancelPendingOrder(orderId: string): Promise<void> {
+export async function cancelPendingOrder(
+  orderId: string,
+  orderToken?: string,
+): Promise<void> {
   if (!orderId) return;
   try {
-    await cancelOrder(orderId);
+    await cancelOrder(orderId, orderToken);
   } catch {
     // Best-effort cleanup on abandonment
   }

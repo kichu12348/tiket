@@ -56,11 +56,17 @@ const field: FormField = {
   createdAt: "2026-01-01T00:00:00Z",
 };
 
-function Wrapper({ target }: { target: FormField }) {
+function Wrapper({
+  target,
+  error,
+}: {
+  target: FormField;
+  error?: { message?: string };
+}) {
   const { control, watch } = useForm<FieldValues>({ defaultValues: {} });
   return (
     <>
-      <CheckboxField field={target} control={control} />
+      <CheckboxField field={target} control={control} error={error} />
       <output data-testid="value">{String(watch(target.id) ?? "")}</output>
     </>
   );
@@ -90,6 +96,12 @@ describe("CheckboxField", () => {
     expect(screen.getByTestId("value")).toHaveTextContent("");
   });
 
+  test("marks only the checkbox invalid when there is an error", () => {
+    const { rerender } = render(<Wrapper target={field} />);
+    expect(screen.getByRole("checkbox")).not.toHaveAttribute("aria-invalid", "true");
+    rerender(<Wrapper target={field} error={{ message: "Required" }} />);
+    expect(screen.getByRole("checkbox")).toHaveAttribute("aria-invalid", "true");
+  });
   test("does not show a required marker for optional checkboxes", () => {
     render(<Wrapper target={{ ...field, isRequired: false }} />);
     expect(screen.queryByText("*")).not.toBeInTheDocument();

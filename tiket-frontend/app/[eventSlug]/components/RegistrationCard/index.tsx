@@ -52,6 +52,10 @@ export default function RegistrationCard({
     order?.status === "completed"
       ? (order.ticketId ?? checkout.completedTicketId)
       : null;
+  // A guest registered without logging in, so their ticket sits behind sign in.
+  const signInRedirect = order?.ticketId
+    ? `/passes/${order.ticketId}`
+    : "/home";
   const status = getRegistrationStatus({
     event,
     availability,
@@ -130,13 +134,24 @@ export default function RegistrationCard({
                     : "You are registered for this event."
                 }
               />
-              {passTicketId && (
+              {user ? (
+                passTicketId && (
+                  <Button asChild className={styles.joinBtn}>
+                    <Link
+                      to="/passes/$ticketId"
+                      params={{ ticketId: passTicketId }}
+                    >
+                      View Entry Pass
+                    </Link>
+                  </Button>
+                )
+              ) : (
                 <Button asChild className={styles.joinBtn}>
                   <Link
-                    to="/passes/$ticketId"
-                    params={{ ticketId: passTicketId }}
+                    to="/signin"
+                    search={{ redirect: signInRedirect }}
                   >
-                    View Entry Pass
+                    Sign in to view your ticket
                   </Link>
                 </Button>
               )}
@@ -227,7 +242,6 @@ export default function RegistrationCard({
           onSelectTicket={card.setSelectedId}
           user={card.currentUser}
           checkout={checkout}
-          onUserVerified={card.setCurrentUser}
         />
       )}
     </>

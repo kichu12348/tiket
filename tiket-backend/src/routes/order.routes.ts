@@ -5,11 +5,17 @@ import {
   quoteOrder,
   getOrder,
   abandonOrder,
+  checkRegistrationEmail,
 } from "@controllers/order";
-import { createOrderSchema, orderParamsSchema } from "@schemas/order";
+import {
+  checkEmailSchema,
+  createOrderSchema,
+  orderParamsSchema,
+} from "@schemas/order";
 export default async function orderRoutes(fastify: FastifyInstance) {
   fastify.post("/", createOrderSchema, createOrder);
   fastify.post("/quote", createOrderSchema, quoteOrder);
+  fastify.post("/check-email", checkEmailSchema, checkRegistrationEmail);
   fastify.get(
     "/resume/:key",
     {

@@ -1,7 +1,6 @@
 import { mock, spyOn } from "bun:test";
 import api from "@/lib/api";
 import * as authApi from "@/api/auth";
-import * as authServer from "@/api/authServer";
 import * as formsApi from "@/api/forms";
 import { API_ENDPOINTS } from "@/constants/config";
 import type { Availability, AvailabilityTier, Quote } from "@/types/commerce";
@@ -212,8 +211,8 @@ export interface ApiScenario {
   quote?: (payload: CreateOrderPayload) => Quote;
   /** Called for create-order requests; defaults to a completed free order. */
   createOrder?: (payload: CreateOrderPayload) => unknown;
-  /** Order that only exists once the guest has verified their email. */
-  orderAfterVerify?: ActiveOrderBody;
+  /** Called for every email check; throw to reject the email. */
+  checkEmail?: (email: string) => void;
   me: typeof verifiedUser | null;
 }
 
@@ -237,10 +236,7 @@ export function installApi(overrides: Partial<ApiScenario> = {}) {
       url === API_ENDPOINTS.ORDERS.GET(event.id) ||
       url === API_ENDPOINTS.ORDERS.GET("ord-1")
     ) {
-      const order =
-        scenario.order ??
-        (otpVerifySpy.mock.calls.length > 0 ? scenario.orderAfterVerify : null) ??
-        null;
+      const order = scenario.order;
       return {
         data: order
           ? { hasActiveOrder: true, order }
@@ -260,6 +256,10 @@ export function installApi(overrides: Partial<ApiScenario> = {}) {
           : buildQuote(tier ?? freeTier);
         return { data } as never;
       }
+      if (url === API_ENDPOINTS.ORDERS.CHECK_EMAIL) {
+        scenario.checkEmail?.((body as { email: string }).email);
+        return { data: { ok: true } } as never;
+      }
       if (url === API_ENDPOINTS.ORDERS.CREATE) {
         const data = scenario.createOrder
           ? scenario.createOrder(payload)
@@ -272,6 +272,7 @@ export function installApi(overrides: Partial<ApiScenario> = {}) {
               },
               ticketId: "tkt-1",
               razorpayOrder: null,
+              ...(payload.guest ? { orderToken: "tok-guest" } : {}),
             };
         scenario.order = {
           id: "ord-1",
@@ -286,26 +287,13 @@ export function installApi(overrides: Partial<ApiScenario> = {}) {
     },
   );
 
-  const otpSendSpy = spyOn(authServer, "otpSendServer").mockResolvedValue({
-    message: "OTP sent successfully",
-  });
-  const otpVerifySpy = spyOn(authServer, "otpVerifyServer").mockResolvedValue({
-    token: "jwt-guest-token",
-    message: "Login successful",
-    user: verifiedUser,
-  });
-
   return {
     scenario,
     getSpy,
     postSpy,
-    otpSendSpy,
-    otpVerifySpy,
     restore: () => {
       getSpy.mockRestore();
       postSpy.mockRestore();
-      otpSendSpy.mockRestore();
-      otpVerifySpy.mockRestore();
     },
   };
 }

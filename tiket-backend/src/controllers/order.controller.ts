@@ -5,6 +5,13 @@ import { HttpError } from "../utils/errors";
 import { fromPaise } from "../utils/money";
 import type { FastifyRequest, FastifyReply } from "fastify";
 import {
+  assertGuestEmailAllowed,
+  findOrCreateGuestUser,
+  type GuestIdentity,
+} from "../services/guest-checkout.service";
+import { assertRateLimit } from "../services/rate-limit.service";
+import { resolveOrderUserId, signOrderToken } from "../utils/order-token";
+import {
   createCheckout,
   quoteCheckout,
   initializeGatewayOrder,
@@ -14,14 +21,56 @@ import {
   type CheckoutBody,
 } from "../services/checkout.service";
 
-export async function createOrder(
-  request: FastifyRequest<{ Body: CheckoutBody }>,
+type CreateOrderBody = CheckoutBody & { guest?: GuestIdentity };
+
+export async function checkRegistrationEmail(
+  request: FastifyRequest<{ Body: { eventId: string; email: string } }>,
   reply: FastifyReply,
 ) {
-  await request.jwtVerify();
-  const userId = (request.user as { id: string }).id;
+  await assertRateLimit(
+    `rate:check-email:${request.ip}`,
+    60,
+    60,
+    "Too many attempts. Please wait a minute and try again.",
+  );
+  await assertGuestEmailAllowed(request.body.eventId, request.body.email);
+  return reply.send({ ok: true });
+}
+
+/**
+ * A logged in buyer orders as themselves. Otherwise the visitor is a guest: the
+ * order is attached to the account for their email (created if new). No login
+ * session is issued; they follow the order with a token scoped to it.
+ */
+async function resolveBuyer(
+  request: FastifyRequest<{ Body: CreateOrderBody }>,
+): Promise<{ userId: string; isGuest: boolean }> {
+  const guest = request.body.guest;
+  if (request.headers.authorization) {
+    try {
+      await request.jwtVerify();
+      return { userId: (request.user as { id: string }).id, isGuest: false };
+    } catch (err) {
+      if (!guest) throw err;
+    }
+  } else if (!guest) {
+    await request.jwtVerify();
+  }
+  await assertRateLimit(`rate:guest-order:${request.ip}`, 30, 600);
+  const user = await findOrCreateGuestUser(guest!);
+  return { userId: user.id, isGuest: true };
+}
+
+export async function createOrder(
+  request: FastifyRequest<{ Body: CreateOrderBody }>,
+  reply: FastifyReply,
+) {
+  const { userId, isGuest } = await resolveBuyer(request);
+  // The guest identity only picks the account; it is not part of the checkout.
+  const { guest, ...checkoutBody } = request.body;
+  void guest;
   const order = await createCheckout(
-    request.body,
+    checkoutBody,
     userId,
     commandKey(request.headers["idempotency-key"]),
   );
@@ -95,6 +144,9 @@ export async function createOrder(
     },
     ticketId: ticket?.id ?? null,
     razorpayOrder: razorpayOrderPayload,
+    orderToken: isGuest
+      ? signOrderToken({ userId, orderId: order.id })
+      : undefined,
   });
 }
 
@@ -116,9 +168,8 @@ export async function quoteOrder(
 export async function getOrder(
   request: FastifyRequest<{ Params: { orderId: string } }>,
 ) {
-  await request.jwtVerify();
-  const userId = (request.user as { id: string }).id;
   const param = request.params.orderId;
+  const userId = await resolveOrderUserId(request, param);
 
   const [activeOrder] = await db
     .select({
@@ -201,11 +252,8 @@ export async function getOrder(
 export async function abandonOrder(
   request: FastifyRequest<{ Params: { orderId: string } }>,
 ) {
-  await request.jwtVerify();
-  return cancelCheckout(
-    request.params.orderId,
-    (request.user as { id: string }).id,
-  );
+  const userId = await resolveOrderUserId(request, request.params.orderId);
+  return cancelCheckout(request.params.orderId, userId);
 }
 
 export async function resumeOrder(

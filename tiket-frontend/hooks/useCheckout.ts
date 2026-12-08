@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
-import { useRazorpay } from "react-razorpay";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   createOrder,
   getEventOrderStatus,
@@ -7,6 +6,10 @@ import {
 } from "@/api/orders";
 import { verifyPayment } from "@/api/payments";
 import { cancelPendingOrder, loadRazorpayScript } from "@/lib/razorpay";
+import {
+  readRegistrationMarker,
+  writeRegistrationMarker,
+} from "@/lib/registrationMarker";
 import { getErrorMessage, getErrorStatus } from "@/lib/errors";
 import type { CreateOrderPayload, CreateOrderResponse } from "@/types/order";
 
@@ -20,7 +23,6 @@ export interface CheckoutUser {
 }
 
 export function useCheckout(eventId: string, user: CheckoutUser | null) {
-  const { Razorpay } = useRazorpay();
   const [activeOrder, setActiveOrder] = useState<ActiveBuyerOrder | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -30,12 +32,30 @@ export function useCheckout(eventId: string, user: CheckoutUser | null) {
   const [createdOrderResponse, setCreatedOrderResponse] =
     useState<CreateOrderResponse | null>(null);
 
+  // A guest has no login. The order token from createOrder is what lets them
+  // follow that one order (status, payment verification, cancelling the hold).
+  const orderTokenRef = useRef<string | undefined>(undefined);
   const fetchActiveOrder = useCallback(async (orderId?: string) => {
     if (!eventId) return null;
+    const orderToken = orderTokenRef.current;
+    // Nothing to look up for a visitor who is neither signed in nor mid-order.
+    if (!user && !orderToken) return null;
     try {
-      const res: EventOrderStatusResponse = await getEventOrderStatus(orderId ?? eventId);
+      const res: EventOrderStatusResponse = await getEventOrderStatus(
+        orderId ?? eventId,
+        orderToken,
+      );
       if (res.hasActiveOrder && res.order) {
         setActiveOrder(res.order);
+        if (!user && res.order.status !== "pending") {
+          writeRegistrationMarker(eventId, {
+            id: res.order.id,
+            status: res.order.status,
+            totalAmount: res.order.totalAmount,
+            ticketId: res.order.ticketId,
+            ticketTypeName: res.order.ticketTypeName,
+          });
+        }
         if (res.order.status === "completed" && res.order.ticketId) {
           setCompletedTicketId(res.order.ticketId);
         }
@@ -45,11 +65,16 @@ export function useCheckout(eventId: string, user: CheckoutUser | null) {
     } catch {
       return null;
     }
-  }, [eventId]);
+  }, [eventId, user]);
 
-  // 1. Check order status ONCE on mount only when signed in
+  // 1. Signed in: ask the server. Guest: remember that this browser registered.
   const checkActiveOrder = useCallback(async () => {
-    if (!eventId || !user) return null;
+    if (!eventId) return null;
+    if (!user) {
+      const saved = readRegistrationMarker(eventId);
+      if (saved) setActiveOrder(saved);
+      return saved;
+    }
     return fetchActiveOrder();
   }, [eventId, user, fetchActiveOrder]);
 
@@ -71,6 +96,7 @@ export function useCheckout(eventId: string, user: CheckoutUser | null) {
 
       try {
         const orderResponse = await createOrder(payload);
+        orderTokenRef.current = orderResponse.orderToken;
         setCreatedOrderResponse(orderResponse);
 
         const { order, ticketId, razorpayOrder } = orderResponse;
@@ -94,11 +120,8 @@ export function useCheckout(eventId: string, user: CheckoutUser | null) {
         }
 
         // Paid order: open Razorpay modal
-        const ActiveRazorpay = Razorpay || window.Razorpay;
-        if (!ActiveRazorpay) {
-          await loadRazorpayScript();
-        }
-        const RazorpayCtor = Razorpay || window.Razorpay;
+        await loadRazorpayScript();
+        const RazorpayCtor = window.Razorpay;
 
         if (!RazorpayCtor) {
           throw new Error("Payment gateway SDK failed to load.");
@@ -129,7 +152,7 @@ export function useCheckout(eventId: string, user: CheckoutUser | null) {
                   providerOrderId: res.razorpay_order_id,
                   providerPaymentId: res.razorpay_payment_id,
                   providerSignature: res.razorpay_signature,
-                });
+                }, orderTokenRef.current);
 
                 if (typeof window !== "undefined") {
                   try {
@@ -158,7 +181,7 @@ export function useCheckout(eventId: string, user: CheckoutUser | null) {
               ondismiss: () => {
                 if (!paymentHandled) {
                   // Buyer cancelled/dismissed modal: hard delete unpaid order
-                  void cancelPendingOrder(order.id);
+                  void cancelPendingOrder(order.id, orderTokenRef.current);
                   setIsSubmitting(false);
                   resolve(false);
                 }
@@ -168,7 +191,7 @@ export function useCheckout(eventId: string, user: CheckoutUser | null) {
 
           rzp.on("payment.failed", () => {
             if (!paymentHandled) {
-              void cancelPendingOrder(order.id);
+              void cancelPendingOrder(order.id, orderTokenRef.current);
               setIsSubmitting(false);
               setErrorMessage("Payment failed or was declined by bank.");
               resolve(false);
@@ -179,7 +202,7 @@ export function useCheckout(eventId: string, user: CheckoutUser | null) {
         });
       } catch (err) {
         if (getErrorStatus(err) === 409) {
-          // Already registered (e.g. a guest who just verified an existing email).
+          // Already registered. Only a signed-in buyer can look the order up.
           await fetchActiveOrder();
         }
         setErrorMessage(getErrorMessage(err));
@@ -187,7 +210,7 @@ export function useCheckout(eventId: string, user: CheckoutUser | null) {
         return false;
       }
     },
-    [isSubmitting, Razorpay, user, eventId, fetchActiveOrder],
+    [isSubmitting, user, eventId, fetchActiveOrder],
   );
 
   const resetCheckout = useCallback(() => {

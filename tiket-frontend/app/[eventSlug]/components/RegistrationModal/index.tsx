@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId } from "react";
 import type { CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
@@ -11,7 +11,6 @@ import type { AvailabilityTier } from "@/types/commerce";
 import type { Event } from "@/types/event";
 import { formatFriendlyDate } from "../../utils/formatters";
 import ConfirmationStep from "./components/ConfirmationStep";
-import OtpVerifyStep from "./components/OtpVerifyStep";
 import SummaryPanel from "./components/SummaryPanel";
 import YourInfoForm from "./components/YourInfoForm";
 import { formatPrice } from "./functions/formUtils";
@@ -30,8 +29,10 @@ interface RegistrationModalProps {
   onSelectTicket: (ticketId: string) => void;
   user: RegistrationUser | null;
   checkout: ReturnType<typeof useCheckout>;
-  onUserVerified: (user: RegistrationUser) => void;
 }
+
+// How long the thank-you stays up before the modal closes itself.
+const CONFIRMATION_AUTO_CLOSE_MS = 3500;
 
 export default function RegistrationModal({
   event,
@@ -43,7 +44,6 @@ export default function RegistrationModal({
   onSelectTicket,
   user,
   checkout,
-  onUserVerified,
 }: RegistrationModalProps) {
   const modal = useRegistrationModal({
     event,
@@ -51,7 +51,6 @@ export default function RegistrationModal({
     ticket: selectedTicket,
     user,
     checkout,
-    onUserVerified,
   });
   const { dialogRef, handleDialogKeyDown, requestClose } = usePortalModal({
     isOpen,
@@ -59,6 +58,12 @@ export default function RegistrationModal({
     onClose,
   });
   const titleId = useId();
+  const isConfirmed = modal.view === "confirmation";
+  useEffect(() => {
+    if (!isOpen || !isConfirmed) return;
+    const timer = setTimeout(onClose, CONFIRMATION_AUTO_CLOSE_MS);
+    return () => clearTimeout(timer);
+  }, [isOpen, isConfirmed, onClose]);
 
   if (!isOpen || typeof document === "undefined") return null;
 
@@ -109,6 +114,7 @@ export default function RegistrationModal({
               status={modal.confirmation.status}
               ticketId={modal.confirmation.ticketId}
               alreadyRegistered={modal.confirmation.alreadyRegistered}
+              guestEmail={modal.confirmation.guestEmail}
               onClose={onClose}
             />
           ) : (
@@ -141,42 +147,31 @@ export default function RegistrationModal({
                   onApplyCoupon={(code) => orderQuote.applyCoupon(code)}
                   onRemoveCoupon={() => void orderQuote.removeCoupon()}
                   couponError={orderQuote.couponError}
-                  disabled={modal.inFlight || modal.view === "otp"}
+                  disabled={modal.inFlight}
                 />
               </div>
               <div className={styles.main}>
-                {modal.view === "otp" ? (
-                  <OtpVerifyStep
-                    email={modal.otp.email}
-                    isLoading={modal.otp.isLoading}
-                    error={modal.otp.error}
-                    onVerify={(code) => void modal.otp.verifyCode(code)}
-                    onResend={() => void modal.otp.resendCode()}
-                    onBack={modal.otp.backToForm}
-                  />
-                ) : (
-                  <YourInfoForm
-                    showApprovalPill={modal.showApprovalPill}
-                    isLoading={modal.isLoadingFields}
-                    loadError={modal.fieldsError}
-                    onRetry={() => void modal.retryFields()}
-                    fields={modal.currentFields}
-                    control={modal.control}
-                    errors={modal.errors}
-                    timezone={event.timezone}
-                    currentPage={modal.currentPage}
-                    maxPage={modal.maxPage}
-                    isFirstPage={modal.isFirstPage}
-                    isLastPage={modal.isLastPage}
-                    onNext={() => void modal.goToNextPage()}
-                    onBack={modal.goToPreviousPage}
-                    ctaLabel={modal.ctaLabel}
-                    ctaDisabled={modal.ctaDisabled}
-                    isBusy={modal.inFlight}
-                    onSubmit={() => void modal.submit()}
-                    formError={modal.formError}
-                  />
-                )}
+                <YourInfoForm
+                  showApprovalPill={modal.showApprovalPill}
+                  isLoading={modal.isLoadingFields}
+                  loadError={modal.fieldsError}
+                  onRetry={() => void modal.retryFields()}
+                  fields={modal.currentFields}
+                  control={modal.control}
+                  errors={modal.errors}
+                  timezone={event.timezone}
+                  currentPage={modal.currentPage}
+                  maxPage={modal.maxPage}
+                  isFirstPage={modal.isFirstPage}
+                  isLastPage={modal.isLastPage}
+                  onNext={() => void modal.goToNextPage()}
+                  onBack={modal.goToPreviousPage}
+                  ctaLabel={modal.ctaLabel}
+                  ctaDisabled={modal.ctaDisabled}
+                  isBusy={modal.inFlight}
+                  onSubmit={() => void modal.submit()}
+                  formError={modal.formError}
+                />
               </div>
             </div>
           )}
