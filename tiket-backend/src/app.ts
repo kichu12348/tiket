@@ -18,6 +18,7 @@ import templateRoutes from "./routes/template.routes";
 import paymentRoutes from "./routes/payment.routes";
 import attendeeRoutes from "./routes/attendee.routes";
 import emailRoutes from "./routes/email.routes";
+import internalRoutes from "./routes/internal.routes";
 import { closeRedisClient } from "./services/redis-lock.service";
 
 import pretty from "pino-pretty";
@@ -75,6 +76,7 @@ export function buildApp() {
   fastify.register(paymentRoutes, { prefix: "/api/payments" });
   fastify.register(attendeeRoutes, { prefix: "/api/attendees" });
   fastify.register(emailRoutes, { prefix: "/api/emails" });
+  fastify.register(internalRoutes, { prefix: "/api/internal" });
 
   fastify.setErrorHandler<FastifyError>((error, request, reply) => {
     const statusCode = error.statusCode ?? 500;

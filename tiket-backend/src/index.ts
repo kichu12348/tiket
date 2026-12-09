@@ -1,10 +1,10 @@
-import { startJobs } from "./services/jobs.service";
+import { startWorkers } from "./services/workers.service";
 import { buildApp } from "./app";
 import { connectRedis, closeRedisClient } from "./utils";
 
 const app = buildApp();
 
-startJobs(app);
+startWorkers(app);
 
 app.get("/health", () => {
   return { status: "ok", timestamp: new Date().toISOString() };

@@ -27,7 +27,13 @@
   gap: 1.5rem;
 }
 
+.coverWrap {
+  position: relative;
+  width: 100%;
+}
+
 .imageUploadBlock {
+  z-index: 1;
   width: 100%;
   aspect-ratio: 1 / 1;
   background: var(--color-soft-bg-subtle);
@@ -46,6 +52,12 @@
 .imageUploadBlock:hover {
   background: var(--color-soft-bg);
   border-color: rgba(255, 255, 255, 0.2);
+}
+
+/* Once a cover is set the image is the only thing in the block. */
+.imageUploadBlockFilled,
+.imageUploadBlockFilled:hover {
+  background: transparent;
 }
 
 .uploadedImage {

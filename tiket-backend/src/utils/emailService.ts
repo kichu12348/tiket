@@ -1,11 +1,7 @@
 import { deliverMail } from "../services/mail.service";
 import { sanitizeEmailHtml } from "./html";
 import db from "@db";
-import {
-  emailLogs,
-  emailTemplates,
-  type EmailDocumentJSON,
-} from "@db/schema";
+import { emailLogs, emailTemplates, type EmailDocumentJSON } from "@db/schema";
 import { eq } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import {
@@ -226,7 +222,10 @@ export const DEFAULT_TEMPLATES: Array<{
               },
             },
             content: [
-              { type: "text", text: "You're confirmed for {{event.title}}! 🎉" },
+              {
+                type: "text",
+                text: "You're confirmed for {{event.title}}! 🎉",
+              },
             ],
           },
           {
@@ -234,9 +233,7 @@ export const DEFAULT_TEMPLATES: Array<{
             attrs: {
               style: { color: "#4b5563", fontSize: "15px", lineHeight: "1.5" },
             },
-            content: [
-              { type: "text", text: "Hi {{attendee.name}}," },
-            ],
+            content: [{ type: "text", text: "Hi {{attendee.name}}," }],
           },
           {
             type: "paragraph",
@@ -323,9 +320,9 @@ export const DEFAULT_TEMPLATES: Array<{
           {
             type: "buttonBlock",
             attrs: {
-              href: "{{event.passUrl}}",
+              href: "{{event.infoUrl}}",
               alignment: "center",
-              label: "View Your Digital Pass & QR Code",
+              label: "View Your Registration",
               style: {
                 backgroundColor: "#000000",
                 color: "#ffffff",
@@ -335,9 +332,7 @@ export const DEFAULT_TEMPLATES: Array<{
                 fontSize: "15px",
               },
             },
-            content: [
-              { type: "text", text: "View Your Digital Pass & QR Code" },
-            ],
+            content: [{ type: "text", text: "View Your Registration" }],
           },
           {
             type: "paragraph",
@@ -387,18 +382,14 @@ export const DEFAULT_TEMPLATES: Array<{
                 fontWeight: "700",
               },
             },
-            content: [
-              { type: "text", text: "Welcome to {{event.title}}! 🎟️" },
-            ],
+            content: [{ type: "text", text: "Welcome to {{event.title}}! 🎟️" }],
           },
           {
             type: "paragraph",
             attrs: {
               style: { color: "#4b5563", fontSize: "15px", lineHeight: "1.5" },
             },
-            content: [
-              { type: "text", text: "Hi {{attendee.name}}," },
-            ],
+            content: [{ type: "text", text: "Hi {{attendee.name}}," }],
           },
           {
             type: "paragraph",
@@ -511,9 +502,7 @@ export const DEFAULT_TEMPLATES: Array<{
             attrs: {
               style: { color: "#4b5563", fontSize: "15px", lineHeight: "1.5" },
             },
-            content: [
-              { type: "text", text: "Hi {{attendee.name}}," },
-            ],
+            content: [{ type: "text", text: "Hi {{attendee.name}}," }],
           },
           {
             type: "paragraph",
@@ -521,7 +510,10 @@ export const DEFAULT_TEMPLATES: Array<{
               style: { color: "#4b5563", fontSize: "15px", lineHeight: "1.6" },
             },
             content: [
-              { type: "text", text: "You are cordially invited to join us for " },
+              {
+                type: "text",
+                text: "You are cordially invited to join us for ",
+              },
               {
                 type: "text",
                 text: "{{event.title}}",
@@ -634,9 +626,7 @@ export const DEFAULT_TEMPLATES: Array<{
             attrs: {
               style: { color: "#4b5563", fontSize: "15px", lineHeight: "1.5" },
             },
-            content: [
-              { type: "text", text: "Hi {{attendee.name}}," },
-            ],
+            content: [{ type: "text", text: "Hi {{attendee.name}}," }],
           },
           {
             type: "paragraph",
@@ -709,9 +699,7 @@ export const DEFAULT_TEMPLATES: Array<{
             attrs: {
               style: { color: "#4b5563", fontSize: "15px", lineHeight: "1.5" },
             },
-            content: [
-              { type: "text", text: "Hi {{attendee.name}}," },
-            ],
+            content: [{ type: "text", text: "Hi {{attendee.name}}," }],
           },
           {
             type: "paragraph",

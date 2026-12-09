@@ -8,8 +8,6 @@ import {
   boolean,
   integer,
   jsonb,
-  bigserial,
-  uniqueIndex,
   index,
 } from "drizzle-orm/pg-core";
 import { v7 as uuidv7 } from "uuid";
@@ -100,7 +98,6 @@ export const events = pgTable("events", {
   overbookingLimit: integer("overbooking_limit").notNull().default(0),
   platformFeeBps: integer("platform_fee_bps").notNull().default(400),
   gatewayFeeBps: integer("gateway_fee_bps").notNull().default(200),
-  version: integer("version").notNull().default(0),
   status: eventStatusEnum("status").notNull().default("draft"),
   customInsightsConfig: jsonb("custom_insights_config")
     .$type<CustomInsightWidget[]>()
@@ -175,31 +172,14 @@ export const eventHostInvitations = pgTable(
   ],
 );
 
-export const domainEvents = pgTable(
-  "domain_events",
-  {
-    id: bigserial("id", { mode: "number" }).primaryKey(),
-    eventId: uuid("event_id")
-      .references(() => events.id)
-      .notNull(),
-    version: integer("version").notNull(),
-    type: varchar("type", { length: 100 }).notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-  },
-  (table) => [
-    uniqueIndex("domain_event_version").on(table.eventId, table.version),
-  ],
-);
-
-
 export const eventBlacklist = pgTable("event_blacklist", {
   id: uuid("id").primaryKey().$defaultFn(uuidv7),
   organizationId: uuid("organization_id")
     .references(() => users.id, { onDelete: "cascade" })
     .notNull(),
-  eventId: uuid("event_id").references(() => events.id, { onDelete: "cascade" }),
+  eventId: uuid("event_id").references(() => events.id, {
+    onDelete: "cascade",
+  }),
   targetUserId: uuid("target_user_id").references(() => users.id, {
     onDelete: "cascade",
   }),
@@ -208,4 +188,3 @@ export const eventBlacklist = pgTable("event_blacklist", {
   createdBy: uuid("created_by").references(() => users.id),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
-

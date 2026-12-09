@@ -14,6 +14,7 @@ import type {
   AcceptTransferResponse,
   MyTicketsResponse,
 } from "@/types/ticket";
+import type { EventRegistration } from "@/types/registration";
 import type {
   DocumentTemplate,
   CreateTemplatePayload,
@@ -76,6 +77,16 @@ export const getTicketPass = async (
   ticketId: string,
 ): Promise<TicketPassData> => {
   const response = await api.get(API_ENDPOINTS.TICKETS.GET(ticketId));
+  return response.data;
+};
+
+// Fetch the signed-in user's registration (tickets, answers, receipts) for an event
+export const getEventRegistration = async (
+  eventId: string,
+): Promise<EventRegistration> => {
+  const response = await api.get(
+    API_ENDPOINTS.TICKETS.EVENT_REGISTRATION(eventId),
+  );
   return response.data;
 };
 

@@ -27,6 +27,8 @@ export interface RazorpayCheckoutOptions {
   currency: string;
   name: string;
   order_id: string;
+  /** Seconds after which Razorpay stops accepting payment in this checkout. */
+  timeout?: number;
   prefill: { name: string; email: string; contact?: string };
   handler: (result: RazorpayPaymentResult) => void | Promise<void>;
   modal: { ondismiss: () => void | Promise<void> };
@@ -41,6 +43,26 @@ declare global {
   interface Window {
     Razorpay?: new (options: RazorpayCheckoutOptions) => RazorpayInstance;
   }
+}
+
+const CHECKOUT_TIMEOUT_MARGIN_SECONDS = 30;
+const CHECKOUT_TIMEOUT_MIN_SECONDS = 60;
+
+/**
+ * Seconds Razorpay should keep its checkout open: the time left on the seat
+ * reservation minus a safety margin, so a payment is not started after the hold
+ * ends. Returns undefined when the order has no expiry (free or already paid).
+ */
+export function checkoutTimeoutSeconds(
+  expiresAt: string | null | undefined,
+  now: number = Date.now(),
+): number | undefined {
+  if (!expiresAt) return undefined;
+  const expiry = Date.parse(expiresAt);
+  if (Number.isNaN(expiry)) return undefined;
+  const remaining =
+    Math.floor((expiry - now) / 1000) - CHECKOUT_TIMEOUT_MARGIN_SECONDS;
+  return Math.max(remaining, CHECKOUT_TIMEOUT_MIN_SECONDS);
 }
 
 export async function cancelPendingOrder(
@@ -101,17 +123,13 @@ export async function openRazorpay(
   const amount = gatewayConfig?.amount ?? order.razorpayOrder?.amount;
   const currency = gatewayConfig?.currency ?? order.razorpayOrder?.currency;
 
-  if (
-    !keyId ||
-    !orderId ||
-    amount === undefined ||
-    !currency ||
-    !ActiveCtor
-  ) {
+  if (!keyId || !orderId || amount === undefined || !currency || !ActiveCtor) {
     throw new Error(
       "Payment initialization is pending. Refresh the order status shortly.",
     );
   }
+
+  const timeout = checkoutTimeoutSeconds(order.order.expiresAt);
 
   return new Promise((resolve, reject) => {
     let submitted = false;
@@ -121,6 +139,7 @@ export async function openRazorpay(
       currency,
       name: "Tiket",
       order_id: orderId,
+      ...(timeout === undefined ? {} : { timeout }),
       prefill: {
         name: user.name,
         email: user.email,

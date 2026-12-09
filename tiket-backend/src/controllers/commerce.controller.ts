@@ -34,6 +34,7 @@ import {
 import { commandKey } from "../services/checkout.service";
 import { requestRefund, type RefundCommand } from "../services/refund.service";
 import { enqueueOrderEmail } from "../services/notifications.service";
+import { getVersion } from "../services/version.service";
 import { fromPaise, toPaise } from "../utils/money";
 
 type EventRequest = FastifyRequest<{ Params: { eventId: string } }>;
@@ -1065,10 +1066,7 @@ export async function getAvailability(
         (!code.startsAt || code.startsAt <= new Date()) &&
         (!code.endsAt || code.endsAt > new Date()),
     );
-    const [version] = await tx
-      .select({ version: events.version })
-      .from(events)
-      .where(eq(events.id, event.id));
+    const version = await getVersion(event.id);
 
     const poolAllocated = new Map<string, number>();
     const poolCapacities = new Map<string, number>();
@@ -1088,7 +1086,7 @@ export async function getAvailability(
     }
 
     return {
-      version: version!.version,
+      version,
       remaining: eventRemaining,
       serverTime: new Date().toISOString(),
       hasCoupons: await hasUsableCoupons(tx, event.id),

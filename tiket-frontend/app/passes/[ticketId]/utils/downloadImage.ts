@@ -42,7 +42,11 @@ function wrapTextLines(
     let current = "";
     for (const word of words) {
       const candidate = current ? `${current} ${word}` : word;
-      if (maxWidth > 0 && ctx.measureText(candidate).width > maxWidth && current) {
+      if (
+        maxWidth > 0 &&
+        ctx.measureText(candidate).width > maxWidth &&
+        current
+      ) {
         lines.push(current);
         current = word;
       } else {
@@ -259,6 +263,8 @@ export const downloadImg = async (
         quality: 1,
         pixelRatio: 2,
         cacheBust: true,
+        // The pass card is translucent, so give the PNG a solid backdrop.
+        backgroundColor: "#121316",
         style: {
           transform: "scale(1)",
         },

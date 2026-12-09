@@ -240,6 +240,7 @@ describe("Standard Razorpay Gateway, Refunds & Custodial Ledger Guards", () => {
             }),
           }),
         }),
+        execute: async () => [],
       } as unknown as Transaction;
 
       const result = await queueRefund(
@@ -347,6 +348,7 @@ describe("Standard Razorpay Gateway, Refunds & Custodial Ledger Guards", () => {
             }),
           }),
         }),
+        execute: async () => [],
       } as unknown as Transaction;
 
       const result = await queueRefund(

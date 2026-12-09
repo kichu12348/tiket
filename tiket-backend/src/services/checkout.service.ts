@@ -34,7 +34,6 @@ import { priceCart, pricingPolicy } from "./pricing.service";
 import { enqueueOrderEmail } from "./notifications.service";
 import { gateway } from "./gateway.service";
 import { withRedisLock } from "./redis-lock.service";
-import { publishEventChange } from "./realtime.service";
 
 export interface CheckoutBody {
   eventId: string;
@@ -370,6 +369,10 @@ export async function createCheckout(
                 couponId: result.coupon?.id,
                 pricingPolicy: result.policy,
                 expiresAt: isFree ? null : sql`now() + interval '12 minutes'`,
+                // First backup check for a lost payment: 5 minutes after the hold ends.
+                nextReconcileAt: isFree
+                  ? null
+                  : sql`now() + interval '17 minutes'`,
                 initializationState: isFree ? "ready" : "new",
               })
               .returning();
@@ -417,18 +420,19 @@ export async function createCheckout(
                 maxTransfers: tier.maxTransfers,
                 passFeeToCustomer: tier.passFeeToCustomer,
               },
-            });            if (isFree)
+            });
+            if (isFree)
               await enqueueOrderEmail(
                 tx,
                 order.id,
                 needsApproval ? "pending" : "confirmation",
               );
-            const newVersion = await emitEvent(
+            await emitEvent(
               tx,
               order.eventId,
               isFree ? "registration.changed" : "availability.changed",
             );
-            return { order, version: newVersion };
+            return order;
           });
         },
         {
@@ -445,20 +449,7 @@ export async function createCheckout(
     },
   );
 
-  if (
-    checkoutResult &&
-    typeof checkoutResult === "object" &&
-    "version" in checkoutResult &&
-    "order" in checkoutResult
-  ) {
-    const res = checkoutResult as {
-      order: typeof orders.$inferSelect;
-      version: number;
-    };
-    void publishEventChange(res.order.eventId, res.version);
-    return res.order;
-  }
-  return checkoutResult as typeof orders.$inferSelect;
+  return checkoutResult;
 }
 export async function initializeGatewayOrder(orderId: string) {
   const [claimed] = await db

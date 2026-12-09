@@ -117,6 +117,145 @@ export const getTicketPassSchema = {
   },
 };
 
+const registrationLocationSchema = {
+  type: "object",
+  properties: {
+    type: { type: "string" },
+    details: {
+      type: ["object", "null"],
+      properties: {
+        name: { type: ["string", "null"] },
+        address: { type: ["string", "null"] },
+        city: { type: ["string", "null"] },
+        state: { type: ["string", "null"] },
+        country: { type: ["string", "null"] },
+        link: { type: ["string", "null"] },
+        placeId: { type: ["string", "null"] },
+        lat: { type: ["number", "null"] },
+        lng: { type: ["number", "null"] },
+      },
+    },
+  },
+};
+
+const registrationTicketSchema = {
+  type: "object",
+  properties: {
+    id: { type: "string" },
+    orderId: { type: "string" },
+    ticketTypeName: { type: "string" },
+    code: { type: "string" },
+    holderName: { type: "string" },
+    status: { type: "string" },
+    checkedInAt: { type: ["string", "null"] },
+    pendingTransferTo: { type: ["string", "null"] },
+    refundRequest: {
+      type: ["object", "null"],
+      properties: {
+        id: { type: "string" },
+        status: { type: "string" },
+        amountPaise: { type: "integer" },
+        createdAt: { type: "string" },
+      },
+    },
+    responses: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          fieldId: { type: "string" },
+          label: { type: "string" },
+          value: { type: "string" },
+        },
+      },
+    },
+  },
+};
+
+const receiptLineItemSchema = {
+  type: "object",
+  properties: {
+    ticketId: { type: "string" },
+    name: { type: "string" },
+    unitPricePaise: { type: "integer" },
+    discountPaise: { type: "integer" },
+    taxPaise: { type: "integer" },
+    platformFeePaise: { type: "integer" },
+    feeTaxPaise: { type: "integer" },
+    gatewayFeePaise: { type: "integer" },
+    totalPaise: { type: "integer" },
+  },
+};
+
+const registrationOrderSchema = {
+  type: "object",
+  properties: {
+    id: { type: "string" },
+    reference: { type: "string" },
+    createdAt: { type: "string" },
+    registrationStatus: { type: "string" },
+    paymentStatus: { type: "string" },
+    isFree: { type: "boolean" },
+    currency: { type: "string" },
+    paymentProvider: { type: ["string", "null"] },
+    transactionId: { type: ["string", "null"] },
+    paidAt: { type: ["string", "null"] },
+    couponCode: { type: ["string", "null"] },
+    items: { type: "array", items: receiptLineItemSchema },
+    totals: {
+      type: "object",
+      properties: {
+        subtotalPaise: { type: "integer" },
+        discountPaise: { type: "integer" },
+        taxPaise: { type: "integer" },
+        feesPaise: { type: "integer" },
+        totalPaise: { type: "integer" },
+        refundedPaise: { type: "integer" },
+        netPaidPaise: { type: "integer" },
+      },
+    },
+    refunds: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          amountPaise: { type: "integer" },
+          status: { type: "string" },
+          createdAt: { type: "string" },
+          providerRefundId: { type: ["string", "null"] },
+        },
+      },
+    },
+  },
+};
+
+export const getEventRegistrationSchema = {
+  schema: {
+    params: {
+      type: "object",
+      required: ["eventId"],
+      properties: { eventId: { type: "string", format: "uuid" } },
+    },
+    response: {
+      200: {
+        type: "object",
+        properties: {
+          eventId: { type: "string" },
+          status: { type: "string" },
+          location: registrationLocationSchema,
+          tickets: { type: "array", items: registrationTicketSchema },
+          orders: { type: "array", items: registrationOrderSchema },
+        },
+      },
+      400: errorResponseSchema,
+      401: errorResponseSchema,
+      404: errorResponseSchema,
+      500: errorResponseSchema,
+    },
+  },
+};
+
 export const initiateTransferSchema = {
   schema: {
     params: {

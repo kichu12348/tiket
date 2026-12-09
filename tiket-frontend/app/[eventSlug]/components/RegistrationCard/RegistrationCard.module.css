@@ -55,6 +55,21 @@
   background: var(--btn-primary-bg-hover);
 }
 
+.secondaryBtn {
+  width: 100%;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--color-soft-bg);
+  color: var(--color-text-soft);
+  font-size: 0.9375rem;
+  font-weight: var(--font-weight-medium);
+  transition: background 0.2s ease;
+}
+
+.secondaryBtn:hover {
+  background: var(--color-soft-bg-hover);
+}
+
 .joinBtn:disabled {
   background: var(--color-soft-bg);
   color: var(--color-text-soft);

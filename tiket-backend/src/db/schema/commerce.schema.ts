@@ -100,6 +100,9 @@ export const orders = pgTable(
       }>()
       .notNull(),
     lastReconciledAt: timestamp("last_reconciled_at", { withTimezone: true }),
+    // Durable backup-check schedule for payments whose webhook never arrived.
+    nextReconcileAt: timestamp("next_reconcile_at", { withTimezone: true }),
+    reconcileAttempts: integer("reconcile_attempts").notNull().default(0),
     paymentId: varchar("payment_id", { length: 255 }).unique(),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -112,6 +115,11 @@ export const orders = pgTable(
     ),
     uniqueIndex("order_gateway_id").on(table.paymentIntentId),
     index("order_expiry").on(table.reservationState, table.expiresAt),
+    index("order_next_reconcile")
+      .on(table.nextReconcileAt)
+      .where(
+        sql`${table.paymentId} is null and ${table.nextReconcileAt} is not null`,
+      ),
     check("order_total_nonnegative", sql`${table.totalPaise} >= 0`),
     check(
       "order_reservation_state",

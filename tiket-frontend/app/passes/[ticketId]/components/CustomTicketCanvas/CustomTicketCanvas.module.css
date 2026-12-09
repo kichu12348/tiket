@@ -12,7 +12,6 @@
   left: 0;
   transform-origin: top left;
   overflow: hidden;
-  background-color: var(--surface-base, #1c1c1e);
 }
 
 .canvasBackground {

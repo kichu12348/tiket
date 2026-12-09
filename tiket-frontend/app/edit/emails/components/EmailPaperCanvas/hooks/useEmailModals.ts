@@ -7,8 +7,8 @@ export function useEmailModals(editor: Editor | null) {
 
   // CTA Modal State
   const [isCtaModalOpen, setIsCtaModalOpen] = useState(false);
-  const [ctaLabel, setCtaLabel] = useState("View Your Digital Pass");
-  const [ctaUrl, setCtaUrl] = useState("{{event.passUrl}}");
+  const [ctaLabel, setCtaLabel] = useState("View Your Registration");
+  const [ctaUrl, setCtaUrl] = useState("{{event.infoUrl}}");
 
   // Link Modal State
   const [isLinkModalOpen, setIsLinkModalOpen] = useState(false);

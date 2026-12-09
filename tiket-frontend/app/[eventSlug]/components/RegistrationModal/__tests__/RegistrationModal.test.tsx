@@ -1,5 +1,14 @@
 import "@/happydom";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  test,
+} from "bun:test";
 import { AxiosError } from "axios";
 import {
   act,
@@ -51,7 +60,9 @@ afterEach(() => {
   localStorage.clear();
 });
 
-async function openModal(label: RegExp | string = /^(Register|Get Ticket|Request to Join)$/) {
+async function openModal(
+  label: RegExp | string = /^(Register|Get Ticket|Request to Join)$/,
+) {
   fireEvent.click(screen.getByRole("button", { name: label }));
   return screen.findByRole("dialog");
 }
@@ -66,10 +77,16 @@ async function fillGuestDetails(dialog: HTMLElement) {
 }
 
 function badRequest(message: string, status = 400) {
-  return new AxiosError("Request failed", "ERR_BAD_REQUEST", undefined, undefined, {
-    status,
-    data: { error: message },
-  } as never);
+  return new AxiosError(
+    "Request failed",
+    "ERR_BAD_REQUEST",
+    undefined,
+    undefined,
+    {
+      status,
+      data: { error: message },
+    } as never,
+  );
 }
 
 describe("RegistrationCard opens the registration portal", () => {
@@ -94,7 +111,9 @@ describe("RegistrationCard opens the registration portal", () => {
 
     const root = screen.getByTestId("registration-modal-root");
     expect(root.parentElement).toBe(document.body);
-    expect(dialog.closest("[data-testid='registration-modal-root']")).toBe(root);
+    expect(dialog.closest("[data-testid='registration-modal-root']")).toBe(
+      root,
+    );
     const brand = generateBrandTheme(event.theme.color);
     expect(root.style.getPropertyValue("--brand-bg-color")).toBe(
       brand["--brand-bg-color"],
@@ -104,7 +123,9 @@ describe("RegistrationCard opens the registration portal", () => {
     );
     expect(root.style.fontFamily).toContain("Poppins");
     expect(testRouterState.navigate).not.toHaveBeenCalled();
-    expect(api.getSpy).toHaveBeenCalledWith(API_ENDPOINTS.FORMS.GET_ALL(event.id));
+    expect(api.getSpy).toHaveBeenCalledWith(
+      API_ENDPOINTS.FORMS.GET_ALL(event.id),
+    );
   });
 
   test("shows a skeleton while the form fields load", async () => {
@@ -223,7 +244,9 @@ describe("ticket switcher in the summary panel", () => {
     const dialog = await openModal();
     expect(within(dialog).getByText("Ticket")).toBeInTheDocument();
     expect(within(dialog).getByText("Workshop")).toBeInTheDocument();
-    expect(within(dialog).queryByRole("button", { name: /^Ticket/ })).toBeNull();
+    expect(
+      within(dialog).queryByRole("button", { name: /^Ticket/ }),
+    ).toBeNull();
     expect(within(dialog).queryByRole("radiogroup")).toBeNull();
     expect(
       await within(dialog).findByRole("button", { name: "Pay ₹200.00" }),
@@ -245,10 +268,15 @@ describe("ticket switcher in the summary panel", () => {
     ).toBeEnabled();
     expect(api.postSpy).toHaveBeenCalledWith(
       API_ENDPOINTS.ORDERS.QUOTE,
-      expect.objectContaining({ eventId: event.id, ticketTypeId: workshopTier.id }),
+      expect.objectContaining({
+        eventId: event.id,
+        ticketTypeId: workshopTier.id,
+      }),
     );
 
-    fireEvent.click(within(dialog).getByRole("button", { name: /Ticket.*Workshop/ }));
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: /Ticket.*Workshop/ }),
+    );
     expect(within(dialog).getByRole("radiogroup")).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("radio", { name: /Pro Pass/ }));
 
@@ -275,8 +303,9 @@ describe("ticket switcher in the summary panel", () => {
     const dialog = await openModal();
     await within(dialog).findByRole("button", { name: "Pay ₹200.00" });
     const quotes = () =>
-      api!.postSpy.mock.calls.filter(([url]) => url === API_ENDPOINTS.ORDERS.QUOTE)
-        .length;
+      api!.postSpy.mock.calls.filter(
+        ([url]) => url === API_ENDPOINTS.ORDERS.QUOTE,
+      ).length;
     const before = quotes();
     fireEvent.change(within(dialog).getByLabelText(/Full Name/), {
       target: { value: "P" },
@@ -294,7 +323,10 @@ describe("coupons", () => {
       tiers: [workshopTier],
       quote: (payload) => {
         if (payload.code === "SAVE50") {
-          return buildQuote(workshopTier, { code: "SAVE50", discountPaise: 5000 });
+          return buildQuote(workshopTier, {
+            code: "SAVE50",
+            discountPaise: 5000,
+          });
         }
         if (payload.code === "EXPIRED") throw badRequest("Coupon has expired");
         return buildQuote(workshopTier);
@@ -313,14 +345,18 @@ describe("coupons", () => {
     );
     const dialog = await openModal();
     await within(dialog).findByText("Subtotal");
-    const trigger = within(dialog).getByRole("button", { name: "Add a coupon" });
+    const trigger = within(dialog).getByRole("button", {
+      name: "Add a coupon",
+    });
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(trigger);
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
     expect(within(dialog).getByLabelText("Coupon code")).toBeInTheDocument();
     fireEvent.click(trigger);
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
-    await waitFor(() => expect(within(dialog).queryByLabelText("Coupon code")).toBeNull());
+    await waitFor(() =>
+      expect(within(dialog).queryByLabelText("Coupon code")).toBeNull(),
+    );
   });
   test("Add a coupon reveals the input and applies the server discount", async () => {
     api = couponApi();
@@ -335,7 +371,9 @@ describe("coupons", () => {
     await within(dialog).findByText("Subtotal");
     expect(within(dialog).queryByLabelText("Coupon code")).toBeNull();
 
-    fireEvent.click(within(dialog).getByRole("button", { name: "Add a coupon" }));
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Add a coupon" }),
+    );
     fireEvent.change(within(dialog).getByLabelText("Coupon code"), {
       target: { value: "SAVE50" },
     });
@@ -348,11 +386,18 @@ describe("coupons", () => {
     ).toBeEnabled();
     expect(api.postSpy).toHaveBeenCalledWith(
       API_ENDPOINTS.ORDERS.QUOTE,
-      expect.objectContaining({ code: "SAVE50", ticketTypeId: workshopTier.id }),
+      expect.objectContaining({
+        code: "SAVE50",
+        ticketTypeId: workshopTier.id,
+      }),
     );
-    expect(within(dialog).queryByRole("button", { name: "Add a coupon" })).toBeNull();
+    expect(
+      within(dialog).queryByRole("button", { name: "Add a coupon" }),
+    ).toBeNull();
 
-    fireEvent.click(within(dialog).getByRole("button", { name: "Remove coupon" }));
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Remove coupon" }),
+    );
     expect(
       await within(dialog).findByRole("button", { name: "Pay ₹200.00" }),
     ).toBeEnabled();
@@ -372,7 +417,9 @@ describe("coupons", () => {
     );
     const dialog = await openModal();
     await within(dialog).findByText("Subtotal");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Add a coupon" }));
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Add a coupon" }),
+    );
     fireEvent.change(within(dialog).getByLabelText("Coupon code"), {
       target: { value: "EXPIRED" },
     });
@@ -396,7 +443,9 @@ describe("coupons", () => {
     );
     const dialog = await openModal();
     await within(dialog).findByText("Subtotal");
-    expect(within(dialog).queryByRole("button", { name: "Add a coupon" })).toBeNull();
+    expect(
+      within(dialog).queryByRole("button", { name: "Add a coupon" }),
+    ).toBeNull();
     expect(within(dialog).queryByLabelText("Coupon code")).toBeNull();
   });
   test("free tickets show no pricing or coupon area", async () => {
@@ -411,7 +460,9 @@ describe("coupons", () => {
     const dialog = await openModal();
     await within(dialog).findByLabelText(/Full Name/);
     expect(within(dialog).queryByText("Subtotal")).toBeNull();
-    expect(within(dialog).queryByRole("button", { name: "Add a coupon" })).toBeNull();
+    expect(
+      within(dialog).queryByRole("button", { name: "Add a coupon" }),
+    ).toBeNull();
     expect(api.postSpy).not.toHaveBeenCalledWith(
       API_ENDPOINTS.ORDERS.QUOTE,
       expect.anything(),
@@ -456,23 +507,32 @@ describe("guest registration without a login", () => {
         guest: { name: "Priya Sharma", email: "priya@example.com" },
       },
       expect.objectContaining({
-        headers: expect.objectContaining({ "Idempotency-Key": expect.any(String) }),
+        headers: expect.objectContaining({
+          "Idempotency-Key": expect.any(String),
+        }),
       }),
     );
     // Their ticket sits behind sign in, so the modal offers no pass link.
-    expect(within(dialog).queryByRole("link", { name: "View Entry Pass" })).toBeNull();
+    expect(
+      within(dialog).queryByRole("link", { name: "View Entry Pass" }),
+    ).toBeNull();
     // The status lookup that follows uses the order token, not a login.
-    expect(api.getSpy).toHaveBeenCalledWith(
-      API_ENDPOINTS.ORDERS.GET("ord-1"),
-      { headers: { [ORDER_TOKEN_HEADER]: "tok-guest" } },
-    );
+    expect(api.getSpy).toHaveBeenCalledWith(API_ENDPOINTS.ORDERS.GET("ord-1"), {
+      headers: { [ORDER_TOKEN_HEADER]: "tok-guest" },
+    });
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    const signIn = screen.getByRole("link", { name: "Sign in to view your ticket" });
+    const signIn = screen.getByRole("link", {
+      name: "Sign in to view your ticket",
+    });
     expect(signIn.getAttribute("href")).toContain("/signin");
     expect(screen.queryByRole("button", { name: "Register" })).toBeNull();
-    expect(JSON.parse(localStorage.getItem(getRegistrationMarkerKey(event.id)) ?? "")).toMatchObject({
+    expect(
+      JSON.parse(
+        localStorage.getItem(getRegistrationMarkerKey(event.id)) ?? "",
+      ),
+    ).toMatchObject({
       id: "ord-1",
       status: "completed",
       ticketId: "tkt-1",
@@ -566,9 +626,13 @@ describe("guest registration without a login", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Register" }));
 
     expect(
-      await within(dialog).findByText("You are already registered for this event."),
+      await within(dialog).findByText(
+        "You are already registered for this event.",
+      ),
     ).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Register" })).toBeEnabled();
+    expect(
+      within(dialog).getByRole("button", { name: "Register" }),
+    ).toBeEnabled();
   });
 
   test("remembers a past guest registration in this browser", async () => {
@@ -587,9 +651,14 @@ describe("guest registration without a login", () => {
         availability={availability([freeTier])}
       />,
     );
-    expect(
-      await screen.findByRole("link", { name: "Sign in to view your ticket" }),
-    ).toBeInTheDocument();
+    const signIn = await screen.findByRole("link", {
+      name: "Sign in to view your ticket",
+    });
+    // After signing in they land on their registration page.
+    expect(signIn).toHaveAttribute(
+      "href",
+      `/signin?redirect=${encodeURIComponent(`/${event.slug}/info`)}`,
+    );
     expect(screen.queryByRole("button", { name: "Register" })).toBeNull();
     // A guest with no order token never asks the server for an order.
     expect(api.getSpy).not.toHaveBeenCalledWith(
@@ -671,10 +740,16 @@ describe("signed-in registration", () => {
     expect(
       await within(dialog).findByText("Pending organizer approval"),
     ).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Request to Join" }));
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Request to Join" }),
+    );
 
-    expect(await within(dialog).findByText("Pending Approval")).toBeInTheDocument();
-    expect(within(dialog).queryByRole("link", { name: "View Entry Pass" })).toBeNull();
+    expect(
+      await within(dialog).findByText("Pending Approval"),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole("link", { name: "View Entry Pass" }),
+    ).toBeNull();
   });
 });
 
@@ -716,7 +791,9 @@ describe("saved form answers", () => {
       />,
     );
     const reopened = await openModal();
-    expect(await within(reopened).findByLabelText(/Full Name/)).toHaveValue("Asha");
+    expect(await within(reopened).findByLabelText(/Full Name/)).toHaveValue(
+      "Asha",
+    );
     expect(within(reopened).getByLabelText(/Email Address/)).toHaveValue(
       "asha@example.com",
     );
@@ -741,7 +818,8 @@ describe("saved form answers", () => {
     ).toBeInTheDocument();
     expect(localStorage.getItem(draftKey)).toBeNull();
   });
-});describe("dynamic form fields", () => {
+});
+describe("dynamic form fields", () => {
   const experience: FormField = formField({
     id: "field-experience",
     name: "experience",
@@ -772,9 +850,13 @@ describe("saved form answers", () => {
       />,
     );
     const dialog = await openModal();
-    expect(await within(dialog).findByLabelText(/Workshop Experience/)).toBeInTheDocument();
+    expect(
+      await within(dialog).findByLabelText(/Workshop Experience/),
+    ).toBeInTheDocument();
 
-    const pay = await within(dialog).findByRole("button", { name: "Pay ₹200.00" });
+    const pay = await within(dialog).findByRole("button", {
+      name: "Pay ₹200.00",
+    });
     await waitFor(() => expect(pay).toBeEnabled());
     fireEvent.click(pay);
     expect(
@@ -786,7 +868,9 @@ describe("saved form answers", () => {
       expect.anything(),
     );
 
-    fireEvent.click(within(dialog).getByRole("button", { name: /Ticket.*Workshop/ }));
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: /Ticket.*Workshop/ }),
+    );
     fireEvent.click(within(dialog).getByRole("radio", { name: /Pro Pass/ }));
     await waitFor(() =>
       expect(within(dialog).queryByLabelText(/Workshop Experience/)).toBeNull(),
@@ -808,26 +892,38 @@ describe("saved form answers", () => {
       );
       const dialog = await openModal();
       const input = await within(dialog).findByLabelText(/Workshop Experience/);
-      const pay = await within(dialog).findByRole("button", { name: "Pay ₹200.00" });
+      const pay = await within(dialog).findByRole("button", {
+        name: "Pay ₹200.00",
+      });
       await waitFor(() => expect(pay).toBeEnabled());
       expect(input).not.toHaveAttribute("aria-invalid", "true");
       fireEvent.click(pay);
-      await waitFor(() => expect(input).toHaveAttribute("aria-invalid", "true"));
+      await waitFor(() =>
+        expect(input).toHaveAttribute("aria-invalid", "true"),
+      );
       expect(scrollSpy).toHaveBeenCalledTimes(1);
-      expect(scrollSpy).toHaveBeenCalledWith({ behavior: "smooth", block: "center" });
+      expect(scrollSpy).toHaveBeenCalledWith({
+        behavior: "smooth",
+        block: "center",
+      });
       const group = dialog.querySelector('[data-field-id="field-experience"]');
       expect(scrollSpy.mock.contexts[0]).toBe(group);
       fireEvent.change(input, { target: { value: "Beginner" } });
-      await waitFor(() => expect(input).not.toHaveAttribute("aria-invalid", "true"));
+      await waitFor(() =>
+        expect(input).not.toHaveAttribute("aria-invalid", "true"),
+      );
       fireEvent.change(input, { target: { value: "" } });
       expect(input).not.toHaveAttribute("aria-invalid", "true");
       fireEvent.click(pay);
-      await waitFor(() => expect(input).toHaveAttribute("aria-invalid", "true"));
+      await waitFor(() =>
+        expect(input).toHaveAttribute("aria-invalid", "true"),
+      );
       expect(scrollSpy).toHaveBeenCalledTimes(2);
     } finally {
       HTMLElement.prototype.scrollIntoView = original;
     }
-  });  test("validates a field when it loses focus, and only that field", async () => {
+  });
+  test("validates a field when it loses focus, and only that field", async () => {
     api = installApi({ formFields: [...baseFields, experience] });
     render(
       <RegistrationCard
@@ -873,7 +969,9 @@ describe("saved form answers", () => {
     expect(
       await within(dialog).findByText("Phone number is too short"),
     ).toBeInTheDocument();
-    const pay = await within(dialog).findByRole("button", { name: "Pay ₹200.00" });
+    const pay = await within(dialog).findByRole("button", {
+      name: "Pay ₹200.00",
+    });
     await waitFor(() => expect(pay).toBeEnabled());
     fireEvent.click(pay);
     expect(
@@ -886,7 +984,8 @@ describe("saved form answers", () => {
     );
     fireEvent.change(input, { target: { value: "9876543210" } });
     expect(within(dialog).queryByText("Phone number is too short")).toBeNull();
-  });  test("paginates only when a later page has visible fields", async () => {
+  });
+  test("paginates only when a later page has visible fields", async () => {
     const pageTwo = formField({
       id: "field-company",
       name: "company",
@@ -895,7 +994,10 @@ describe("saved form answers", () => {
       isRequired: true,
       sortOrder: 3,
     });
-    api = installApi({ tiers: [freeTier], formFields: [...baseFields, pageTwo] });
+    api = installApi({
+      tiers: [freeTier],
+      formFields: [...baseFields, pageTwo],
+    });
     render(
       <RegistrationCard
         event={event}
@@ -905,7 +1007,9 @@ describe("saved form answers", () => {
     );
     const dialog = await openModal();
     await within(dialog).findByLabelText(/Full Name/);
-    expect(within(dialog).queryByRole("button", { name: "Register" })).toBeNull();
+    expect(
+      within(dialog).queryByRole("button", { name: "Register" }),
+    ).toBeNull();
     expect(within(dialog).queryByRole("button", { name: "Back" })).toBeNull();
 
     const nextButton = within(dialog).getByRole("button", { name: /Next/ });
@@ -950,8 +1054,12 @@ describe("saved form answers", () => {
       />,
     );
     const dialog = await openModal();
-    expect(await within(dialog).findByText("Form unavailable")).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText("Form unavailable"),
+    ).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Retry" }));
-    expect(await within(dialog).findByLabelText(/Full Name/)).toBeInTheDocument();
+    expect(
+      await within(dialog).findByLabelText(/Full Name/),
+    ).toBeInTheDocument();
   });
 });

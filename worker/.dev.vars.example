@@ -1,0 +1,5 @@
+# Copy to .dev.vars for local development. .dev.vars is gitignored.
+# Backend route the cron calls. The dev backend listens on port 5000.
+SWEEP_URL=http://127.0.0.1:5000/api/internal/sweep
+# Must equal CRON_SECRET in tiket-backend/.env
+CRON_SECRET=dev-cron-secret-change-me

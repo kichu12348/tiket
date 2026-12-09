@@ -79,19 +79,6 @@
   position: relative;
 }
 
-.posterGlow {
-  position: absolute;
-  top: 4px;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: blur(20px);
-  opacity: 0.3;
-  z-index: 0;
-  transform: scale(0.98);
-}
-
 .posterImage {
   width: 100%;
   height: 100%;
@@ -99,7 +86,6 @@
   border-radius: var(--radius-sm);
   position: relative;
   z-index: 1;
-  background: var(--brand-80-translucent);
 }
 
 /* Social & Community Links */

@@ -20,6 +20,7 @@ import { buildGoogleCalendarUrl, buildIcsContent } from "@/lib/calendar";
 import RegistrationCard from "./components/RegistrationCard";
 import EventLocation from "./components/EventLocation";
 import HostedBy from "./components/HostedBy";
+import CoverGlow from "@/components/CoverGlow";
 import { generateBrandTheme } from "@/lib/color";
 
 const routeApi = getRouteApi("/$eventSlug/");
@@ -139,12 +140,7 @@ export default function EventPage() {
           <div className={styles.leftColumn}>
             <div className={styles.posterWrapper}>
               {event.coverImage && (
-                <img
-                  src={getImageUrl(event.coverImage)}
-                  alt=""
-                  className={styles.posterGlow}
-                  aria-hidden="true"
-                />
+                <CoverGlow src={getImageUrl(event.coverImage)} />
               )}
               {event.coverImage ? (
                 <img

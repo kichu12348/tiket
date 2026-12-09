@@ -1,10 +1,15 @@
 import { getEnv } from "@/lib/env";
 
-export const API_URL = getEnv("API_URL", "NEXT_PUBLIC_API_URL") || "http://localhost:5000";
-export const CDN_URL = getEnv("CDN_URL", "NEXT_PUBLIC_CDN_URL") || "http://localhost:5000";
+export const API_URL =
+  getEnv("API_URL", "NEXT_PUBLIC_API_URL") || "http://localhost:5000";
+export const CDN_URL =
+  getEnv("CDN_URL", "NEXT_PUBLIC_CDN_URL") || "http://localhost:5000";
 
 //MAPS
-export const GOOGLE_MAPS_API_KEY = getEnv("GOOGLE_MAPS_API_KEY", "NEXT_PUBLIC_GOOGLE_MAPS_API_KEY");
+export const GOOGLE_MAPS_API_KEY = getEnv(
+  "GOOGLE_MAPS_API_KEY",
+  "NEXT_PUBLIC_GOOGLE_MAPS_API_KEY",
+);
 export const MAP_ID = getEnv("MAP_ID", "NEXT_PUBLIC_MAP_ID");
 
 //constants
@@ -98,6 +103,8 @@ export const API_ENDPOINTS = {
   },
   TICKETS: {
     ME: "/api/tickets/me",
+    EVENT_REGISTRATION: (eventId: string) =>
+      `/api/tickets/event/${eventId}/registration`,
     GET: (ticketId: string) => `/api/tickets/${ticketId}`,
     TRANSFER: (ticketId: string) => `/api/tickets/${ticketId}/transfer`,
     ACCEPT_TRANSFER: (transferId: string) =>
@@ -200,11 +207,10 @@ export const getImageUrl = (filename: string, options?: ImageSrcOptions) => {
   ) {
     return filename;
   }
-  const base = (
-    CDN_URL ||
-    API_URL ||
-    "http://localhost:5000"
-  ).replace(/\/$/, "");
+  const base = (CDN_URL || API_URL || "http://localhost:5000").replace(
+    /\/$/,
+    "",
+  );
 
   const cleanFilename = filename.replace(/^\/+/, "");
 

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createHmac, randomUUID } from "node:crypto";
 import { WebSocket as WebSocketClient } from "ws";
-import db from "../src/db";
+import db, { sqlClient } from "../src/db";
 import {
   coupons,
   events,
@@ -41,7 +41,13 @@ import {
   webhookInbox,
   orderItems,
 } from "../src/db/schema";
-import { cleanupExpiredHolds } from "../src/services/inventory.service";
+import {
+  cleanupExpiredHolds,
+  emitEvent,
+  EVENT_CHANGED_CHANNEL,
+} from "../src/services/inventory.service";
+import { startWorkers } from "../src/services/workers.service";
+import { getVersion } from "../src/services/version.service";
 import { reconcilePayments } from "../src/services/payment-lifecycle.service";
 
 const integration =
@@ -661,15 +667,13 @@ integration("commerce against PostgreSQL", () => {
       notes: {},
     };
     const id = randomUUID();
-    await db
-      .insert(webhookInbox)
-      .values({
-        id,
-        payload: {
-          event: "refund.processed",
-          payload: { refund: { entity: refund } },
-        },
-      });
+    await db.insert(webhookInbox).values({
+      id,
+      payload: {
+        event: "refund.processed",
+        payload: { refund: { entity: refund } },
+      },
+    });
     await processInbox();
     expect(
       (await db.select().from(webhookInbox).where(eq(webhookInbox.id, id)))[0]
@@ -700,11 +704,20 @@ integration("commerce against PostgreSQL", () => {
     ]);
     await processRefunds();
     const status = await checkoutStatus(order.id, buyer);
-    expect(status.order?.reservationState).toBe("released");
-    expect(status.tickets[0]?.status).toBe("refunded");
-    expect(
-      (await createCheckout(f.body, stranger, randomUUID())).reservationState,
-    ).toBe("held");
+    // Either the buyer cancelled first (refund) or the hold expired first and the
+    // late payment was honoured. Both are valid; overselling is not.
+    if (status.order?.reservationState === "confirmed") {
+      expect(status.tickets[0]?.status).toBe("active");
+      await expect(
+        createCheckout(f.body, stranger, randomUUID()),
+      ).rejects.toMatchObject({ statusCode: 409 });
+    } else {
+      expect(status.order?.reservationState).toBe("released");
+      expect(status.tickets[0]?.status).toBe("refunded");
+      expect(
+        (await createCheckout(f.body, stranger, randomUUID())).reservationState,
+      ).toBe("held");
+    }
   });
   test("authorized payments do not issue tickets; reconciliation repairs a lost callback", async () => {
     const f = await fixture();
@@ -724,10 +737,129 @@ integration("commerce against PostgreSQL", () => {
       "pending",
     );
     payments.set(payment.id, { ...payment, status: "captured" });
-    await reconcilePayments();
+    // Not due yet: the first backup check is scheduled after the hold ends.
+    expect((await reconcilePayments()).recovered).toBe(0);
+    expect((await checkoutStatus(order.id, buyer)).tickets[0]?.status).toBe(
+      "pending",
+    );
+    await db
+      .update(orders)
+      .set({ nextReconcileAt: new Date(Date.now() - 1000) })
+      .where(eq(orders.id, order.id));
+    expect((await reconcilePayments()).recovered).toBe(1);
     expect((await checkoutStatus(order.id, buyer)).tickets[0]?.status).toBe(
       "active",
     );
+  });
+  test("workers wake on committed rows and bump the version when an event changes", async () => {
+    const workerApp = buildApp();
+    startWorkers(workerApp);
+    const waitUntil = async (check: () => Promise<boolean>) => {
+      for (let i = 0; i < 60; i++) {
+        if (await check()) return true;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      return false;
+    };
+    try {
+      // An "ignored" webhook has no side effects, so only the wake-up is observed.
+      const id = `evt_${randomUUID()}`;
+      await db
+        .insert(webhookInbox)
+        .values({ id, payload: { kind: "ignored" } });
+      expect(
+        await waitUntil(
+          async () =>
+            (
+              await db
+                .select()
+                .from(webhookInbox)
+                .where(eq(webhookInbox.id, id))
+            )[0]?.processedAt != null,
+        ),
+      ).toBe(true);
+
+      const f = await fixture("0.00");
+      const before = await getVersion(f.event.id);
+      // The listener may still be connecting; announce until it hears one.
+      expect(
+        await waitUntil(async () => {
+          await db.transaction((tx) =>
+            emitEvent(tx, f.event.id, "tickets.changed"),
+          );
+          await new Promise((resolve) => setTimeout(resolve, 400));
+          return (await getVersion(f.event.id)) > before;
+        }),
+      ).toBe(true);
+    } finally {
+      await workerApp.close();
+    }
+  }, 20000);
+  test("backup checks follow the schedule and stop after the last one", async () => {
+    const f = await fixture();
+    const order = await createCheckout(f.body, buyer, randomUUID());
+    await initializeGatewayOrder(order.id);
+    for (let attempt = 1; attempt <= 6; attempt++) {
+      await db
+        .update(orders)
+        .set({ nextReconcileAt: new Date(Date.now() - 1000) })
+        .where(eq(orders.id, order.id));
+      expect((await reconcilePayments()).processed).toBe(1);
+      const [row] = await db
+        .select()
+        .from(orders)
+        .where(eq(orders.id, order.id));
+      expect(row!.reconcileAttempts).toBe(attempt);
+      if (attempt < 6)
+        expect(row!.nextReconcileAt!.getTime()).toBeGreaterThan(Date.now());
+      else expect(row!.nextReconcileAt).toBeNull();
+    }
+    expect((await reconcilePayments()).processed).toBe(0);
+  });
+  test("a payment after the hold expired is confirmed while seats remain", async () => {
+    const f = await fixture("100.00", 1);
+    const order = await createCheckout(f.body, buyer, randomUUID());
+    await initializeGatewayOrder(order.id);
+    await db
+      .update(orders)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(orders.id, order.id));
+    await cleanupExpiredHolds();
+    const [released] = await db
+      .select()
+      .from(orders)
+      .where(eq(orders.id, order.id));
+    // The order is kept so a late payment can still be matched to it.
+    expect(released?.reservationState).toBe("released");
+    expect(released?.registrationStatus).toBe("expired");
+    await capture(order.id);
+    const status = await checkoutStatus(order.id, buyer);
+    expect(status.order?.reservationState).toBe("confirmed");
+    expect(status.order?.registrationStatus).toBe("confirmed");
+    expect(status.tickets[0]?.status).toBe("active");
+  });
+  test("a payment on an order the buyer cancelled is refunded", async () => {
+    const f = await fixture("100.00", 1);
+    const order = await createCheckout(f.body, buyer, randomUUID());
+    await initializeGatewayOrder(order.id);
+    await cancelCheckout(order.id, buyer);
+    await capture(order.id);
+    await processRefunds();
+    const status = await checkoutStatus(order.id, buyer);
+    expect(status.order?.paymentStatus).toBe("refunded");
+    expect(status.tickets[0]?.status).toBe("refunded");
+  });
+  test("an unpaid hold with no gateway order is deleted when it expires", async () => {
+    const f = await fixture("100.00", 1);
+    const order = await createCheckout(f.body, buyer, randomUUID());
+    await db
+      .update(orders)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(orders.id, order.id));
+    await cleanupExpiredHolds();
+    expect(
+      await db.select().from(orders).where(eq(orders.id, order.id)),
+    ).toHaveLength(0);
   });
   test("event capacity edits cannot cut into existing allocations", async () => {
     const f = await fixture("0.00", 2);
@@ -830,6 +962,11 @@ integration("commerce against PostgreSQL", () => {
   });
   test("inventory configuration broadcasts and preserves order history", async () => {
     const f = await fixture("0.00");
+    const heard: string[] = [];
+    const subscription = await sqlClient.listen(
+      EVENT_CHANGED_CHANNEL,
+      (eventId) => heard.push(eventId),
+    );
     const extra = await app.inject({
       method: "POST",
       url: `/api/ticket-types/${f.event.id}`,
@@ -837,10 +974,11 @@ integration("commerce against PostgreSQL", () => {
       payload: { name: "Additional", price: 0 },
     });
     expect(extra.statusCode).toBe(201);
-    expect(
-      (await db.select().from(events).where(eq(events.id, f.event.id)))[0]!
-        .version,
-    ).toBeGreaterThan(0);
+    // The change is announced on commit; the listener turns it into a version bump.
+    for (let i = 0; i < 40 && !heard.includes(f.event.id); i++)
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(heard).toContain(f.event.id);
+    await subscription.unlisten();
     await createCheckout(f.body, buyer, randomUUID());
     expect(
       (
@@ -1071,10 +1209,7 @@ integration("commerce against PostgreSQL", () => {
       const f = await fixture("0.00", 10);
       const order = await createCheckout(f.body, buyer, randomUUID());
       const ticket = (await checkoutStatus(order.id, buyer)).tickets[0]!;
-      await db
-        .update(tickets)
-        .set({ status })
-        .where(eq(tickets.id, ticket.id));
+      await db.update(tickets).set({ status }).where(eq(tickets.id, ticket.id));
       const attempt = createCheckout(f.body, buyer, randomUUID());
       await expect(attempt).rejects.toMatchObject({
         statusCode: 409,
@@ -1113,10 +1248,7 @@ integration("commerce against PostgreSQL", () => {
       const f = await fixture("0.00", 10);
       const first = await createCheckout(f.body, buyer, randomUUID());
       const ticket = (await checkoutStatus(first.id, buyer)).tickets[0]!;
-      await db
-        .update(tickets)
-        .set({ status })
-        .where(eq(tickets.id, ticket.id));
+      await db.update(tickets).set({ status }).where(eq(tickets.id, ticket.id));
       const second = await createCheckout(f.body, buyer, randomUUID());
       expect(second.id).not.toBe(first.id);
       expect((await checkoutStatus(second.id, buyer)).tickets[0]?.status).toBe(

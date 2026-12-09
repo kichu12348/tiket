@@ -53,9 +53,7 @@ export default function RegistrationCard({
       ? (order.ticketId ?? checkout.completedTicketId)
       : null;
   // A guest registered without logging in, so their ticket sits behind sign in.
-  const signInRedirect = order?.ticketId
-    ? `/passes/${order.ticketId}`
-    : "/home";
+  const signInRedirect = `/${event.slug}/info`;
   const status = getRegistrationStatus({
     event,
     availability,
@@ -74,7 +72,8 @@ export default function RegistrationCard({
     requireApproval: event.requireApproval,
     userName: card.currentUser?.name,
   });
-  const showApprovalNotice = event.requireApproval && selectedIsFree && !multiple;
+  const showApprovalNotice =
+    event.requireApproval && selectedIsFree && !multiple;
   const themeStyle: CSSProperties = {
     ...generateBrandTheme(event.theme?.color),
     fontFamily: event.theme?.fontFamily,
@@ -135,22 +134,34 @@ export default function RegistrationCard({
                 }
               />
               {user ? (
-                passTicketId && (
-                  <Button asChild className={styles.joinBtn}>
+                <>
+                  {passTicketId && (
+                    <Button asChild className={styles.joinBtn}>
+                      <Link
+                        to="/passes/$ticketId"
+                        params={{ ticketId: passTicketId }}
+                      >
+                        View Entry Pass
+                      </Link>
+                    </Button>
+                  )}
+                  <Button
+                    asChild
+                    className={
+                      passTicketId ? styles.secondaryBtn : styles.joinBtn
+                    }
+                  >
                     <Link
-                      to="/passes/$ticketId"
-                      params={{ ticketId: passTicketId }}
+                      to="/$eventSlug/info"
+                      params={{ eventSlug: event.slug }}
                     >
-                      View Entry Pass
+                      View Registration
                     </Link>
                   </Button>
-                )
+                </>
               ) : (
                 <Button asChild className={styles.joinBtn}>
-                  <Link
-                    to="/signin"
-                    search={{ redirect: signInRedirect }}
-                  >
+                  <Link to="/signin" search={{ redirect: signInRedirect }}>
                     Sign in to view your ticket
                   </Link>
                 </Button>
@@ -167,25 +178,24 @@ export default function RegistrationCard({
                   />
                 </div>
               )}
-              {!status &&
-                (showApprovalNotice || card.lowSpots !== null) && (
-                  <div className={styles.notices}>
-                    {card.lowSpots !== null && (
-                      <Notice
-                        Icon={AlarmClock}
-                        title={`${card.lowSpots} ${card.lowSpots === 1 ? "Spot" : "Spots"} Remaining`}
-                        text="Register before the event fills up."
-                      />
-                    )}
-                    {showApprovalNotice && (
-                      <Notice
-                        Icon={UserCheck}
-                        title="Approval Required"
-                        text="Your registration is subject to host approval."
-                      />
-                    )}
-                  </div>
-                )}
+              {!status && (showApprovalNotice || card.lowSpots !== null) && (
+                <div className={styles.notices}>
+                  {card.lowSpots !== null && (
+                    <Notice
+                      Icon={AlarmClock}
+                      title={`${card.lowSpots} ${card.lowSpots === 1 ? "Spot" : "Spots"} Remaining`}
+                      text="Register before the event fills up."
+                    />
+                  )}
+                  {showApprovalNotice && (
+                    <Notice
+                      Icon={UserCheck}
+                      title="Approval Required"
+                      text="Your registration is subject to host approval."
+                    />
+                  )}
+                </div>
+              )}
               {!status && selected && !multiple && !selectedIsFree && (
                 <SinglePrice
                   name={selected.tier.name}

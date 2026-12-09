@@ -1,5 +1,4 @@
-﻿
-import React from "react";
+﻿import React from "react";
 import type { Editor } from "@tiptap/react";
 import Dropdown from "@/components/Dropdown";
 import { ColorPicker } from "@/components/ui/color-picker";
@@ -1559,7 +1558,7 @@ export default function InspectorSidebar({
                     }}
                     onBlur={commitCtaUrl}
                     onKeyDown={handleInputKeyDown(commitCtaUrl)}
-                    placeholder="e.g. {{event.passUrl}} or https://..."
+                    placeholder="e.g. {{event.infoUrl}} or https://..."
                   />
                 </div>
 

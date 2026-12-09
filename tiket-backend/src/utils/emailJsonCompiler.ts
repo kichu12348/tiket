@@ -1,8 +1,4 @@
-import type {
-  EmailDocumentJSON,
-  EmailNodeJSON,
-  StyleObject,
-} from "@db/schema";
+import type { EmailDocumentJSON, EmailNodeJSON, StyleObject } from "@db/schema";
 
 export interface InterpolationData {
   event?: {
@@ -12,6 +8,7 @@ export interface InterpolationData {
     location?: string;
     url?: string;
     passUrl?: string;
+    infoUrl?: string;
     organizerName?: string;
   };
   attendee?: {
@@ -365,7 +362,8 @@ export function flattenInterpolationData(
   // Map nested InterpolationData fields if present
   const interp = data as InterpolationData;
   if (interp.event) {
-    if (interp.event.title !== undefined) result["event.title"] = interp.event.title;
+    if (interp.event.title !== undefined)
+      result["event.title"] = interp.event.title;
     if (interp.event.startDate !== undefined)
       result["event.startDate"] = interp.event.startDate;
     if (interp.event.endDate !== undefined)
@@ -375,6 +373,8 @@ export function flattenInterpolationData(
     if (interp.event.url !== undefined) result["event.url"] = interp.event.url;
     if (interp.event.passUrl !== undefined)
       result["event.passUrl"] = interp.event.passUrl;
+    if (interp.event.infoUrl !== undefined)
+      result["event.infoUrl"] = interp.event.infoUrl;
     if (interp.event.organizerName !== undefined)
       result["event.organizerName"] = interp.event.organizerName;
   }
@@ -614,7 +614,7 @@ function compileNodeToHtml(
 
     case "buttonBlock": {
       const align = (node.attrs?.alignment as string) || "center";
-      const rawHref = (node.attrs?.href as string) || "{{event.passUrl}}";
+      const rawHref = (node.attrs?.href as string) || "{{event.infoUrl}}";
       const resolvedHref = interpolateString(rawHref, variablesMap);
       const nodeStyle = { ...extractStyleObject(node.attrs?.style) };
       const mt = (nodeStyle.marginTop as string) || "16px";

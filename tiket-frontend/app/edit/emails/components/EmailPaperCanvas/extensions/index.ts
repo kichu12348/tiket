@@ -498,7 +498,7 @@ export const ButtonBlockExtension = Node.create({
   addAttributes() {
     return {
       href: {
-        default: "{{event.passUrl}}",
+        default: "{{event.infoUrl}}",
         renderHTML: () => ({}),
         parseHTML: (element) => {
           const a =
@@ -507,7 +507,7 @@ export const ButtonBlockExtension = Node.create({
           return (
             a?.getAttribute("href") ||
             element.getAttribute("data-href") ||
-            "{{event.passUrl}}"
+            "{{event.infoUrl}}"
           );
         },
       },
@@ -542,7 +542,7 @@ export const ButtonBlockExtension = Node.create({
   },
   renderHTML({ node }) {
     const align = node.attrs.alignment || "center";
-    const href = node.attrs.href || "{{event.passUrl}}";
+    const href = node.attrs.href || "{{event.infoUrl}}";
     const nodeStyle = {
       ...((node.attrs.style && typeof node.attrs.style === "object"
         ? node.attrs.style

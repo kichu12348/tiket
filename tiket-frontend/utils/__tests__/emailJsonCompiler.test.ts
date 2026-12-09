@@ -99,7 +99,9 @@ describe("emailJsonCompiler", () => {
       const html = compileEmailJsonToHtml(doc);
       expect(html).toContain("background-color: #18181b");
       expect(html).toContain("max-width: 580px");
-      expect(html).toContain("<p style=\"text-align: left; margin: 0 0 16px 0; color: #ffffff;\">Hello Tiket!</p>");
+      expect(html).toContain(
+        '<p style="text-align: left; margin: 0 0 16px 0; color: #ffffff;">Hello Tiket!</p>',
+      );
     });
 
     test("interpolates variable tokens and handles standalone ticket.qrCodeUrl", () => {
@@ -119,7 +121,10 @@ describe("emailJsonCompiler", () => {
             {
               type: "paragraph",
               content: [
-                { type: "text", text: "Hi {{attendee.name}}, your pass is ready." },
+                {
+                  type: "text",
+                  text: "Hi {{attendee.name}}, your pass is ready.",
+                },
               ],
             },
             {
@@ -142,7 +147,9 @@ describe("emailJsonCompiler", () => {
       expect(html).toContain("Welcome to Global Tech Summit");
       expect(html).toContain("<h2");
       expect(html).toContain("Hi Alice Cooper, your pass is ready.");
-      expect(html).toContain('<img src="https://tiket.app/qr/TKT-12345" alt="Ticket QR Code" width="160" height="160"');
+      expect(html).toContain(
+        '<img src="https://tiket.app/qr/TKT-12345" alt="Ticket QR Code" width="160" height="160"',
+      );
     });
 
     test("compiles containerBlock, buttonBlock and imageBlock with links", () => {
@@ -196,7 +203,31 @@ describe("emailJsonCompiler", () => {
       expect(html).toContain('href="https://tiket.app/pass/TKT-999"');
       expect(html).toContain("Download Pass");
       expect(html).toContain('data-node-type="imageBlock"');
-      expect(html).toContain('<img src="https://tiket.app/banner.png" alt="Event Banner"');
+      expect(html).toContain(
+        '<img src="https://tiket.app/banner.png" alt="Event Banner"',
+      );
+    });
+
+    test("a buttonBlock with no href links to the registration page", () => {
+      const doc: EmailDocumentJSON = {
+        version: 1,
+        doc: {
+          type: "doc",
+          content: [
+            {
+              type: "buttonBlock",
+              attrs: {},
+              content: [{ type: "text", text: "Open" }],
+            },
+          ],
+        },
+      };
+      const html = compileEmailJsonToHtml(doc, {
+        "event.infoUrl": "https://tiket.app/my-event/info",
+        "event.passUrl": "https://tiket.app/passes/abc",
+      });
+      expect(html).toContain('href="https://tiket.app/my-event/info"');
+      expect(html).not.toContain("/passes/abc");
     });
   });
 
@@ -315,15 +346,21 @@ describe("emailJsonCompiler", () => {
 
       const normalized = normalizeEmailDocumentDoc(docWithHighlight);
       const textNode = normalized.content?.[0]?.content?.[0];
-      const highlightMark = textNode?.marks?.find((m) => m.type === "highlight");
+      const highlightMark = textNode?.marks?.find(
+        (m) => m.type === "highlight",
+      );
       expect(highlightMark).toBeDefined();
-      expect((highlightMark?.attrs?.style as StyleObject)?.backgroundColor).toBe("#fef08a");
+      expect(
+        (highlightMark?.attrs?.style as StyleObject)?.backgroundColor,
+      ).toBe("#fef08a");
 
       const compiledHtml = compileEmailJsonToHtml({
         version: 1,
         doc: normalized,
       });
-      expect(compiledHtml).toContain('<mark style="background-color: #fef08a;">Highlighted Note</mark>');
+      expect(compiledHtml).toContain(
+        '<mark style="background-color: #fef08a;">Highlighted Note</mark>',
+      );
     });
   });
 });

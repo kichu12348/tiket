@@ -125,6 +125,27 @@ High-level components depend on abstractions (props, hooks), not concrete implem
 2. **Native Fastify Validation:** Validate incoming request payloads (body, query, params) at the route level using JSON schema definitions housed in `src/_schemas/` before they ever reach the controller.
 3. **Error Handling:** Use a standardized error response schema `{"error": "string"}` across all failed endpoints (400, 401, 404, 500).
 
+### Background Work (event-driven, no polling)
+
+The server runs on a small box (1/8 vCPU, 1 GB RAM), so nothing polls on a timer. Work starts when it is created, and a cron-called route catches whatever slipped through.
+
+**Wake-ups use Postgres `LISTEN/NOTIFY`.** A `NOTIFY` sent inside a transaction is delivered only after `COMMIT` and is dropped on `ROLLBACK`. `workers.service.ts` holds one `LISTEN` connection (`listener.service.ts`) on two channels:
+
+| Channel                                         | Sent by                                                                                                                         | Effect                                                                                                                              |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `tiket_work` (`inbox`, `refunds`, `deliveries`) | Triggers on `webhook_inbox` and `delivery_jobs` inserts and on `refunds` rows set to `requested` (migration `0006_work_notify`) | Starts the matching drain (`drain.service.ts`)                                                                                      |
+| `tiket_event_changed` (event id)                | `emitEvent(tx, eventId, type)`                                                                                                  | Increments the Redis counter `tiket:ver:<eventId>` and publishes to the websocket room. Changes within 250 ms merge into one update |
+
+- A drain runs one batch at a time, repeats while batches come back full, retries failing rows after 5 s, 30 s, then 2 min, and costs nothing when idle.
+- `events.version` and `domain_events` no longer exist. The change counter lives in Redis (`version.service.ts`, 30 day expiry). A missing counter reads as `0`, which clients treat as "refetch".
+- On every (re)connect the listener starts every drain once, so work queued during a dropped connection is picked up.
+
+**Payments have three layers, each safe to run twice:** `verifyPayment` when the browser returns, Razorpay webhooks through `webhook_inbox`, and a small backup check in the sweep. The backup (`reconcilePayments`) visits only unpaid orders whose `next_reconcile_at` is due and gives up after six checks: 5 minutes after the hold ends, then about 1 h, 6 h, 24 h, 3 days and 6 days after the order was created. This covers the 3 to 5 days a bank can take to confirm a payment. Refunds made in the Razorpay dashboard arrive as webhooks and are not polled. When the backup finds a payment no webhook delivered, the sweep logs a warning: check webhook delivery in the Razorpay dashboard.
+
+**Expired holds.** `orders.expires_at` is the timer; there are no in-memory timers, so a crash or a cancellation needs no cleanup. Holds are also released when an availability or checkout read touches the event. A hold with no gateway order is deleted. A hold that has one (or may have one) is kept as `released`/`expired`, so a payment that arrives late can still be matched. A late payment is confirmed when the seats are still free, the event is published and not over, the buyer has no other ticket and the coupon allows it (`canConfirmLateOrder`). Otherwise it is refunded. An order the buyer cancelled is always refunded. The Razorpay checkout `timeout` is set to the time left on the hold.
+
+**The sweep** is `POST /api/internal/sweep` with `Authorization: Bearer $CRON_SECRET` (`503` if the secret is unset, `401` if wrong, `409` if one is already running, `202` otherwise). It runs in the background under the Redis lock `lock:sweep` and does one pass: inbox, payment backup check, refunds (including unknown outcomes), deliveries, expired holds. The Cloudflare Worker in `worker/` calls it every 15 minutes.
+
 ---
 
 ## 📝 General Best Practices

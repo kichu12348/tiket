@@ -1,16 +1,12 @@
 import db from "@db";
-import {
-  orders,
-  refunds,
-  tickets,
-} from "@db/schema";
+import { orders, refunds, tickets } from "@db/schema";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Transaction } from "../db/types";
 import { HttpError } from "../utils/errors";
 import { fingerprint } from "./checkout.service";
 import { emitEvent, lockEvent } from "./inventory.service";
 import { gateway, type GatewayRefund } from "./gateway.service";
-import { publishEventChange } from "./realtime.service";
+import type { JobResult } from "./drain.service";
 
 export interface RefundCommand {
   amountPaise: number;
@@ -132,7 +128,6 @@ export async function requestRefund(
       .where(eq(orders.id, orderId));
     return queueRefund(tx, order!, key, command, actor);
   });
-  void publishEventChange(known.eventId);
   return refund;
 }
 export async function applyRefund(tx: Transaction, remote: GatewayRefund) {
@@ -229,13 +224,29 @@ export async function applyRefund(tx: Transaction, remote: GatewayRefund) {
   }
   if (order) await emitEvent(tx, order.eventId, "refund.changed");
 }
-export async function processRefunds() {
+export const REFUND_BATCH_SIZE = 100;
+
+export interface ProcessRefundsOptions {
+  /**
+   * Handle only new requests. A refund whose outcome is unknown ("processing" or
+   * "uncertain") needs a gateway lookup, which the periodic sweep performs.
+   */
+  onlyRequested?: boolean;
+}
+
+export async function processRefunds(
+  options: ProcessRefundsOptions = {},
+): Promise<JobResult> {
   const pending = await db
     .select()
     .from(refunds)
-    .where(inArray(refunds.status, ["requested", "processing", "uncertain"]))
+    .where(
+      options.onlyRequested
+        ? eq(refunds.status, "requested")
+        : inArray(refunds.status, ["requested", "processing", "uncertain"]),
+    )
     .orderBy(refunds.updatedAt)
-    .limit(100);
+    .limit(REFUND_BATCH_SIZE);
   for (const refund of pending) {
     try {
       if (refund.status !== "requested") {
@@ -290,6 +301,7 @@ export async function processRefunds() {
         );
     }
   }
+  return { processed: pending.length, failed: 0 };
 }
 async function applyRemote(orderId: string, remote: GatewayRefund) {
   const [order] = await db.select().from(orders).where(eq(orders.id, orderId));
@@ -298,6 +310,5 @@ async function applyRemote(orderId: string, remote: GatewayRefund) {
       await lockEvent(tx, order.eventId);
       await applyRefund(tx, remote);
     });
-    void publishEventChange(order.eventId);
   }
 }

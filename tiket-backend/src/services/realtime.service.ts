@@ -1,10 +1,8 @@
-import db from "@db";
-import { events } from "@db/schema";
-import { eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { WebSocket } from "ws";
 import { verifyEventPermission } from "../utils/permissions";
 import { getRedisClient, getRedisSubClient } from "../utils/redis";
+import { getVersion } from "./version.service";
 
 export interface RealtimeAuthContext {
   userId: string;
@@ -111,17 +109,8 @@ export async function subscribeSocket(
     authenticatedAt: Date.now(),
   });
 
-  // Query DB once upon initial connection for the baseline version
-  let baselineVersion = 0;
-  try {
-    const [eventRecord] = await db
-      .select({ version: events.version })
-      .from(events)
-      .where(eq(events.id, eventId));
-    baselineVersion = eventRecord?.version ?? 0;
-  } catch {
-    baselineVersion = 0;
-  }
+  // Read the current change counter once on connect so the client has a baseline.
+  const baselineVersion = await getVersion(eventId);
 
   if (socket.readyState === 1 /* OPEN */) {
     socket.send(
@@ -168,18 +157,7 @@ export async function publishEventChange(
   eventId: string,
   version?: number,
 ): Promise<void> {
-  let resolvedVersion = version;
-  if (resolvedVersion === undefined) {
-    try {
-      const [eventRow] = await db
-        .select({ version: events.version })
-        .from(events)
-        .where(eq(events.id, eventId));
-      resolvedVersion = eventRow?.version ?? 0;
-    } catch {
-      resolvedVersion = 0;
-    }
-  }
+  const resolvedVersion = version ?? (await getVersion(eventId));
 
   const payload = JSON.stringify({
     type: "event.changed",

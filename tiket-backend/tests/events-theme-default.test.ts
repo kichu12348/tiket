@@ -116,19 +116,26 @@ const STATEMENT_BREAKPOINT = /-->\s*statement-breakpoint/;
 const isThemeLine = (line: string): boolean => /"theme"\s+jsonb/.test(line);
 
 /**
- * Columns and tables added by migrations after 0000 (0001_host_invitations, 0002_round_post).
- * The 0000 baseline predates them, so they are excluded from the comparison.
+ * Columns added or dropped by migrations after 0000 (0001_host_invitations,
+ * 0002_round_post, 0005_event_driven_work). The 0000 baseline predates them, so
+ * they are excluded from the comparison on both sides.
  */
 const isAddedAfterBaselineLine = (line: string): boolean =>
-  /"(show_creator_as_host|is_public|display_title|gateway_fee_bps)"/.test(line);
+  /"(show_creator_as_host|is_public|display_title|gateway_fee_bps|next_reconcile_at|reconcile_attempts|version)"/.test(
+    line,
+  );
 
 /**
  * `order_items` is skipped on both sides: 0003 added `gateway_fee_paise` and
  * redefined its `order_item_amounts` CHECK, so it no longer matches 0000.
  * The `field_type` enum is skipped on both sides: 0004 added the `checkbox` value.
+ * `domain_events` is skipped on both sides: 0005 dropped it, and the 0005
+ * `order_next_reconcile` index has no counterpart in 0000.
  */
 const isAddedAfterBaselineStatement = (statement: string): boolean =>
   statement.includes("event_host_invitations") ||
+  statement.includes("domain_events") ||
+  statement.includes('INDEX "order_next_reconcile"') ||
   statement.includes('CREATE TABLE "order_items"') ||
   statement.includes('CREATE TYPE "public"."field_type"');
 

@@ -284,7 +284,9 @@ describe("Forms JSONB Schema & Validation", () => {
       { fieldId: "cf-1", responseValue: "Engineer" },
       { fieldId: "cf-2", responseValue: JSON.stringify(["React", "Rust"]) },
     ];
-    expect(() => validateFormResponses(customFields, customMulti)).not.toThrow();
+    expect(() =>
+      validateFormResponses(customFields, customMulti),
+    ).not.toThrow();
     // ...but not blank or oversized ones
     for (const bad of [" ", "x".repeat(256)]) {
       expect(() =>
@@ -305,7 +307,8 @@ describe("Forms JSONB Schema & Validation", () => {
         { fieldId: "cf-1", responseValue: "Chief Happiness Officer" },
       ]),
     ).toThrow();
-  });  test("enforces conditional visibility and requirement", () => {
+  });
+  test("enforces conditional visibility and requirement", () => {
     // When condition is NOT met (Dietary Needs = ["Vegetarian"]), field-7 is hidden and not required
     const withoutCondition: FormResponse[] = [
       { fieldId: "field-1", responseValue: "Ada Lovelace" },
@@ -531,7 +534,9 @@ describe("Forms JSONB Schema & Validation", () => {
       inventoryService,
       "assertCapacity",
     ).mockImplementation(() => {});
-    const spyEmit = spyOn(inventoryService, "emitEvent").mockResolvedValue(1);
+    const spyEmit = spyOn(inventoryService, "emitEvent").mockResolvedValue(
+      undefined,
+    );
     const spyEmail = spyOn(
       notificationsService,
       "enqueueOrderEmail",
@@ -1450,7 +1455,10 @@ describe("numeric visibility rules and date & time modes", () => {
       options: { dateTimeMode: "time" },
     };
     expect(() =>
-      validateFormResponses([arrival], [{ fieldId: "arrival", responseValue: "09:45" }]),
+      validateFormResponses(
+        [arrival],
+        [{ fieldId: "arrival", responseValue: "09:45" }],
+      ),
     ).not.toThrow();
     expect(() =>
       validateFormResponses(
@@ -1475,7 +1483,10 @@ describe("numeric visibility rules and date & time modes", () => {
       ),
     ).not.toThrow();
     expect(() =>
-      validateFormResponses([when], [{ fieldId: "when", responseValue: "09:45" }]),
+      validateFormResponses(
+        [when],
+        [{ fieldId: "when", responseValue: "09:45" }],
+      ),
     ).toThrow();
   });
 
@@ -1483,7 +1494,9 @@ describe("numeric visibility rules and date & time modes", () => {
     expect(sanitizeFieldOptions("datetime", { dateTimeMode: "date" })).toEqual({
       dateTimeMode: "date",
     });
-    expect(sanitizeFieldOptions("datetime", { dateTimeMode: "both" })).toBeNull();
+    expect(
+      sanitizeFieldOptions("datetime", { dateTimeMode: "both" }),
+    ).toBeNull();
     expect(sanitizeFieldOptions("datetime", null)).toBeNull();
   });
 });

@@ -1,0 +1,49 @@
+.pageWrapper {
+  height: 100vh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background-color: var(--brand-70);
+  transition: background-color 0.3s ease;
+  scrollbar-color: var(--white-opacity-30) transparent;
+  --event-brand-text-color: color-mix(
+    in srgb,
+    var(--brand-30) 30%,
+    var(--color-text-primary)
+  );
+}
+
+/* This page scrolls inside .pageWrapper, so drop the root's reserved gutter. */
+:global(html):has(.pageWrapper) {
+  scrollbar-gutter: auto;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  width: fit-content;
+  color: var(--color-text-soft);
+  font-size: 0.875rem;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.back:hover {
+  color: var(--color-text-primary);
+}
+
+.section {
+  min-width: 0;
+}
+
+@media print {
+  .pageWrapper {
+    height: auto;
+    overflow: visible;
+    background: var(--print-paper);
+  }
+
+  .pageWrapper .printHide {
+    display: none;
+  }
+}

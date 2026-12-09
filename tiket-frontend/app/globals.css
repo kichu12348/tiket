@@ -333,6 +333,10 @@
   --status-info: #60a5fa;
   --status-info-bg: rgba(59, 130, 246, 0.15);
 
+  /* Printed documents (receipts) are black on white, whatever the page theme */
+  --print-ink: #111111;
+  --print-paper: #ffffff;
+
   /* Data Visualization / Charts */
   --chart-cursor: rgba(255, 255, 255, 0.05);
   --chart-grid: rgba(255, 255, 255, 0.06);

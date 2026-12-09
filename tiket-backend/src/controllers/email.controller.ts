@@ -409,6 +409,11 @@ export const getAvailableVariables = async (
         label: "Attendee Pass URL",
         sample: `${(process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0]}/passes/sample-pass-id`,
       },
+      {
+        key: "{{event.infoUrl}}",
+        label: "Registration Page URL",
+        sample: `${(process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0]}/${eventObj?.slug || "event-slug"}/info`,
+      },
     ];
 
     const attendeeVariables = [
@@ -532,6 +537,7 @@ export const sendTestEmail = async (
             : "Main Auditorium",
         url: `${(process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0]}/${eventObj?.slug || "sample-event"}`,
         passUrl: `${(process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0]}/passes/sample-pass-id`,
+        infoUrl: `${(process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0]}/${eventObj?.slug || "sample-event"}/info`,
         organizerName: organizerUser?.name || "Organizer",
       },
       attendee: {
@@ -736,6 +742,7 @@ export const sendBatchEmail = async (
           passUrl: r.passId
             ? `${(process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0]}/passes/${r.passId}`
             : "",
+          infoUrl: `${(process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0]}/${eventObj?.slug || ""}/info`,
           organizerName: organizerUser?.name || "Organizer",
         },
         attendee: {

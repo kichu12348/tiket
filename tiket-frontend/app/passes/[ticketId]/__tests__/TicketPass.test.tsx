@@ -47,8 +47,8 @@ try {
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import type { TicketPassData } from "@/types/ticket";
 import { formatLocation } from "../utils/formatLocation";
-import { PassQRCode } from "../components/PassQRCode";
-import { PassDetails } from "../components/PassDetails";
+import { PassFallback } from "../components/PassFallback";
+import { PassSkeleton } from "../components/PassSkeleton";
 import { PassActions } from "../components/PassActions";
 import { PassError } from "../components/PassError";
 import { CustomTicketCanvas } from "../components/CustomTicketCanvas";
@@ -288,77 +288,76 @@ describe("formatLocation utility", () => {
   });
 });
 
-describe("PassQRCode component", () => {
-  test("renders scannable QR container and instructions for active ticket", () => {
-    render(
-      <PassQRCode
-        ticketId="ticket-active-1"
-        qrCode="TIKET_ENTRY_QR_ABC123"
-        status="active"
-      />,
-    );
+describe("PassFallback component", () => {
+  test("renders a large QR with the attendee name, ticket type and code for an active ticket", () => {
+    render(<PassFallback pass={mockActiveTicket} />);
 
     expect(screen.getByTestId("qr-container")).toBeInTheDocument();
+    expect(screen.getByTestId("styled-qr")).toBeInTheDocument();
+    expect(screen.getByText("Alex Morgan")).toBeInTheDocument();
+    expect(screen.getByText("VIP All-Access")).toBeInTheDocument();
+    expect(screen.getByTestId("pass-code")).toHaveTextContent(
+      "TIKET_ENTRY_QR_ABC123",
+    );
     expect(
       screen.getByText("Present this code at venue entrance"),
     ).toBeInTheDocument();
     expect(screen.queryByTestId("status-badge-container")).toBeNull();
   });
 
-  test("hides QR code and displays prominent status badge for pending_approval ticket", () => {
-    render(
-      <PassQRCode
-        ticketId="ticket-pending-1"
-        qrCode="TIKET_ENTRY_QR_PENDING"
-        status="pending_approval"
-      />,
-    );
+  test("does not render form responses, email or location", () => {
+    render(<PassFallback pass={mockActiveTicket} />);
 
-    // QR container must NOT be rendered so it cannot be mistaken for active pass
+    expect(screen.queryByText("alex.morgan@example.com")).toBeNull();
+    expect(screen.queryByText("Grand Ballroom, San Francisco, CA")).toBeNull();
+    expect(screen.queryByText("Antigravity Labs")).toBeNull();
+    expect(screen.queryByTestId("pass-custom-responses")).toBeNull();
+  });
+
+  test("hides the QR code and shows a status badge for pending_approval", () => {
+    render(<PassFallback pass={mockPendingApprovalTicket} />);
+
     expect(screen.queryByTestId("qr-container")).toBeNull();
-    const statusBadge = screen.getByTestId("ticket-status-badge");
-    expect(statusBadge).toBeInTheDocument();
-    expect(statusBadge.textContent).toContain("PENDING APPROVAL");
+    expect(screen.queryByTestId("styled-qr")).toBeNull();
+    expect(screen.getByTestId("ticket-status-badge").textContent).toContain(
+      "PENDING APPROVAL",
+    );
     expect(
       screen.getByText(/Registration awaiting organizer approval/i),
     ).toBeInTheDocument();
   });
 
-  test("hides QR code and displays status badge for cancelled and refunded passes", () => {
+  test("hides the QR code and shows a status badge for cancelled and refunded passes", () => {
     const { unmount } = render(
-      <PassQRCode ticketId="t-cancelled" qrCode="QR" status="cancelled" />,
+      <PassFallback pass={{ ...mockActiveTicket, status: "cancelled" }} />,
     );
     expect(screen.queryByTestId("qr-container")).toBeNull();
     expect(screen.getByText("CANCELLED")).toBeInTheDocument();
     unmount();
 
-    render(<PassQRCode ticketId="t-refunded" qrCode="QR" status="refunded" />);
+    render(<PassFallback pass={{ ...mockActiveTicket, status: "refunded" }} />);
     expect(screen.queryByTestId("qr-container")).toBeNull();
     expect(screen.getByText("REFUNDED")).toBeInTheDocument();
   });
+
+  test("keeps the QR but marks a used pass as checked in", () => {
+    render(<PassFallback pass={{ ...mockActiveTicket, status: "used" }} />);
+
+    expect(screen.getByTestId("qr-container")).toBeInTheDocument();
+    expect(screen.getByTestId("ticket-status-badge")).toHaveTextContent(
+      "CHECKED IN",
+    );
+    expect(screen.getByText("Already checked in")).toBeInTheDocument();
+  });
 });
 
-describe("PassDetails component", () => {
-  test("renders attendee name, email, event location, and custom form responses", () => {
-    render(
-      <PassDetails
-        attendee={mockActiveTicket.attendee}
-        event={mockActiveTicket.event}
-        responses={mockActiveTicket.responses}
-      />,
-    );
+describe("PassSkeleton component", () => {
+  test("renders a busy placeholder without any ticket details", () => {
+    render(<PassSkeleton />);
 
-    expect(screen.getByText("Alex Morgan")).toBeInTheDocument();
-    expect(screen.getByText("alex.morgan@example.com")).toBeInTheDocument();
-    expect(
-      screen.getByText("Grand Ballroom, San Francisco, CA"),
-    ).toBeInTheDocument();
-
-    expect(screen.getByTestId("pass-custom-responses")).toBeInTheDocument();
-    expect(screen.getByText("Company")).toBeInTheDocument();
-    expect(screen.getByText("Antigravity Labs")).toBeInTheDocument();
-    expect(screen.getByText("T-Shirt Size")).toBeInTheDocument();
-    expect(screen.getByText("Large")).toBeInTheDocument();
+    const skeleton = screen.getByTestId("pass-skeleton");
+    expect(skeleton).toHaveAttribute("aria-busy", "true");
+    expect(skeleton.textContent).toBe("");
   });
 });
 
@@ -500,24 +499,36 @@ describe("TicketPassPage Integration", () => {
     mockGetTicketPass.mockReset();
   });
 
-  test("renders default pass card when templateImageUrl and templateConfig are both null", async () => {
+  test("shows the skeleton while the pass is loading", () => {
+    mockParams = { ticketId: "ticket-active-1" };
+    mockGetTicketPass.mockReturnValueOnce(new Promise(() => {}));
+
+    render(<TicketPassPage />);
+
+    expect(screen.getByTestId("pass-skeleton")).toBeInTheDocument();
+    expect(screen.queryByTestId("pass-fallback")).toBeNull();
+  });
+
+  test("renders the QR fallback with only name, ticket type and code when there is no template", async () => {
     mockParams = { ticketId: "ticket-active-1" };
     mockGetTicketPass.mockResolvedValueOnce(mockActiveTicket);
 
     render(<TicketPassPage />);
 
-    // Should fetch and render event details
     await waitFor(() => {
-      expect(screen.getByText("Global Tech Summit 2026")).toBeInTheDocument();
+      expect(screen.getByTestId("pass-fallback")).toBeInTheDocument();
       expect(screen.getByText("VIP All-Access")).toBeInTheDocument();
       expect(screen.getByText("Alex Morgan")).toBeInTheDocument();
-      expect(screen.getByText("alex.morgan@example.com")).toBeInTheDocument();
-      expect(
-        screen.getByText("Grand Ballroom, San Francisco, CA"),
-      ).toBeInTheDocument();
-      expect(screen.getByText("Antigravity Labs")).toBeInTheDocument();
+      expect(screen.getByTestId("pass-code")).toHaveTextContent(
+        "TIKET_ENTRY_QR_ABC123",
+      );
     });
 
+    // The details card with form entries is gone.
+    expect(screen.queryByText("alex.morgan@example.com")).toBeNull();
+    expect(screen.queryByText("Grand Ballroom, San Francisco, CA")).toBeNull();
+    expect(screen.queryByText("Antigravity Labs")).toBeNull();
+    expect(screen.queryByTestId("pass-skeleton")).toBeNull();
     expect(screen.queryByTestId("custom-ticket-artboard")).toBeNull();
 
     // QR container should be present for active ticket
@@ -572,6 +583,17 @@ describe("TicketPassPage Integration", () => {
 
     expect(screen.getByTestId("qr-container")).toBeInTheDocument();
     expect(screen.getByTestId("download-pass-btn")).toBeInTheDocument();
+
+    // Only the template renders: no details card, no fallback.
+    expect(screen.queryByTestId("pass-fallback")).toBeNull();
+    expect(screen.queryByText("alex.morgan@example.com")).toBeNull();
+    expect(screen.queryByTestId("pass-custom-responses")).toBeNull();
+
+    // A blurred copy of the template image glows behind the ticket.
+    expect(screen.getByTestId("template-glow")).toHaveAttribute(
+      "src",
+      "https://cdn.example.com/tickets/figma-badge-bg.png",
+    );
   });
 
   test("renders custom ticket canvas with locked QR badge when pending approval", async () => {
@@ -629,6 +651,7 @@ describe("TicketPassPage Integration", () => {
     await waitFor(() => {
       expect(screen.getByTestId("custom-ticket-artboard")).toBeInTheDocument();
       expect(screen.queryByTestId("custom-ticket-bg")).toBeNull();
+      expect(screen.queryByTestId("template-glow")).toBeNull();
       expect(
         screen.getByTestId("custom-element-layer-text-1"),
       ).toHaveTextContent("Alex Morgan");
@@ -693,17 +716,16 @@ describe("CustomTicketCanvas component", () => {
   });
 
   test("hides live QR code and renders locked status badge for pending_approval, cancelled, and refunded passes", () => {
-    const statuses: Array<{ status: TicketPassData["status"]; label: string }> = [
-      { status: "pending_approval", label: "PENDING APPROVAL" },
-      { status: "cancelled", label: "CANCELLED" },
-      { status: "refunded", label: "REFUNDED" },
-    ];
+    const statuses: Array<{ status: TicketPassData["status"]; label: string }> =
+      [
+        { status: "pending_approval", label: "PENDING APPROVAL" },
+        { status: "cancelled", label: "CANCELLED" },
+        { status: "refunded", label: "REFUNDED" },
+      ];
 
     for (const { status, label } of statuses) {
       const { unmount } = render(
-        <CustomTicketCanvas
-          pass={{ ...mockCustomActiveTicket, status }}
-        />,
+        <CustomTicketCanvas pass={{ ...mockCustomActiveTicket, status }} />,
       );
 
       expect(screen.queryByTestId("qr-container")).toBeNull();
@@ -734,26 +756,26 @@ describe("interpolatePassToken utility", () => {
     ).toBe(
       "Global Tech Summit 2026 | VIP All-Access | TIKET_ENTRY_QR_ABC123 | ticket-active-1",
     );
-    expect(
-      interpolatePassToken("{{event_location}}", mockActiveTicket),
-    ).toBe("Grand Ballroom, San Francisco, CA");
-    expect(
-      interpolatePassToken("{{event_date}}", mockActiveTicket),
-    ).not.toBe("");
+    expect(interpolatePassToken("{{event_location}}", mockActiveTicket)).toBe(
+      "Grand Ballroom, San Francisco, CA",
+    );
+    expect(interpolatePassToken("{{event_date}}", mockActiveTicket)).not.toBe(
+      "",
+    );
 
     // Match form field by name, fieldId, and label
     expect(interpolatePassToken("{{form.tshirt_size}}", mockActiveTicket)).toBe(
       "Large",
     );
-    expect(interpolatePassToken("{{form.field-tshirt}}", mockActiveTicket)).toBe(
-      "Large",
-    );
-    expect(interpolatePassToken("{{form.T-Shirt Size}}", mockActiveTicket)).toBe(
-      "Large",
-    );
-    expect(interpolatePassToken("{{form.unknown_field}}", mockActiveTicket)).toBe(
-      "",
-    );
+    expect(
+      interpolatePassToken("{{form.field-tshirt}}", mockActiveTicket),
+    ).toBe("Large");
+    expect(
+      interpolatePassToken("{{form.T-Shirt Size}}", mockActiveTicket),
+    ).toBe("Large");
+    expect(
+      interpolatePassToken("{{form.unknown_field}}", mockActiveTicket),
+    ).toBe("");
   });
 });
 

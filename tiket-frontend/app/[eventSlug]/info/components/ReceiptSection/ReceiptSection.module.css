@@ -1,0 +1,33 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.heading {
+  margin: 0;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--color-divider);
+  color: var(--color-text-muted);
+  font-size: 0.78rem;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+@media print {
+  .heading {
+    display: none;
+  }
+
+  /* While one receipt is being printed, drop the others. */
+  .section:has([data-print-target="true"]) .list > :not([data-print-target="true"]) {
+    display: none;
+  }
+}

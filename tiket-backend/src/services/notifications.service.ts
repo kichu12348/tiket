@@ -23,6 +23,7 @@ import {
   type InterpolationData,
 } from "../utils/emailService";
 import type { EmailDocumentJSON } from "@db/schema";
+import type { JobResult } from "./drain.service";
 
 export async function enqueueOrderEmail(
   tx: Transaction,
@@ -97,6 +98,7 @@ export async function enqueueOrderEmail(
   )[0]!;
   const primaryTicket = orderTickets[0];
   const passUrl = primaryTicket ? `${origin}/passes/${primaryTicket.id}` : "";
+  const infoUrl = `${origin}/${data.event.slug}/info`;
   const qrCode = primaryTicket?.qrCode || "";
   const qrCodeUrl = qrCode
     ? `https://quickchart.io/qr?text=${encodeURIComponent(qrCode)}&size=300&margin=1`
@@ -148,6 +150,7 @@ export async function enqueueOrderEmail(
         location: locationStr,
         url: `${origin}/${data.event.slug}`,
         passUrl,
+        infoUrl,
         organizerName: organizer?.name || "Organizer",
       },
       attendee: {
@@ -192,7 +195,7 @@ export async function enqueueOrderEmail(
         : "Your registration was declined. Any captured payment is being refunded.";
     subject = `Registration ${kind}: ${data.event.title}`;
     body = sanitizeEmailHtml(
-      `<h2>${status}</h2><p>${data.event.title}</p>${orderTickets.map((pass) => `<p><a href="${origin}/passes/${pass.id}">View registration</a></p>`).join("")}`,
+      `<h2>${status}</h2><p>${data.event.title}</p><p><a href="${infoUrl}">View registration</a></p>`,
     );
   }
 
@@ -286,6 +289,7 @@ export async function enqueueCheckInEmail(
     ",",
   )[0]!;
   const passUrl = `${origin}/passes/${ticketId}`;
+  const infoUrl = `${origin}/${data.event.slug}/info`;
   const qrCode = data.ticket.qrCode || "";
   const qrCodeUrl = qrCode
     ? `https://quickchart.io/qr?text=${encodeURIComponent(qrCode)}&size=300&margin=1`
@@ -315,6 +319,7 @@ export async function enqueueCheckInEmail(
       location: locationStr,
       url: `${origin}/${data.event.slug}`,
       passUrl,
+      infoUrl,
       organizerName: organizer?.name || "Organizer",
     },
     attendee: {
@@ -345,7 +350,9 @@ export async function enqueueCheckInEmail(
     );
   } else {
     renderedBody = interpolateTemplate(
-      String(activeTemplate.body || "<p>Welcome! You have been checked in.</p>"),
+      String(
+        activeTemplate.body || "<p>Welcome! You have been checked in.</p>",
+      ),
       interpolationData,
     );
   }
@@ -370,12 +377,14 @@ export async function enqueueCheckInEmail(
     .onConflictDoNothing();
 }
 
-export async function processDeliveries() {
+export const DELIVERY_BATCH_SIZE = 50;
+
+export async function processDeliveries(): Promise<JobResult> {
   const pending = await db
     .select()
     .from(deliveryJobs)
     .where(eq(deliveryJobs.status, "queued"))
-    .limit(50);
+    .limit(DELIVERY_BATCH_SIZE);
   for (const job of pending) {
     const [claim] = await db
       .update(deliveryJobs)
@@ -418,20 +427,18 @@ export async function processDeliveries() {
           .update(deliveryJobs)
           .set({ status: "sent", updatedAt: new Date() })
           .where(eq(deliveryJobs.key, job.key));
-        await tx
-          .insert(emailLogs)
-          .values({
-            id: logId,
-            eventId: job.eventId,
-            templateId: job.payload.templateId || null,
-            templateType,
-            recipientEmail: job.payload.recipientEmail,
-            recipientName: job.payload.recipientName || null,
-            subject: job.payload.subject,
-            renderedBody,
-            status: "sent",
-            errorMessage: null,
-          });
+        await tx.insert(emailLogs).values({
+          id: logId,
+          eventId: job.eventId,
+          templateId: job.payload.templateId || null,
+          templateType,
+          recipientEmail: job.payload.recipientEmail,
+          recipientName: job.payload.recipientName || null,
+          subject: job.payload.subject,
+          renderedBody,
+          status: "sent",
+          errorMessage: null,
+        });
       });
     } catch (error) {
       // Delivery may have succeeded before a timeout. Do not automatically duplicate SMTP messages.
@@ -448,4 +455,5 @@ export async function processDeliveries() {
         .where(eq(deliveryJobs.key, job.key));
     }
   }
+  return { processed: pending.length, failed: 0 };
 }

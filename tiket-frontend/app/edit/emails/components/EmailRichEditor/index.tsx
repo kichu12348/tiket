@@ -1,5 +1,4 @@
-﻿
-import React, {
+﻿import React, {
   useState,
   useEffect,
   useImperativeHandle,
@@ -41,8 +40,8 @@ const EmailRichEditor = forwardRef<EmailRichEditorRef, EmailRichEditorProps>(
     ref,
   ) => {
     const [isButtonModalOpen, setIsButtonModalOpen] = useState(false);
-    const [buttonLabel, setButtonLabel] = useState("View Your Pass");
-    const [buttonUrl, setButtonUrl] = useState("{{event.passUrl}}");
+    const [buttonLabel, setButtonLabel] = useState("View Your Registration");
+    const [buttonUrl, setButtonUrl] = useState("{{event.infoUrl}}");
     const [isLinkModalOpen, setIsLinkModalOpen] = useState(false);
     const [linkUrl, setLinkUrl] = useState("");
 
@@ -99,8 +98,8 @@ const EmailRichEditor = forwardRef<EmailRichEditorRef, EmailRichEditorProps>(
 
       editor.chain().focus().insertContent(buttonHtml).run();
       setIsButtonModalOpen(false);
-      setButtonLabel("View Your Pass");
-      setButtonUrl("{{event.passUrl}}");
+      setButtonLabel("View Your Registration");
+      setButtonUrl("{{event.infoUrl}}");
     };
 
     const handleInsertLink = () => {
@@ -259,7 +258,7 @@ const EmailRichEditor = forwardRef<EmailRichEditorRef, EmailRichEditorProps>(
               <input
                 type="text"
                 className={styles.input}
-                placeholder="e.g. {{event.passUrl}} or https://..."
+                placeholder="e.g. {{event.infoUrl}} or https://..."
                 value={buttonUrl}
                 onChange={(e) => setButtonUrl(e.target.value)}
               />

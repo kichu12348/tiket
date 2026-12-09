@@ -98,7 +98,11 @@ export function normalizeEmailDocumentDoc(node: EmailNodeJSON): EmailNodeJSON {
 
   // Normalize variable nodes into plain text tokens so variables are part of the text itself
   if (node.type === "variable") {
-    const rawKey = ((node.attrs?.key as string) || (node.attrs?.label as string) || "").trim();
+    const rawKey = (
+      (node.attrs?.key as string) ||
+      (node.attrs?.label as string) ||
+      ""
+    ).trim();
     const cleanKey = rawKey.startsWith("{{") ? rawKey : `{{${rawKey}}}`;
     return {
       type: "text",
@@ -111,10 +115,14 @@ export function normalizeEmailDocumentDoc(node: EmailNodeJSON): EmailNodeJSON {
   if (normalizedType === "ctaButton") normalizedType = "buttonBlock";
   if (normalizedType === "image") normalizedType = "imageBlock";
 
-  const rawAttrs = (node.attrs && typeof node.attrs === "object" ? node.attrs : {}) as Record<string, unknown>;
+  const rawAttrs = (
+    node.attrs && typeof node.attrs === "object" ? node.attrs : {}
+  ) as Record<string, unknown>;
   const cleanAttrs: Record<string, unknown> = {};
 
-  const rawStyle = (rawAttrs.style && typeof rawAttrs.style === "object" ? rawAttrs.style : {}) as Record<string, unknown>;
+  const rawStyle = (
+    rawAttrs.style && typeof rawAttrs.style === "object" ? rawAttrs.style : {}
+  ) as Record<string, unknown>;
   const cleanStyle: Record<string, string | number> = {};
 
   for (const [sKey, sVal] of Object.entries(rawStyle)) {
@@ -138,7 +146,11 @@ export function normalizeEmailDocumentDoc(node: EmailNodeJSON): EmailNodeJSON {
     "lineHeight",
   ];
   for (const prop of legacyStyleProps) {
-    if (rawAttrs[prop] !== undefined && rawAttrs[prop] !== null && rawAttrs[prop] !== "") {
+    if (
+      rawAttrs[prop] !== undefined &&
+      rawAttrs[prop] !== null &&
+      rawAttrs[prop] !== ""
+    ) {
       if (cleanStyle[prop] === undefined) {
         cleanStyle[prop] = rawAttrs[prop] as string | number;
       }
@@ -152,7 +164,8 @@ export function normalizeEmailDocumentDoc(node: EmailNodeJSON): EmailNodeJSON {
     cleanStyle.color = String(rawAttrs.textColor);
   }
 
-  const rawAlignment = rawAttrs.alignment || rawAttrs.textAlign || cleanStyle.textAlign;
+  const rawAlignment =
+    rawAttrs.alignment || rawAttrs.textAlign || cleanStyle.textAlign;
   if (rawAlignment && typeof rawAlignment === "string") {
     cleanAttrs.alignment = rawAlignment;
     cleanStyle.textAlign = rawAlignment;
@@ -171,7 +184,11 @@ export function normalizeEmailDocumentDoc(node: EmailNodeJSON): EmailNodeJSON {
   if (rawAttrs.src) {
     cleanAttrs.src = String(rawAttrs.src);
   }
-  if (rawAttrs.alt !== undefined && rawAttrs.alt !== null && rawAttrs.alt !== "") {
+  if (
+    rawAttrs.alt !== undefined &&
+    rawAttrs.alt !== null &&
+    rawAttrs.alt !== ""
+  ) {
     cleanAttrs.alt = String(rawAttrs.alt);
   }
   if (rawAttrs.label) {
@@ -193,12 +210,21 @@ export function normalizeEmailDocumentDoc(node: EmailNodeJSON): EmailNodeJSON {
     result.marks = node.marks
       .filter((m) => m && m.type)
       .map((mark) => {
-        const rawMarkAttrs = (mark.attrs && typeof mark.attrs === "object" ? mark.attrs : {}) as Record<string, unknown>;
+        const rawMarkAttrs = (
+          mark.attrs && typeof mark.attrs === "object" ? mark.attrs : {}
+        ) as Record<string, unknown>;
         const cleanMarkAttrs: Record<string, unknown> = {};
-        const markStyle = (rawMarkAttrs.style && typeof rawMarkAttrs.style === "object" ? { ...rawMarkAttrs.style } : {}) as Record<string, unknown>;
+        const markStyle = (
+          rawMarkAttrs.style && typeof rawMarkAttrs.style === "object"
+            ? { ...rawMarkAttrs.style }
+            : {}
+        ) as Record<string, unknown>;
 
         if (mark.type === "highlight") {
-          const bg = markStyle.backgroundColor || rawMarkAttrs.color || rawMarkAttrs.backgroundColor;
+          const bg =
+            markStyle.backgroundColor ||
+            rawMarkAttrs.color ||
+            rawMarkAttrs.backgroundColor;
           if (bg) {
             markStyle.backgroundColor = String(bg);
           }
@@ -207,8 +233,21 @@ export function normalizeEmailDocumentDoc(node: EmailNodeJSON): EmailNodeJSON {
           }
         } else if (mark.type === "textStyle") {
           for (const [key, val] of Object.entries(rawMarkAttrs)) {
-            if (val !== null && val !== undefined && val !== "" && key !== "style") {
-              if (["color", "backgroundColor", "fontSize", "fontWeight", "fontFamily"].includes(key)) {
+            if (
+              val !== null &&
+              val !== undefined &&
+              val !== "" &&
+              key !== "style"
+            ) {
+              if (
+                [
+                  "color",
+                  "backgroundColor",
+                  "fontSize",
+                  "fontWeight",
+                  "fontFamily",
+                ].includes(key)
+              ) {
                 if (!markStyle[key]) {
                   markStyle[key] = val;
                 }
@@ -240,7 +279,9 @@ export function normalizeEmailDocumentDoc(node: EmailNodeJSON): EmailNodeJSON {
 
         return {
           type: mark.type,
-          ...(Object.keys(cleanMarkAttrs).length > 0 ? { attrs: cleanMarkAttrs } : {}),
+          ...(Object.keys(cleanMarkAttrs).length > 0
+            ? { attrs: cleanMarkAttrs }
+            : {}),
         };
       });
   }
@@ -256,7 +297,9 @@ export function normalizeEmailDocumentDoc(node: EmailNodeJSON): EmailNodeJSON {
   return result;
 }
 
-export function normalizeEmailDocument(document: EmailDocumentJSON): EmailDocumentJSON {
+export function normalizeEmailDocument(
+  document: EmailDocumentJSON,
+): EmailDocumentJSON {
   const defaultCanvasStyle: StyleObject = {
     backgroundColor: "#ffffff",
     color: "#111827",
@@ -330,14 +373,20 @@ function compileNodeToHtml(
         for (const mark of node.marks) {
           switch (mark.type) {
             case "textStyle": {
-              const css = styleObjectToCss(extractStyleObject(mark.attrs?.style));
+              const css = styleObjectToCss(
+                extractStyleObject(mark.attrs?.style),
+              );
               text = css ? `<span style="${css}">${text}</span>` : text;
               break;
             }
             case "link": {
-              const rawHref = typeof mark.attrs?.href === "string" ? mark.attrs.href : "#";
+              const rawHref =
+                typeof mark.attrs?.href === "string" ? mark.attrs.href : "#";
               const href = interpolateString(rawHref, variablesMap);
-              const target = typeof mark.attrs?.target === "string" ? mark.attrs.target : "_blank";
+              const target =
+                typeof mark.attrs?.target === "string"
+                  ? mark.attrs.target
+                  : "_blank";
               const markStyle = extractStyleObject(mark.attrs?.style);
               const css = styleObjectToCss(
                 Object.keys(markStyle).length > 0
@@ -364,8 +413,12 @@ function compileNodeToHtml(
               break;
             case "highlight": {
               const markStyle = extractStyleObject(mark.attrs?.style);
-              const rawColor = typeof mark.attrs?.color === "string" ? mark.attrs.color : undefined;
-              const bg = (markStyle.backgroundColor as string) || rawColor || "#fef08a";
+              const rawColor =
+                typeof mark.attrs?.color === "string"
+                  ? mark.attrs.color
+                  : undefined;
+              const bg =
+                (markStyle.backgroundColor as string) || rawColor || "#fef08a";
               const css = styleObjectToCss({
                 backgroundColor: bg,
                 ...markStyle,
@@ -479,7 +532,7 @@ function compileNodeToHtml(
 
     case "buttonBlock": {
       const align = (node.attrs?.alignment as string) || "center";
-      const rawHref = (node.attrs?.href as string) || "{{event.passUrl}}";
+      const rawHref = (node.attrs?.href as string) || "{{event.infoUrl}}";
       const resolvedHref = interpolateString(rawHref, variablesMap);
       const nodeStyle = { ...extractStyleObject(node.attrs?.style) };
       const mt = (nodeStyle.marginTop as string) || "16px";
@@ -529,12 +582,17 @@ function compileNodeToHtml(
     }
 
     case "variable": {
-      const key = (node.attrs?.key as string || "").trim();
+      const key = ((node.attrs?.key as string) || "").trim();
       const strippedKey = key.replace(/^\{\{\s*/, "").replace(/\s*\}\}$/, "");
       const withBraces = `{{${strippedKey}}}`;
       const resolved =
-        variablesMap && (variablesMap[strippedKey] !== undefined || variablesMap[withBraces] !== undefined || variablesMap[key] !== undefined)
-          ? (variablesMap[strippedKey] ?? variablesMap[withBraces] ?? variablesMap[key])
+        variablesMap &&
+        (variablesMap[strippedKey] !== undefined ||
+          variablesMap[withBraces] !== undefined ||
+          variablesMap[key] !== undefined)
+          ? (variablesMap[strippedKey] ??
+            variablesMap[withBraces] ??
+            variablesMap[key])
           : `{{${strippedKey}}}`;
 
       if (key === "ticket.qrCodeUrl" || strippedKey === "ticket.qrCodeUrl") {

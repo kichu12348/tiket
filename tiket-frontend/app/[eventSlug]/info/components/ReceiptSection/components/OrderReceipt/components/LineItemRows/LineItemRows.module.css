@@ -1,0 +1,41 @@
+.items {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.item {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.name {
+  margin: 0;
+  font-size: 0.925rem;
+  font-weight: var(--font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.rows {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--color-text-soft);
+  font-size: 0.875rem;
+}
+
+.row dt,
+.row dd {
+  margin: 0;
+}
+
+.row dd {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

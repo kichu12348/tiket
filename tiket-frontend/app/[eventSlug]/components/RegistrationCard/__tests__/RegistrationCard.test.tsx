@@ -1,5 +1,12 @@
 import "@/happydom";
-import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  test,
+} from "bun:test";
 import {
   act,
   fireEvent,
@@ -58,7 +65,11 @@ describe("RegistrationCard", () => {
   test("shows a disabled No active tickets state when nothing is on sale", () => {
     api = installApi();
     render(
-      <RegistrationCard event={event} user={null} availability={availability([])} />,
+      <RegistrationCard
+        event={event}
+        user={null}
+        availability={availability([])}
+      />,
     );
     expect(screen.getByText(/no tickets on sale/i)).toBeInTheDocument();
     expect(
@@ -75,7 +86,9 @@ describe("RegistrationCard", () => {
         availability={availability([workshopTier])}
       />,
     );
-    expect(screen.getByRole("heading", { name: "Get Tickets" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Get Tickets" }),
+    ).toBeInTheDocument();
     expect(screen.getByText(/get your ticket below/i)).toBeInTheDocument();
     expect(screen.getByText("Workshop")).toBeInTheDocument();
     expect(screen.getByText("₹200.00")).toBeInTheDocument();
@@ -92,7 +105,9 @@ describe("RegistrationCard", () => {
         availability={availability([freeTier])}
       />,
     );
-    expect(screen.getByRole("heading", { name: "Registration" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Registration" }),
+    ).toBeInTheDocument();
     expect(screen.getByText(/register below/i)).toBeInTheDocument();
     expect(screen.queryByText("Free")).toBeNull();
     expect(screen.getByRole("button", { name: "Register" })).toBeEnabled();
@@ -109,7 +124,9 @@ describe("RegistrationCard", () => {
     );
     expect(screen.getByText("1 Spot Remaining")).toBeInTheDocument();
     expect(screen.getByText("Approval Required")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Request to Join" })).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "Request to Join" }),
+    ).toBeEnabled();
   });
 
   test("uses Get Ticket for a paid ticket even when the event needs approval", () => {
@@ -121,7 +138,9 @@ describe("RegistrationCard", () => {
         availability={availability([workshopTier])}
       />,
     );
-    expect(screen.getByRole("button", { name: "Get Ticket" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Get Ticket" }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Approval Required")).toBeNull();
   });
 
@@ -140,7 +159,9 @@ describe("RegistrationCard", () => {
         availability={availability([future, freeTier, workshopTier])}
       />,
     );
-    expect(screen.getByRole("heading", { name: "Get Tickets" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Get Tickets" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Get Ticket" })).toBeEnabled();
     const one = screen.getByRole("radio", { name: /General Admission/i });
     const two = screen.getByRole("radio", { name: /Workshop/i });
@@ -167,7 +188,9 @@ describe("RegistrationCard", () => {
     expect(radios[0]).not.toBeChecked();
     expect(radios[1]).toBeChecked();
     expect(
-      screen.queryByRole("button", { name: /Add one|Remove one|increase|decrease/i }),
+      screen.queryByRole("button", {
+        name: /Add one|Remove one|increase|decrease/i,
+      }),
     ).toBeNull();
   });
 
@@ -220,7 +243,9 @@ describe("RegistrationCard", () => {
         availability={availability([freeTier])}
       />,
     );
-    expect(screen.getByRole("button", { name: "Registration Closed" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Registration Closed" }),
+    ).toBeDisabled();
     rerender(
       <RegistrationCard
         event={{ ...event, registrationStart: "2098-01-01T00:00:00.000Z" }}
@@ -275,10 +300,12 @@ describe("RegistrationCard", () => {
       />,
     );
     expect(await screen.findByText("Confirmed")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "View Entry Pass" })).toHaveAttribute(
-      "href",
-      "/passes/tkt-9",
-    );
+    expect(
+      screen.getByRole("link", { name: "View Entry Pass" }),
+    ).toHaveAttribute("href", "/passes/tkt-9");
+    expect(
+      screen.getByRole("link", { name: "View Registration" }),
+    ).toHaveAttribute("href", `/${event.slug}/info`);
     expect(screen.queryByRole("button", { name: "Register" })).toBeNull();
   });
 
@@ -301,6 +328,9 @@ describe("RegistrationCard", () => {
     );
     expect(await screen.findByText("Pending Approval")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "View Entry Pass" })).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "View Registration" }),
+    ).toHaveAttribute("href", `/${event.slug}/info`);
   });
   test("shows a description and an N Left pill on ticket rows only when stock is low", () => {
     api = installApi();
@@ -341,4 +371,5 @@ describe("RegistrationCard", () => {
       />,
     );
     expect(screen.queryByText(verifiedUser.email)).toBeNull();
-  });});
+  });
+});

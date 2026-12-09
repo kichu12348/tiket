@@ -1,0 +1,161 @@
+.hero {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 1.5rem 1.5rem 1.75rem;
+  border: none;
+  border-radius: 2rem;
+  background: var(--surface);
+  backdrop-filter: blur(var(--blur-lg));
+  -webkit-backdrop-filter: blur(var(--blur-lg));
+  box-shadow: 0 40px 100px
+    color-mix(in srgb, var(--color-black) 55%, transparent);
+}
+
+.eyebrow {
+  margin: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* The big white panel that holds the QR code. */
+.qrPanel {
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 1.25rem;
+  border-radius: 1.75rem;
+  background: var(--btn-primary-bg);
+  box-shadow:
+    0 0 0 0.5rem var(--color-soft-bg-subtle),
+    0 24px 70px
+      color-mix(in srgb, var(--color-accent-blue) 35%, transparent);
+}
+
+.qrDimmed > svg {
+  opacity: 0.25;
+  filter: grayscale(1);
+}
+
+.stamp {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-black);
+  color: var(--status-info);
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  transform: translate(-50%, -50%) rotate(-10deg);
+  pointer-events: none;
+}
+
+/* Same footprint as the QR panel so the page does not jump. */
+.notice {
+  width: 100%;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  padding: 1.5rem;
+  border-radius: 1.75rem;
+  text-align: center;
+}
+
+.noticeWarning {
+  background: var(--status-warning-bg);
+  color: var(--status-warning);
+}
+
+.noticeDanger {
+  background: var(--status-danger-bg);
+  color: var(--status-danger);
+}
+
+.noticeLabel {
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.details {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  text-align: center;
+}
+
+.name {
+  margin: 0;
+  max-width: 100%;
+  font-size: 1.85rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.typePill {
+  max-width: 100%;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  background: var(--color-soft-bg);
+  color: var(--text-primary);
+  font-size: 0.88rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.codeRow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+}
+
+.codeLabel {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.8rem;
+  text-align: center;
+  color: var(--text-muted);
+}

@@ -1,0 +1,25 @@
+.skeleton {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.banner,
+.card {
+  border-radius: calc(var(--radius) * 1.2);
+  background: var(--color-soft-bg-subtle);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.banner {
+  height: 4.5rem;
+}
+
+.card {
+  height: 8rem;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}

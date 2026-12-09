@@ -1,5 +1,4 @@
-﻿
-import React from "react";
+﻿import React from "react";
 import Modal from "@/components/Modal";
 import styles from "./CtaModal.module.css";
 
@@ -50,7 +49,7 @@ export default function CtaModal({
           <input
             type="text"
             className={styles.formInput}
-            placeholder="e.g. View Your Digital Pass"
+            placeholder="e.g. View Your Registration"
             value={ctaLabel}
             onChange={(e) => setCtaLabel(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -62,7 +61,7 @@ export default function CtaModal({
           <input
             type="text"
             className={styles.formInput}
-            placeholder="e.g. {{event.passUrl}} or https://..."
+            placeholder="e.g. {{event.infoUrl}} or https://..."
             value={ctaUrl}
             onChange={(e) => setCtaUrl(e.target.value)}
             onKeyDown={handleKeyDown}

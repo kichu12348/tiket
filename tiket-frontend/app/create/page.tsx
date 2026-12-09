@@ -34,6 +34,7 @@ import { extractImagePalette } from "@/lib/color";
 import { useBodyBrandTheme } from "@/hooks/useBodyBrandTheme";
 
 // Custom components
+import CoverGlow from "@/components/CoverGlow";
 import DateRangeBlock from "@/components/DateRangeBlock";
 import FontPicker from "@/components/FontPicker";
 import ColorPicker from "@/components/ColorPicker";
@@ -243,39 +244,39 @@ export default function CreateEventPage() {
   };
 
   return (
-    <div
-      className={styles.page}
-      style={{ fontFamily: theme.fontFamily }}
-    >
+    <div className={styles.page} style={{ fontFamily: theme.fontFamily }}>
       <div className={styles.container}>
         {/* Left Pane */}
         <div className={styles.leftPane}>
-          <div
-            className={styles.imageUploadBlock}
-            onClick={() => fileInputRef.current?.click()}
-            style={{
-              borderWidth: coverImageUrl ? "0px" : "1px",
-            }}
-          >
-            {coverImageUrl ? (
-              <img
-                src={coverImageUrl}
-                alt="Cover Preview"
-                className={styles.uploadedImage}
+          <div className={styles.coverWrap}>
+            {coverImageUrl && <CoverGlow src={coverImageUrl} />}
+            <div
+              className={`${styles.imageUploadBlock} ${coverImageUrl ? styles.imageUploadBlockFilled : ""}`}
+              onClick={() => fileInputRef.current?.click()}
+              style={{
+                borderWidth: coverImageUrl ? "0px" : "1px",
+              }}
+            >
+              {coverImageUrl ? (
+                <img
+                  src={coverImageUrl}
+                  alt="Cover Preview"
+                  className={styles.uploadedImage}
+                />
+              ) : (
+                <div className={styles.uploadIconWrapper}>
+                  <ImagePlus size={32} strokeWidth={1.5} />
+                  <span style={{ fontSize: "0.9rem" }}>Add Cover Image</span>
+                </div>
+              )}
+              <input
+                type="file"
+                accept="image/*"
+                ref={fileInputRef}
+                className={styles.hiddenInput}
+                onChange={handleImageUpload}
               />
-            ) : (
-              <div className={styles.uploadIconWrapper}>
-                <ImagePlus size={32} strokeWidth={1.5} />
-                <span style={{ fontSize: "0.9rem" }}>Add Cover Image</span>
-              </div>
-            )}
-            <input
-              type="file"
-              accept="image/*"
-              ref={fileInputRef}
-              className={styles.hiddenInput}
-              onChange={handleImageUpload}
-            />
+            </div>
           </div>
 
           <FontPicker

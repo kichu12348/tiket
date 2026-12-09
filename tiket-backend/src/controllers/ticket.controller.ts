@@ -17,6 +17,7 @@ import {
 } from "@db/schema";
 import { eq, and, desc, ne, inArray } from "drizzle-orm";
 import { emitEvent, lockEvent } from "../services/inventory.service";
+import { getEventRegistration as loadEventRegistration } from "../services/registration-info.service";
 
 export const getTicketPass = async (
   request: FastifyRequest<{ Params: { ticketId: string } }>,
@@ -196,6 +197,28 @@ export const getTicketPass = async (
     };
 
     return reply.status(200).send(responsePayload);
+  } catch (error) {
+    return handleControllerError(request, reply, error);
+  }
+};
+
+export const getEventRegistration = async (
+  request: FastifyRequest<{ Params: { eventId: string } }>,
+  reply: FastifyReply,
+) => {
+  try {
+    await request.jwtVerify();
+    const user = request.user as { id: string };
+    const registration = await loadEventRegistration(
+      request.params.eventId,
+      user.id,
+    );
+    if (!registration) {
+      return reply
+        .status(404)
+        .send({ error: "You are not registered for this event." });
+    }
+    return reply.send(registration);
   } catch (error) {
     return handleControllerError(request, reply, error);
   }
@@ -398,7 +421,8 @@ export const cancelTicket = async (
     const effectiveTotalPaise = item ? item.totalPaise : order.totalPaise;
     if (effectiveTotalPaise > 0) {
       return reply.status(400).send({
-        error: "Paid tickets require a refund request approved by the organizer.",
+        error:
+          "Paid tickets require a refund request approved by the organizer.",
       });
     }
 
@@ -468,7 +492,8 @@ export const requestTicketRefund = async (
 
     if (ticket.userId !== user.id) {
       return reply.status(403).send({
-        error: "You do not have permission to request a refund for this ticket.",
+        error:
+          "You do not have permission to request a refund for this ticket.",
       });
     }
 
@@ -507,7 +532,8 @@ export const requestTicketRefund = async (
 
     if (item.totalPaise <= 0) {
       return reply.status(400).send({
-        error: "Free tickets cannot be refunded; cancel your registration instead.",
+        error:
+          "Free tickets cannot be refunded; cancel your registration instead.",
       });
     }
 
@@ -535,7 +561,8 @@ export const requestTicketRefund = async (
 
     if (existing) {
       return reply.status(409).send({
-        error: "A refund request for this ticket is already pending or processed.",
+        error:
+          "A refund request for this ticket is already pending or processed.",
       });
     }
 
