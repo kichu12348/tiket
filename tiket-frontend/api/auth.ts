@@ -1,12 +1,16 @@
 import api from "@/lib/api";
 import { API_ENDPOINTS } from "@/constants/config";
 import { syncSessionTokenServer } from "./authServer";
+import type { ProfileSocialLinks } from "@/types/profile";
 
 export interface AuthenticatedUserProfile {
   id: string;
   name: string;
   email: string;
   avatarUrl?: string | null;
+  slug?: string;
+  socialLinks?: ProfileSocialLinks;
+  googleLinked?: boolean;
   type?: string;
   description?: string | null;
   isVerified?: boolean;

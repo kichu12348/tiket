@@ -12,12 +12,14 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CreateRouteImport } from './routes/create'
 import { Route as HomeRouteImport } from './routes/home'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SigninRouteImport } from './routes/signin'
 import { Route as EventSlugIndexRouteImport } from './routes/$eventSlug.index'
 import { Route as EventSlugInfoRouteImport } from './routes/$eventSlug.info'
 import { Route as EditEventIdRouteImport } from './routes/edit.$eventId'
 import { Route as InvitesHostRouteImport } from './routes/invites.host'
 import { Route as PassesTicketIdRouteImport } from './routes/passes.$ticketId'
+import { Route as UsrUsernameRouteImport } from './routes/usr.$username'
 import { Route as AuthGoogleCallbackRouteImport } from './routes/auth.google.callback'
 import { Route as EditEventIdIndexRouteImport } from './routes/edit.$eventId.index'
 import { Route as EditEventIdAttendeesRouteImport } from './routes/edit.$eventId.attendees'
@@ -45,6 +47,11 @@ const CreateRoute = CreateRouteImport.update({
 const HomeRoute = HomeRouteImport.update({
   id: '/home',
   path: '/home',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SigninRoute = SigninRouteImport.update({
@@ -75,6 +82,11 @@ const InvitesHostRoute = InvitesHostRouteImport.update({
 const PassesTicketIdRoute = PassesTicketIdRouteImport.update({
   id: '/passes/$ticketId',
   path: '/passes/$ticketId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UsrUsernameRoute = UsrUsernameRouteImport.update({
+  id: '/usr/$username',
+  path: '/usr/$username',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthGoogleCallbackRoute = AuthGoogleCallbackRouteImport.update({
@@ -147,11 +159,13 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/create': typeof CreateRoute
   '/home': typeof HomeRoute
+  '/settings': typeof SettingsRoute
   '/signin': typeof SigninRoute
   '/$eventSlug/info': typeof EventSlugInfoRoute
   '/edit/$eventId': typeof EditEventIdRouteWithChildren
   '/invites/host': typeof InvitesHostRoute
   '/passes/$ticketId': typeof PassesTicketIdRoute
+  '/usr/$username': typeof UsrUsernameRoute
   '/$eventSlug/': typeof EventSlugIndexRoute
   '/auth/google/callback': typeof AuthGoogleCallbackRoute
   '/edit/$eventId/attendees': typeof EditEventIdAttendeesRoute
@@ -171,10 +185,12 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/create': typeof CreateRoute
   '/home': typeof HomeRoute
+  '/settings': typeof SettingsRoute
   '/signin': typeof SigninRoute
   '/$eventSlug/info': typeof EventSlugInfoRoute
   '/invites/host': typeof InvitesHostRoute
   '/passes/$ticketId': typeof PassesTicketIdRoute
+  '/usr/$username': typeof UsrUsernameRoute
   '/$eventSlug': typeof EventSlugIndexRoute
   '/auth/google/callback': typeof AuthGoogleCallbackRoute
   '/edit/$eventId/attendees': typeof EditEventIdAttendeesRoute
@@ -195,11 +211,13 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/create': typeof CreateRoute
   '/home': typeof HomeRoute
+  '/settings': typeof SettingsRoute
   '/signin': typeof SigninRoute
   '/$eventSlug/info': typeof EventSlugInfoRoute
   '/edit/$eventId': typeof EditEventIdRouteWithChildren
   '/invites/host': typeof InvitesHostRoute
   '/passes/$ticketId': typeof PassesTicketIdRoute
+  '/usr/$username': typeof UsrUsernameRoute
   '/$eventSlug/': typeof EventSlugIndexRoute
   '/auth/google/callback': typeof AuthGoogleCallbackRoute
   '/edit/$eventId/attendees': typeof EditEventIdAttendeesRoute
@@ -221,11 +239,13 @@ export interface FileRouteTypes {
     | '/'
     | '/create'
     | '/home'
+    | '/settings'
     | '/signin'
     | '/$eventSlug/info'
     | '/edit/$eventId'
     | '/invites/host'
     | '/passes/$ticketId'
+    | '/usr/$username'
     | '/$eventSlug/'
     | '/auth/google/callback'
     | '/edit/$eventId/attendees'
@@ -245,10 +265,12 @@ export interface FileRouteTypes {
     | '/'
     | '/create'
     | '/home'
+    | '/settings'
     | '/signin'
     | '/$eventSlug/info'
     | '/invites/host'
     | '/passes/$ticketId'
+    | '/usr/$username'
     | '/$eventSlug'
     | '/auth/google/callback'
     | '/edit/$eventId/attendees'
@@ -268,11 +290,13 @@ export interface FileRouteTypes {
     | '/'
     | '/create'
     | '/home'
+    | '/settings'
     | '/signin'
     | '/$eventSlug/info'
     | '/edit/$eventId'
     | '/invites/host'
     | '/passes/$ticketId'
+    | '/usr/$username'
     | '/$eventSlug/'
     | '/auth/google/callback'
     | '/edit/$eventId/attendees'
@@ -293,11 +317,13 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CreateRoute: typeof CreateRoute
   HomeRoute: typeof HomeRoute
+  SettingsRoute: typeof SettingsRoute
   SigninRoute: typeof SigninRoute
   EventSlugInfoRoute: typeof EventSlugInfoRoute
   EditEventIdRoute: typeof EditEventIdRouteWithChildren
   InvitesHostRoute: typeof InvitesHostRoute
   PassesTicketIdRoute: typeof PassesTicketIdRoute
+  UsrUsernameRoute: typeof UsrUsernameRoute
   EventSlugIndexRoute: typeof EventSlugIndexRoute
   AuthGoogleCallbackRoute: typeof AuthGoogleCallbackRoute
 }
@@ -323,6 +349,13 @@ declare module '@tanstack/react-router' {
       path: '/home'
       fullPath: '/home'
       preLoaderRoute: typeof HomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/signin': {
@@ -365,6 +398,13 @@ declare module '@tanstack/react-router' {
       path: '/passes/$ticketId'
       fullPath: '/passes/$ticketId'
       preLoaderRoute: typeof PassesTicketIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/usr/$username': {
+      id: '/usr/$username'
+      path: '/usr/$username'
+      fullPath: '/usr/$username'
+      preLoaderRoute: typeof UsrUsernameRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth/google/callback': {
@@ -499,11 +539,13 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CreateRoute: CreateRoute,
   HomeRoute: HomeRoute,
+  SettingsRoute: SettingsRoute,
   SigninRoute: SigninRoute,
   EventSlugInfoRoute: EventSlugInfoRoute,
   EditEventIdRoute: EditEventIdRouteWithChildren,
   InvitesHostRoute: InvitesHostRoute,
   PassesTicketIdRoute: PassesTicketIdRoute,
+  UsrUsernameRoute: UsrUsernameRoute,
   EventSlugIndexRoute: EventSlugIndexRoute,
   AuthGoogleCallbackRoute: AuthGoogleCallbackRoute,
 }

@@ -37,7 +37,7 @@
 .dayButton[data-range-start="true"],
 .dayButton[data-range-end="true"] {
   background-color: var(--selected-bg);
-  color: var(--selected-fg);
+  color: var(--text-primary);
 }
 
 .dayButton[data-range-middle="true"] {

@@ -43,7 +43,11 @@ export default function EventInfoPage() {
       <div className={`${styles.nav} ${printHide}`}>
         <Navbar
           isAuthenticated={Boolean(user)}
-          user={user ? { name: user.name, avatarUrl: user.avatarUrl } : null}
+          user={
+            user
+              ? { name: user.name, avatarUrl: user.avatarUrl, slug: user.slug }
+              : null
+          }
           borderBottom
         />
       </div>

@@ -1,4 +1,12 @@
 import { Link } from "@tanstack/react-router";
+import { Home, LogOut, Settings, User } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import styles from "./Navbar.module.css";
 
 export default function Navbar({
@@ -11,7 +19,7 @@ export default function Navbar({
   isAuthenticated?: boolean;
   borderBottom?: boolean;
   onSignOut?: () => void | Promise<void>;
-  user?: { name?: string; avatarUrl?: string | null } | null;
+  user?: { name?: string; avatarUrl?: string | null; slug?: string } | null;
   noHorizontalPadding?: boolean;
 }) {
   const initials = user?.name
@@ -23,8 +31,6 @@ export default function Navbar({
         .slice(0, 2)
     : ":)";
 
-  console.log(user);
-
   return (
     <header
       className={`${styles.header} ${borderBottom ? styles.borderBottom : ""} ${noHorizontalPadding ? styles.headerNoPadding : ""}`}
@@ -35,31 +41,61 @@ export default function Navbar({
 
       {isAuthenticated ? (
         <div className={styles.authContainer}>
-          <Link
-            to="/home"
-            className={styles.avatarBtn}
-            aria-label="Go to Home"
-          >
-            {user?.avatarUrl ? (
-              <img
-                src={user.avatarUrl}
-                alt={user.name || "User avatar"}
-                referrerPolicy="no-referrer"
-                className={styles.avatarImg}
-              />
-            ) : (
-              <span>{initials}</span>
-            )}
-          </Link>
-          {onSignOut && (
-            <button
-              type="button"
-              onClick={onSignOut}
-              className={styles.signInBtn}
-            >
-              Sign out
-            </button>
-          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className={styles.avatarBtn}
+                aria-label="Account menu"
+                data-testid="navbar-account-menu"
+              >
+                {user?.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.name || "User avatar"}
+                    referrerPolicy="no-referrer"
+                    className={styles.avatarImg}
+                  />
+                ) : (
+                  <span>{initials}</span>
+                )}
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className={styles.menu}>
+              <DropdownMenuItem asChild className={styles.menuItem}>
+                <Link to="/home">
+                  <Home size={16} />
+                  Home
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild className={styles.menuItem}>
+                <Link to="/settings">
+                  <Settings size={16} />
+                  Settings
+                </Link>
+              </DropdownMenuItem>
+              {user?.slug && (
+                <DropdownMenuItem asChild className={styles.menuItem}>
+                  <Link to="/usr/$username" params={{ username: user.slug }}>
+                    <User size={16} />
+                    View profile
+                  </Link>
+                </DropdownMenuItem>
+              )}
+              {onSignOut && (
+                <>
+                  <DropdownMenuSeparator className={styles.menuSeparator} />
+                  <DropdownMenuItem
+                    className={styles.menuItem}
+                    onSelect={() => void onSignOut()}
+                  >
+                    <LogOut size={16} />
+                    Sign out
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       ) : (
         <Link to="/signin" className={styles.signInBtn}>

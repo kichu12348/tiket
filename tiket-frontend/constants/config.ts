@@ -54,7 +54,11 @@ export const API_ENDPOINTS = {
   },
   AUTH: {
     ME: "/api/auth/me",
+    SESSIONS: "/api/auth/sessions",
     GOOGLE: "/api/auth/google",
+  },
+  USERS: {
+    PROFILE: (username: string) => `/api/users/${encodeURIComponent(username)}`,
   },
   BACKEND: {
     AUTH: {

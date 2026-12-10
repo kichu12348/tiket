@@ -121,7 +121,7 @@ const isThemeLine = (line: string): boolean => /"theme"\s+jsonb/.test(line);
  * they are excluded from the comparison on both sides.
  */
 const isAddedAfterBaselineLine = (line: string): boolean =>
-  /"(show_creator_as_host|is_public|display_title|gateway_fee_bps|next_reconcile_at|reconcile_attempts|version)"/.test(
+  /"(show_creator_as_host|is_public|display_title|gateway_fee_bps|next_reconcile_at|reconcile_attempts|version|profile|sessions)"/.test(
     line,
   );
 

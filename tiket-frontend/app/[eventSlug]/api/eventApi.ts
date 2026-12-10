@@ -7,6 +7,7 @@ export interface AuthenticatedUser {
   name: string;
   email: string;
   avatarUrl?: string | null;
+  slug?: string;
   type?: string;
   description?: string | null;
   isVerified?: boolean;

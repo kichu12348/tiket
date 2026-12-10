@@ -1,0 +1,76 @@
+/**
+ * Names that must not be handed out as a public handle (username, slug).
+ * They collide with app routes, API paths or look official. Always compare
+ * against the lowercased value. Import this wherever a user-chosen handle
+ * is validated.
+ */
+export const reserved: ReadonlySet<string> = new Set([
+  // App routes
+  "home",
+  "signin",
+  "signup",
+  "login",
+  "logout",
+  "register",
+  "create",
+  "edit",
+  "passes",
+  "pass",
+  "invites",
+  "invite",
+  "scan",
+  "auth",
+  "settings",
+  "profile",
+  "dashboard",
+  "events",
+  "event",
+  "tickets",
+  "ticket",
+  "orders",
+  "order",
+  "checkout",
+  "payments",
+  "billing",
+  "discover",
+  "explore",
+  "search",
+  "new",
+  "usr",
+  "u",
+  "user",
+  "users",
+  // Infrastructure
+  "api",
+  "www",
+  "cdn",
+  "static",
+  "assets",
+  "public",
+  "internal",
+  "webhook",
+  "webhooks",
+  // Looks official
+  "admin",
+  "administrator",
+  "root",
+  "system",
+  "support",
+  "help",
+  "staff",
+  "team",
+  "official",
+  "moderator",
+  "tiket",
+  "about",
+  "contact",
+  "pricing",
+  "terms",
+  "privacy",
+  "null",
+  "undefined",
+  "me",
+]);
+
+export const isReserved = (value: string): boolean =>
+  reserved.has(value.trim().toLowerCase());

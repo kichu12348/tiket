@@ -7,6 +7,7 @@ import type { FastifyError } from "fastify";
 import fastifyJwt from "@fastify/jwt";
 import cors from "@fastify/cors";
 import authRoutes from "@routes/auth";
+import usersRoutes from "@routes/users";
 import eventRoutes from "@routes/event";
 import teamRoutes from "@routes/team";
 import ticketTypeRoutes from "./routes/ticket-type.routes";
@@ -65,6 +66,7 @@ export function buildApp() {
   fastify.register(connectionsRoutes, { prefix: "/api/connections" });
   fastify.register(realtimeRoutes, { prefix: "/api/realtime" });
   fastify.register(authRoutes, { prefix: "/api/auth" });
+  fastify.register(usersRoutes, { prefix: "/api/users" });
   fastify.register(eventRoutes, { prefix: "/api/events" });
   fastify.register(teamRoutes, { prefix: "/api/teams" });
   fastify.register(ticketTypeRoutes, { prefix: "/api/ticket-types" });

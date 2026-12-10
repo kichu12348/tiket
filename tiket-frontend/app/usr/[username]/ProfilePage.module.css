@@ -1,0 +1,133 @@
+.pageWrapper {
+  position: relative;
+  min-height: 100vh;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+}
+
+:global(html):has(.pageWrapper) {
+  scrollbar-gutter: auto;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 0.8rem 2rem;
+}
+
+.logo {
+  display: flex;
+  align-items: baseline;
+  font-size: 1.5rem;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.03em;
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.dot {
+  color: var(--color-accent-orange);
+}
+
+.page {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+  min-width: 0;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 2rem 1.5rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  backdrop-filter: blur(var(--blur-md));
+  text-align: center;
+  min-width: 0;
+}
+
+.avatar {
+  width: 112px;
+  height: 112px;
+  margin-bottom: 0.5rem;
+  border-radius: var(--radius-full);
+}
+
+.fallback {
+  background: var(--color-soft-bg);
+  color: var(--text-secondary);
+  font-size: 1.75rem;
+  font-weight: var(--font-weight-semibold);
+}
+
+.name {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.handle {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.bio {
+  margin: 0.75rem 0 0;
+  max-width: 48ch;
+  font-size: 0.925rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.linkBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--color-soft-bg);
+  color: var(--color-text-soft);
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+
+.linkBtn:hover {
+  background: var(--color-soft-bg-hover);
+  color: var(--text-primary);
+}
+
+@media (max-width: 640px) {
+  .header {
+    padding: 0.5rem 1rem;
+  }
+
+  .page {
+    padding: 1.25rem 1rem;
+  }
+}

@@ -1,5 +1,6 @@
 import {
   CopyObjectCommand,
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
@@ -16,7 +17,15 @@ export const ALLOWED_FILES = [
   "text/plain",
 ];
 
+export const MAX_AVATAR_BYTES = 1024 * 1024;
+export const AVATAR_CONTENT_TYPES: ReadonlySet<string> = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
+
 export type StorageObjectType =
+  | "avatar"
   | "banner"
   | "ticket-template"
   | "email"
@@ -95,8 +104,21 @@ export async function presignUpload(
       CacheControl: "public, max-age=31536000, immutable",
       ...(size !== undefined ? { ContentLength: size } : {}),
     }),
-    { expiresIn: 300, signableHeaders: new Set(["content-type"]) },
+    {
+      expiresIn: 300,
+      // Signing content-length makes storage reject a body of any other size.
+      signableHeaders: new Set(
+        size !== undefined
+          ? ["content-type", "content-length"]
+          : ["content-type"],
+      ),
+    },
   );
+}
+
+export async function deleteObject(key: string) {
+  const { client, bucket } = storage();
+  await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
 }
 
 export async function finalizeUpload(

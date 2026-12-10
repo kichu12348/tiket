@@ -235,6 +235,15 @@ describe("Home Dashboard & Calendar Integration", () => {
     });
   });
 
+  it("links the header to the settings page", async () => {
+    render(<Home />);
+    expect(screen.getByTestId("home-settings").getAttribute("href")).toBe(
+      "/settings",
+    );
+    await waitFor(() => {
+      expect(getMyEventsSpy).toHaveBeenCalled();
+    });
+  });
   it("2. Accepts an incoming ticket transfer on 'My Tickets' tab", async () => {
     render(<Home />);
 

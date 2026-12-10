@@ -283,7 +283,7 @@ describe("EventInfoPage", () => {
     const { unmount } = render(<EventInfoPage />);
     await screen.findByTestId("registration-status");
     expect(
-      screen.getByRole("link", { name: "Go to Home" }),
+      screen.getByRole("button", { name: "Account menu" }),
     ).toBeInTheDocument();
     unmount();
     setLoader({ user: null });

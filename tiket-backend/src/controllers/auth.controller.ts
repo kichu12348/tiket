@@ -4,6 +4,13 @@ import db from "@db";
 import { users } from "@db/schema";
 import { eq, or } from "drizzle-orm";
 import crypto from "crypto";
+import { handleControllerError } from "../utils/errors";
+import {
+  toPrivateUser,
+  updateProfile,
+  type UpdateProfileInput,
+} from "../services/profile.service";
+import { listSessions, startSession } from "../services/session.service";
 
 const OTP_HASH_SECRET = process.env.OTP_HASH_SECERT!;
 
@@ -140,8 +147,9 @@ export const passwordAuth = async (
       }
     }
 
+    const sid = await startSession(user.id, request);
     const token = await reply.jwtSign(
-      { id: user.id, email: user.email, type: user.type },
+      { id: user.id, email: user.email, type: user.type, sid },
       { expiresIn: "30d" },
     );
 
@@ -266,8 +274,9 @@ export const verifyOtp = async (
 
     user.isVerified = true;
 
+    const sid = await startSession(user.id, request);
     const token = await reply.jwtSign(
-      { id: user.id, email: user.email, type: user.type },
+      { id: user.id, email: user.email, type: user.type, sid },
       { expiresIn: "30d" },
     );
 
@@ -304,6 +313,9 @@ export const getMe = async (request: FastifyRequest, reply: FastifyReply) => {
         email: users.email,
         avatarUrl: users.avatarUrl,
         createdAt: users.createdAt,
+        slug: users.slug,
+        profile: users.profile,
+        googleId: users.googleId,
         type: users.type,
         description: users.description,
         isVerified: users.isVerified,
@@ -323,6 +335,9 @@ export const getMe = async (request: FastifyRequest, reply: FastifyReply) => {
         name: user.name,
         email: user.email,
         avatarUrl: user.avatarUrl ?? null,
+        slug: user.slug,
+        socialLinks: user.profile?.socialLinks ?? {},
+        googleLinked: Boolean(user.googleId),
         type: user.type,
         description: user.description,
         isVerified: user.isVerified,
@@ -331,6 +346,33 @@ export const getMe = async (request: FastifyRequest, reply: FastifyReply) => {
     };
   } catch {
     return reply.status(401).send({ error: "Unauthorized or invalid token" });
+  }
+};
+
+export const getSessions = async (
+  request: FastifyRequest,
+  reply: FastifyReply,
+) => {
+  try {
+    await request.jwtVerify();
+    const { id, sid } = request.user as { id: string; sid?: string };
+    return { sessions: await listSessions(id, sid) };
+  } catch (error) {
+    return handleControllerError(request, reply, error);
+  }
+};
+
+export const updateMe = async (
+  request: FastifyRequest<{ Body: UpdateProfileInput }>,
+  reply: FastifyReply,
+) => {
+  try {
+    await request.jwtVerify();
+    const { id } = request.user as { id: string };
+    const updated = await updateProfile(id, request.body, request.log);
+    return { user: toPrivateUser(updated) };
+  } catch (error) {
+    return handleControllerError(request, reply, error);
   }
 };
 
@@ -501,20 +543,18 @@ export const handleGoogleOAuthCallback = async (
     let user = existingUsers[0];
 
     if (user) {
-      const shouldUpdateAvatar =
-        !user.avatarUrl || user.avatarUrl.includes("googleusercontent.com");
+      // The Google photo is only used when Google creates the account. Later
+      // sign-ins never touch the avatar, so an uploaded or removed photo stays.
 
       await db
         .update(users)
         .set({
           googleId: profile.sub,
-          avatarUrl: shouldUpdateAvatar ? pictureUrl : user.avatarUrl,
           isVerified: true,
         })
         .where(eq(users.id, user.id));
 
       user.googleId = profile.sub;
-      if (shouldUpdateAvatar) user.avatarUrl = pictureUrl;
       user.isVerified = true;
     } else {
       const slug = crypto.randomBytes(8).toString("hex");
@@ -539,8 +579,9 @@ export const handleGoogleOAuthCallback = async (
       }
     }
 
+    const sid = await startSession(user.id, request);
     const token = await reply.jwtSign(
-      { id: user.id, email: user.email, type: user.type },
+      { id: user.id, email: user.email, type: user.type, sid },
       { expiresIn: "30d" },
     );
 

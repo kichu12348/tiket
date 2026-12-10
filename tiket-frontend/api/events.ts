@@ -8,7 +8,9 @@ import type {
 
 export interface GetSignedUrlOptions {
   eventId?: string;
-  objType?: "banner" | "ticket-template" | "email";
+  objType?: "avatar" | "banner" | "ticket-template" | "email";
+  /** File size in bytes. Required for avatars, which the server size-checks. */
+  size?: number;
 }
 
 export interface GetSignedUrlResponse {
@@ -29,6 +31,7 @@ export const getSignedUrl = async (
     contentType,
     eventId: options?.eventId,
     objType: options?.objType,
+    size: options?.size,
   });
   return response.data;
 };

@@ -5,6 +5,7 @@ import {
   Search,
   Plus,
   LogOut,
+  Settings,
   Send,
   Check,
   X,
@@ -204,6 +205,15 @@ export default function HomePage() {
             >
               <Search size={18} />
             </button>
+            <Link
+              to="/settings"
+              className={styles.softIconBtn}
+              aria-label="Settings"
+              title="Settings"
+              data-testid="home-settings"
+            >
+              <Settings size={18} />
+            </Link>
             <button
               className={styles.softIconBtn}
               onClick={logout}

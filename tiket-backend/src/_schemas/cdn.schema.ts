@@ -26,8 +26,9 @@ export const cdnGenerateUrlSchema = {
         eventId: { type: "string" },
         objType: {
           type: "string",
-          enum: ["banner", "ticket-template", "email", "form-file"],
+          enum: ["avatar", "banner", "ticket-template", "email", "form-file"],
         },
+        size: { type: "integer", minimum: 1 },
       },
     },
     response: {

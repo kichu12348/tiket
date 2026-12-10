@@ -1,3 +1,18 @@
+const socialLinkProperties = {
+  website: { type: ["string", "null"], maxLength: 300 },
+  instagram: { type: ["string", "null"], maxLength: 300 },
+  twitter: { type: ["string", "null"], maxLength: 300 },
+  linkedin: { type: ["string", "null"], maxLength: 300 },
+  youtube: { type: ["string", "null"], maxLength: 300 },
+  community: { type: ["string", "null"], maxLength: 300 },
+};
+
+export const socialLinksSchema = {
+  type: "object",
+  additionalProperties: false,
+  properties: socialLinkProperties,
+};
+
 export const userResponseSchema = {
   type: "object",
   properties: {
@@ -5,6 +20,9 @@ export const userResponseSchema = {
     name: { type: "string" },
     email: { type: "string" },
     avatarUrl: { type: ["string", "null"] },
+    slug: { type: "string" },
+    socialLinks: socialLinksSchema,
+    googleLinked: { type: "boolean" },
     type: { type: "string" },
     description: { type: ["string", "null"] },
     isVerified: { type: "boolean" },
@@ -120,6 +138,64 @@ export const getMeSchema = {
       },
       401: errorResponseSchema,
       404: errorResponseSchema,
+      500: errorResponseSchema,
+    },
+  },
+};
+
+export const getSessionsSchema = {
+  schema: {
+    response: {
+      200: {
+        type: "object",
+        properties: {
+          sessions: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                id: { type: "string" },
+                browser: { type: "string" },
+                os: { type: "string" },
+                device: { type: "string", enum: ["desktop", "mobile"] },
+                location: { type: ["string", "null"] },
+                createdAt: { type: "string" },
+                current: { type: "boolean" },
+              },
+            },
+          },
+        },
+      },
+      401: errorResponseSchema,
+      500: errorResponseSchema,
+    },
+  },
+};
+
+export const updateMeSchema = {
+  schema: {
+    body: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        name: { type: "string", minLength: 1, maxLength: 255 },
+        description: { type: ["string", "null"], maxLength: 500 },
+        slug: { type: "string", minLength: 1, maxLength: 64 },
+        avatarUrl: { type: ["string", "null"], maxLength: 2048 },
+        socialLinks: socialLinksSchema,
+      },
+    },
+    response: {
+      200: {
+        type: "object",
+        properties: {
+          user: userResponseSchema,
+        },
+      },
+      400: errorResponseSchema,
+      401: errorResponseSchema,
+      404: errorResponseSchema,
+      409: errorResponseSchema,
       500: errorResponseSchema,
     },
   },

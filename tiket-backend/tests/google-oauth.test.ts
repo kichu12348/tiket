@@ -30,6 +30,10 @@ describe("Google OAuth 2.0 & Google Sign-In Guards", () => {
       "http://localhost:5000/api/auth/google/callback";
     process.env.FRONTEND_URL = "http://localhost:3000";
     process.env.JWT_SECRET = "test-jwt-secret-key-1234567890";
+    // Recording the sign-in session must not reach a real database.
+    spyOn(db, "transaction").mockImplementation(
+      (async () => undefined) as never,
+    );
   });
 
   afterEach(() => {
@@ -306,6 +310,10 @@ describe("Google OAuth 2.0 & Google Sign-In Guards", () => {
       expect(loc.searchParams.get("token")).toBeTruthy();
       expect(loc.searchParams.get("redirect")).toBe("/home");
       expect(loc.searchParams.get("mode")).toBe("popup");
+      const claims = app.jwt.decode<{ id: string; sid?: string }>(
+        loc.searchParams.get("token")!,
+      );
+      expect(claims?.sid).toMatch(/^[0-9a-f-]{36}$/);
 
       expect(captured.inserted).toBeTruthy();
       expect(captured.inserted?.email).toBe("newuser@example.com");
@@ -319,7 +327,7 @@ describe("Google OAuth 2.0 & Google Sign-In Guards", () => {
       await app.close();
     });
 
-    test("links existing user by email, updating googleId and avatarUrl", async () => {
+    test("links existing user by email, updating googleId but never the avatar", async () => {
       const app = buildApp();
       await app.ready();
 
@@ -416,9 +424,7 @@ describe("Google OAuth 2.0 & Google Sign-In Guards", () => {
 
       expect(captured.updated).toBeTruthy();
       expect(captured.updated?.googleId).toBe("google-sub-linked");
-      expect(captured.updated?.avatarUrl).toBe(
-        "https://lh3.googleusercontent.com/photo",
-      );
+      expect(captured.updated).not.toHaveProperty("avatarUrl");
       expect(captured.updated?.isVerified).toBe(true);
 
       await app.close();

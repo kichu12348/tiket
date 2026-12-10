@@ -4,6 +4,8 @@ import {
   sendOtp,
   verifyOtp,
   getMe,
+  getSessions,
+  updateMe,
   initiateGoogleOAuth,
   handleGoogleOAuthCallback,
 } from "@controllers/auth";
@@ -12,6 +14,8 @@ import {
   sendOtpSchema,
   verifyOtpSchema,
   getMeSchema,
+  getSessionsSchema,
+  updateMeSchema,
   googleOAuthInitiateSchema,
   googleOAuthCallbackSchema,
 } from "@schemas/auth";
@@ -31,4 +35,6 @@ export default async function authRoutes(fastify: FastifyInstance) {
 
   // Protected Route Requires standard Authorization: Bearer <token> Header
   fastify.get("/me", getMeSchema, getMe);
+  fastify.patch("/me", updateMeSchema, updateMe);
+  fastify.get("/sessions", getSessionsSchema, getSessions);
 }
