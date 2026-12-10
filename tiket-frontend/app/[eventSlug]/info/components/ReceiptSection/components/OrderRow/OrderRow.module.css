@@ -1,0 +1,144 @@
+.row {
+  min-width: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  backdrop-filter: blur(var(--blur-md));
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 1rem 1.25rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.summary[data-state="open"] {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.summary:hover {
+  background: var(--surface-hover);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.amount {
+  font-size: 1.05rem;
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.caption {
+  color: var(--text-secondary);
+  font-size: 0.825rem;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-shrink: 0;
+  color: var(--color-text-soft);
+  font-size: 0.85rem;
+  font-weight: var(--font-weight-medium);
+}
+
+.chevron {
+  transition: transform 0.2s ease;
+}
+
+.summary[data-state="open"] .chevron {
+  transform: rotate(180deg);
+}
+
+/* Radix sets --radix-collapsible-content-height, so the receipt slides open and shut. */
+.content {
+  overflow: hidden;
+}
+
+.content[data-state="open"] {
+  animation: slideOpen 0.22s ease-out;
+}
+
+.content[data-state="closed"] {
+  animation: slideClose 0.18s ease-in;
+}
+
+.inner {
+  display: grid;
+  padding: 1.1rem 1.25rem 1.25rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+@keyframes slideOpen {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+  to {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+}
+
+@keyframes slideClose {
+  from {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .summary {
+    padding: 0.9rem 1rem;
+  }
+
+  .inner {
+    padding: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .content[data-state="open"],
+  .content[data-state="closed"],
+  .chevron {
+    animation: none;
+    transition: none;
+  }
+}
+
+@media print {
+  .summary {
+    display: none;
+  }
+
+  .row:has([data-print-target="true"]) {
+    background: none;
+    backdrop-filter: none;
+  }
+
+  .inner {
+    padding: 0;
+    border: none;
+  }
+}

@@ -63,7 +63,8 @@ afterEach(() => {
 async function openModal(
   label: RegExp | string = /^(Register|Get Ticket|Request to Join)$/,
 ) {
-  fireEvent.click(screen.getByRole("button", { name: label }));
+  // A signed-in card shows a skeleton until their order lookup answers.
+  fireEvent.click(await screen.findByRole("button", { name: label }));
   return screen.findByRole("dialog");
 }
 

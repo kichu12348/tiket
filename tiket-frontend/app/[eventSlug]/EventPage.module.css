@@ -2,9 +2,7 @@
   height: 100vh;
   overflow-y: auto;
   overflow-x: hidden;
-  background-color: var(--brand-70);
   display: block;
-  transition: background-color 0.3s ease;
   scrollbar-color: var(--white-opacity-30) transparent;
   scrollbar-width: auto;
   --event-brand-text-color: color-mix(

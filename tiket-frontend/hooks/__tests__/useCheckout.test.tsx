@@ -54,6 +54,40 @@ describe("useCheckout", () => {
     expect(result.current.completedTicketId).toBe("tkt-1");
   });
 
+  test("a signed-in visitor is checking their order until the lookup answers", async () => {
+    let answer: (value: unknown) => void = () => {};
+    const get = spyOn(api, "get").mockImplementation(
+      () => new Promise((resolve) => (answer = resolve)) as never,
+    );
+    spies.push(get);
+    const user = { id: "u-1", name: "Priya", email: "priya@example.com" };
+    const { result } = renderHook(() => useCheckout(eventId, user));
+    expect(result.current.isCheckingOrder).toBe(true);
+    await act(async () => {
+      answer({ data: { hasActiveOrder: false } });
+    });
+    expect(result.current.isCheckingOrder).toBe(false);
+  });
+
+  test("a failed lookup still ends the checking state", async () => {
+    const get = spyOn(api, "get").mockRejectedValue(new Error("offline"));
+    spies.push(get);
+    const user = { id: "u-1", name: "Priya", email: "priya@example.com" };
+    const { result } = renderHook(() => useCheckout(eventId, user));
+    await waitFor(() => expect(result.current.isCheckingOrder).toBe(false));
+    expect(result.current.activeOrder).toBeNull();
+  });
+
+  test("a guest is never checking, there is nothing to wait for", async () => {
+    const get = spyOn(api, "get");
+    spies.push(get);
+    const { result } = renderHook(() => useCheckout(eventId, null));
+    expect(result.current.isCheckingOrder).toBe(false);
+    await act(async () => {});
+    expect(result.current.isCheckingOrder).toBe(false);
+    expect(get).not.toHaveBeenCalled();
+  });
+
   test("a signed-in buyer refreshes the event order status when checkout answers 409", async () => {
     const get = spyOn(api, "get").mockResolvedValue({
       data: {
@@ -110,4 +144,5 @@ describe("useCheckout", () => {
     );
     expect(result.current.activeOrder).toBeNull();
     expect(get).not.toHaveBeenCalled();
-  });});
+  });
+});

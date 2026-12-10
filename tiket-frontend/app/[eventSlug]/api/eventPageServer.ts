@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getCookie } from "@tanstack/react-start/server";
-import { TOKEN_KEY } from "@/constants/config";
+import { getCookie, getRequestUrl } from "@tanstack/react-start/server";
+import { SITE_URL, TOKEN_KEY } from "@/constants/config";
 import { getEventBySlug, getMe, getEventAvailability } from "./eventApi";
 import type { Event } from "@/types/event";
 import type { Availability } from "@/types/commerce";
@@ -26,6 +26,20 @@ export interface EventPageData {
   event: Event;
   user: AuthenticatedUser | null;
   availability: Availability | null;
+  /** This site's public origin, for the canonical and share URLs in the head. */
+  origin: string;
+}
+
+/** The configured SITE_URL when valid, otherwise the origin this request came in on. */
+function getSiteOrigin(): string {
+  if (SITE_URL) {
+    try {
+      return new URL(SITE_URL).origin;
+    } catch {
+      // A malformed setting falls through to the request's own origin.
+    }
+  }
+  return getRequestUrl({ xForwardedHost: true, xForwardedProto: true }).origin;
 }
 
 export const fetchEventPageData = createServerFn({ method: "GET" })
@@ -44,5 +58,6 @@ export const fetchEventPageData = createServerFn({ method: "GET" })
       event,
       user,
       availability,
+      origin: getSiteOrigin(),
     };
   });

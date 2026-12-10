@@ -17,6 +17,7 @@ import type { TicketSelectionSearch } from "../../utils/ticketSelection";
 import { getCardCopy } from "./functions/getCardCopy";
 import { getRegistrationStatus } from "./functions/getRegistrationStatus";
 import RegistrationModal from "../RegistrationModal";
+import CardSkeleton from "./components/CardSkeleton";
 import Notice from "./components/Notice";
 import SinglePrice from "./components/SinglePrice";
 import TicketOptions from "./components/TicketOptions";
@@ -48,10 +49,6 @@ export default function RegistrationCard({
   const { checkout, selected } = card;
   const multiple = card.activeRows.length > 1;
   const order = checkout.activeOrder;
-  const passTicketId =
-    order?.status === "completed"
-      ? (order.ticketId ?? checkout.completedTicketId)
-      : null;
   // A guest registered without logging in, so their ticket sits behind sign in.
   const signInRedirect = `/${event.slug}/info`;
   const status = getRegistrationStatus({
@@ -80,6 +77,22 @@ export default function RegistrationCard({
   };
   const registrantAvatar =
     user && user.id === card.currentUser?.id ? user.avatarUrl : undefined;
+
+  // Hosts never see their own order here, so only registrants wait on it.
+  if (!isAssociated && checkout.isCheckingOrder) {
+    return (
+      <section
+        className={styles.registrationCard}
+        style={themeStyle}
+        role="status"
+        aria-busy="true"
+        aria-label="Loading your registration"
+        data-testid="registration-card-skeleton"
+      >
+        <CardSkeleton />
+      </section>
+    );
+  }
 
   return (
     <>
@@ -134,31 +147,14 @@ export default function RegistrationCard({
                 }
               />
               {user ? (
-                <>
-                  {passTicketId && (
-                    <Button asChild className={styles.joinBtn}>
-                      <Link
-                        to="/passes/$ticketId"
-                        params={{ ticketId: passTicketId }}
-                      >
-                        View Entry Pass
-                      </Link>
-                    </Button>
-                  )}
-                  <Button
-                    asChild
-                    className={
-                      passTicketId ? styles.secondaryBtn : styles.joinBtn
-                    }
+                <Button asChild className={styles.joinBtn}>
+                  <Link
+                    to="/$eventSlug/info"
+                    params={{ eventSlug: event.slug }}
                   >
-                    <Link
-                      to="/$eventSlug/info"
-                      params={{ eventSlug: event.slug }}
-                    >
-                      View Registration
-                    </Link>
-                  </Button>
-                </>
+                    View Registration
+                  </Link>
+                </Button>
               ) : (
                 <Button asChild className={styles.joinBtn}>
                   <Link to="/signin" search={{ redirect: signInRedirect }}>

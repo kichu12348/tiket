@@ -35,37 +35,40 @@ export function useCheckout(eventId: string, user: CheckoutUser | null) {
   // A guest has no login. The order token from createOrder is what lets them
   // follow that one order (status, payment verification, cancelling the hold).
   const orderTokenRef = useRef<string | undefined>(undefined);
-  const fetchActiveOrder = useCallback(async (orderId?: string) => {
-    if (!eventId) return null;
-    const orderToken = orderTokenRef.current;
-    // Nothing to look up for a visitor who is neither signed in nor mid-order.
-    if (!user && !orderToken) return null;
-    try {
-      const res: EventOrderStatusResponse = await getEventOrderStatus(
-        orderId ?? eventId,
-        orderToken,
-      );
-      if (res.hasActiveOrder && res.order) {
-        setActiveOrder(res.order);
-        if (!user && res.order.status !== "pending") {
-          writeRegistrationMarker(eventId, {
-            id: res.order.id,
-            status: res.order.status,
-            totalAmount: res.order.totalAmount,
-            ticketId: res.order.ticketId,
-            ticketTypeName: res.order.ticketTypeName,
-          });
+  const fetchActiveOrder = useCallback(
+    async (orderId?: string) => {
+      if (!eventId) return null;
+      const orderToken = orderTokenRef.current;
+      // Nothing to look up for a visitor who is neither signed in nor mid-order.
+      if (!user && !orderToken) return null;
+      try {
+        const res: EventOrderStatusResponse = await getEventOrderStatus(
+          orderId ?? eventId,
+          orderToken,
+        );
+        if (res.hasActiveOrder && res.order) {
+          setActiveOrder(res.order);
+          if (!user && res.order.status !== "pending") {
+            writeRegistrationMarker(eventId, {
+              id: res.order.id,
+              status: res.order.status,
+              totalAmount: res.order.totalAmount,
+              ticketId: res.order.ticketId,
+              ticketTypeName: res.order.ticketTypeName,
+            });
+          }
+          if (res.order.status === "completed" && res.order.ticketId) {
+            setCompletedTicketId(res.order.ticketId);
+          }
+          return res.order;
         }
-        if (res.order.status === "completed" && res.order.ticketId) {
-          setCompletedTicketId(res.order.ticketId);
-        }
-        return res.order;
+        return null;
+      } catch {
+        return null;
       }
-      return null;
-    } catch {
-      return null;
-    }
-  }, [eventId, user]);
+    },
+    [eventId, user],
+  );
 
   // 1. Signed in: ask the server. Guest: remember that this browser registered.
   const checkActiveOrder = useCallback(async () => {
@@ -78,9 +81,24 @@ export function useCheckout(eventId: string, user: CheckoutUser | null) {
     return fetchActiveOrder();
   }, [eventId, user, fetchActiveOrder]);
 
+  // A signed-in visitor's existing order is looked up on the server, so the card
+  // would flash "Register" before turning into "Confirmed". Track which lookup has
+  // finished instead of toggling a flag, so a new `user` object for the same
+  // person cannot restart it. A guest's marker is read from storage in the same
+  // tick, so there is nothing to wait for.
+  const lookupKey = user && eventId ? `${eventId}:${user.id}` : null;
+  const [checkedKey, setCheckedKey] = useState<string | null>(null);
+  const isCheckingOrder = lookupKey !== null && checkedKey !== lookupKey;
+
   useEffect(() => {
-    void checkActiveOrder();
-  }, [checkActiveOrder]);
+    let ignore = false;
+    void checkActiveOrder().finally(() => {
+      if (!ignore) setCheckedKey(lookupKey);
+    });
+    return () => {
+      ignore = true;
+    };
+  }, [checkActiveOrder, lookupKey]);
 
   // 2. Submit Checkout (Called ONLY when clicking the final Pay / Register button)
   const submitCheckout = useCallback(
@@ -144,15 +162,18 @@ export function useCheckout(eventId: string, user: CheckoutUser | null) {
             handler: async (res) => {
               paymentHandled = true;
               try {
-                await verifyPayment({
-                  orderId: order.id,
-                  razorpayOrderId: res.razorpay_order_id,
-                  razorpayPaymentId: res.razorpay_payment_id,
-                  razorpaySignature: res.razorpay_signature,
-                  providerOrderId: res.razorpay_order_id,
-                  providerPaymentId: res.razorpay_payment_id,
-                  providerSignature: res.razorpay_signature,
-                }, orderTokenRef.current);
+                await verifyPayment(
+                  {
+                    orderId: order.id,
+                    razorpayOrderId: res.razorpay_order_id,
+                    razorpayPaymentId: res.razorpay_payment_id,
+                    razorpaySignature: res.razorpay_signature,
+                    providerOrderId: res.razorpay_order_id,
+                    providerPaymentId: res.razorpay_payment_id,
+                    providerSignature: res.razorpay_signature,
+                  },
+                  orderTokenRef.current,
+                );
 
                 if (typeof window !== "undefined") {
                   try {
@@ -223,6 +244,7 @@ export function useCheckout(eventId: string, user: CheckoutUser | null) {
   return {
     activeOrder,
     hasActiveOrder: Boolean(activeOrder),
+    isCheckingOrder,
     isSubmitting,
     busy: isSubmitting,
     errorMessage,

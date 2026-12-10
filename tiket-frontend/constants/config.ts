@@ -4,6 +4,8 @@ export const API_URL =
   getEnv("API_URL", "NEXT_PUBLIC_API_URL") || "http://localhost:5000";
 export const CDN_URL =
   getEnv("CDN_URL", "NEXT_PUBLIC_CDN_URL") || "http://localhost:5000";
+/** Public origin of this site, used for canonical and share URLs. Falls back to the request's origin when unset. */
+export const SITE_URL = getEnv("SITE_URL", "NEXT_PUBLIC_SITE_URL");
 
 //MAPS
 export const GOOGLE_MAPS_API_KEY = getEnv(

@@ -9,9 +9,9 @@ export default function InfoSkeleton() {
       aria-label="Loading your registration"
       data-testid="info-skeleton"
     >
-      <div className={styles.banner} />
-      <div className={styles.card} />
-      <div className={styles.card} />
+      <div className={styles.hero} />
+      <div className={styles.row} />
+      <div className={styles.row} />
     </div>
   );
 }

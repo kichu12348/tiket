@@ -282,7 +282,7 @@ describe("RegistrationCard", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  test("shows a signed-in registrant their confirmed status with a pass link", async () => {
+  test("shows a signed-in registrant their confirmed status with a View Registration link only", async () => {
     api = installApi({
       order: {
         id: "ord-9",
@@ -300,9 +300,8 @@ describe("RegistrationCard", () => {
       />,
     );
     expect(await screen.findByText("Confirmed")).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "View Entry Pass" }),
-    ).toHaveAttribute("href", "/passes/tkt-9");
+    // The pass is reached from the registration page, not from this card.
+    expect(screen.queryByRole("link", { name: "View Entry Pass" })).toBeNull();
     expect(
       screen.getByRole("link", { name: "View Registration" }),
     ).toHaveAttribute("href", `/${event.slug}/info`);
@@ -348,7 +347,7 @@ describe("RegistrationCard", () => {
     expect(screen.getByText("its fun")).toBeInTheDocument();
     expect(screen.queryByText("40 Left")).toBeNull();
   });
-  test("shows the signed-in user's name and email above the Register button", () => {
+  test("shows the signed-in user's name and email above the Register button", async () => {
     api = installApi();
     render(
       <RegistrationCard
@@ -357,9 +356,84 @@ describe("RegistrationCard", () => {
         availability={availability([freeTier])}
       />,
     );
+    expect(
+      await screen.findByRole("button", { name: "Register" }),
+    ).toBeEnabled();
     expect(screen.getByText(verifiedUser.name)).toBeInTheDocument();
     expect(screen.getByText(verifiedUser.email)).toBeInTheDocument();
+  });
+
+  test("shows a skeleton while a signed-in registrant's order loads, then the card", async () => {
+    api = installApi();
+    render(
+      <RegistrationCard
+        event={event}
+        user={verifiedUser}
+        availability={availability([freeTier])}
+      />,
+    );
+    const skeleton = screen.getByTestId("registration-card-skeleton");
+    expect(skeleton).toHaveAttribute("aria-busy", "true");
+    expect(skeleton).toHaveAccessibleName("Loading your registration");
+    // Nothing actionable, and no "Register" that would flip to "Confirmed".
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
+
+    expect(
+      await screen.findByRole("button", { name: "Register" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("registration-card-skeleton")).toBeNull();
+  });
+
+  test("a registrant goes from the skeleton straight to Confirmed", async () => {
+    api = installApi({
+      order: {
+        id: "ord-9",
+        status: "completed",
+        totalAmount: "0.00",
+        ticketId: "tkt-9",
+        ticketTypeName: "General Admission",
+      },
+    });
+    render(
+      <RegistrationCard
+        event={event}
+        user={verifiedUser}
+        availability={availability([freeTier])}
+      />,
+    );
+    expect(
+      screen.getByTestId("registration-card-skeleton"),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Confirmed")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Register" })).toBeNull();
+  });
+
+  test("guests and hosts never wait behind a skeleton", () => {
+    api = installApi();
+    const { unmount } = render(
+      <RegistrationCard
+        event={event}
+        user={null}
+        availability={availability([freeTier])}
+      />,
+    );
+    expect(screen.queryByTestId("registration-card-skeleton")).toBeNull();
     expect(screen.getByRole("button", { name: "Register" })).toBeEnabled();
+    unmount();
+
+    render(
+      <RegistrationCard
+        event={event}
+        user={verifiedUser}
+        isAssociated
+        availability={availability([freeTier])}
+      />,
+    );
+    expect(screen.queryByTestId("registration-card-skeleton")).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Manage Event" }),
+    ).toBeInTheDocument();
   });
   test("hides the user row for guests", () => {
     api = installApi();

@@ -1,16 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRightLeft, CheckCheck, Ticket } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { formatMoney } from "@/lib/money";
+import { ChevronRight } from "lucide-react";
 import type { RegistrationTicket } from "@/types/registration";
-import { formatDateTime } from "../../../../functions/formatSchedule";
 import {
   canViewPass,
-  getRefundRequestLabel,
   getTicketStatusLabel,
 } from "../../../../functions/getTicketStatusLabel";
 import StatusChip from "../../../StatusChip";
-import RegistrationAnswers from "./components/RegistrationAnswers";
+import { getTicketNote } from "./functions/getTicketNote";
 import styles from "./TicketCard.module.css";
 
 interface TicketCardProps {
@@ -20,55 +16,52 @@ interface TicketCardProps {
 
 export default function TicketCard({ ticket, timeZone }: TicketCardProps) {
   const status = getTicketStatusLabel(ticket.status);
-  return (
-    <li className={styles.card} data-testid="ticket-card" data-ticket-id={ticket.id}>
-      <div className={styles.head}>
-        <Ticket className={styles.icon} size={18} aria-hidden="true" />
-        <div className={styles.title}>
-          <h3 className={styles.name}>{ticket.ticketTypeName}</h3>
-          <p className={styles.meta}>
-            {ticket.holderName}
-            <span aria-hidden="true"> · </span>
-            <span className={styles.code}>{ticket.code}</span>
+  const viewable = canViewPass(ticket.status);
+  const note = getTicketNote(ticket, timeZone);
+
+  const content = (
+    <>
+      <div className={styles.text}>
+        <h3 className={styles.name}>{ticket.ticketTypeName}</h3>
+        <p className={styles.meta}>
+          {ticket.holderName}
+          <span aria-hidden="true"> · </span>
+          <span className={styles.code}>{ticket.code}</span>
+        </p>
+        {note && (
+          <p className={styles.note} data-testid={note.testId}>
+            {note.text}
           </p>
-        </div>
-        <StatusChip label={status.label} tone={status.tone} testId="ticket-status" />
+        )}
       </div>
-
-      {(ticket.checkedInAt ||
-        ticket.pendingTransferTo ||
-        ticket.refundRequest) && (
-        <ul className={styles.notes}>
-          {ticket.checkedInAt && (
-            <li className={styles.note} data-testid="ticket-checked-in">
-              <CheckCheck size={14} aria-hidden="true" />
-              Checked in {formatDateTime(ticket.checkedInAt, timeZone)}
-            </li>
-          )}
-          {ticket.pendingTransferTo && (
-            <li className={styles.note} data-testid="ticket-transfer-pending">
-              <ArrowRightLeft size={14} aria-hidden="true" />
-              Transfer pending to {ticket.pendingTransferTo}
-            </li>
-          )}
-          {ticket.refundRequest && (
-            <li className={styles.note} data-testid="ticket-refund-request">
-              {getRefundRequestLabel(ticket.refundRequest.status)}
-              <span aria-hidden="true"> · </span>
-              {formatMoney(ticket.refundRequest.amountPaise)}
-            </li>
-          )}
-        </ul>
+      {/* <StatusChip
+        label={status.label}
+        tone={status.tone}
+        testId="ticket-status"
+      /> */}
+      {viewable && (
+        <ChevronRight className={styles.chevron} size={18} aria-hidden="true" />
       )}
+    </>
+  );
 
-      <RegistrationAnswers answers={ticket.responses} />
-
-      {canViewPass(ticket.status) && (
-        <Button asChild variant="secondary" className={styles.passLink}>
-          <Link to="/passes/$ticketId" params={{ ticketId: ticket.id }}>
-            View pass
-          </Link>
-        </Button>
+  return (
+    <li
+      className={styles.item}
+      data-testid="ticket-card"
+      data-ticket-id={ticket.id}
+    >
+      {viewable ? (
+        <Link
+          to="/passes/$ticketId"
+          params={{ ticketId: ticket.id }}
+          className={`${styles.row} ${styles.rowLink}`}
+          aria-label={`View pass: ${ticket.ticketTypeName}`}
+        >
+          {content}
+        </Link>
+      ) : (
+        <div className={styles.row}>{content}</div>
       )}
     </li>
   );

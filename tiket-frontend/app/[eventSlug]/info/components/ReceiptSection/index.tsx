@@ -1,5 +1,5 @@
 import type { RegistrationOrder } from "@/types/registration";
-import OrderReceipt from "./components/OrderReceipt";
+import OrderRow from "./components/OrderRow";
 import styles from "./ReceiptSection.module.css";
 
 interface ReceiptSectionProps {
@@ -11,7 +11,9 @@ export default function ReceiptSection({
   orders,
   timeZone,
 }: ReceiptSectionProps) {
-  if (orders.length === 0) return null;
+  // A free registration has nothing to pay or print.
+  const paidOrders = orders.filter((order) => !order.isFree);
+  if (paidOrders.length === 0) return null;
   return (
     <section
       className={styles.section}
@@ -22,8 +24,8 @@ export default function ReceiptSection({
         Payment
       </h2>
       <div className={styles.list}>
-        {orders.map((order) => (
-          <OrderReceipt key={order.id} order={order} timeZone={timeZone} />
+        {paidOrders.map((order) => (
+          <OrderRow key={order.id} order={order} timeZone={timeZone} />
         ))}
       </div>
     </section>

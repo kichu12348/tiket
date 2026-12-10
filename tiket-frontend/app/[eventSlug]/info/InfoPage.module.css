@@ -1,46 +1,61 @@
 .pageWrapper {
-  height: 100vh;
-  overflow-x: hidden;
-  overflow-y: auto;
-  background-color: var(--brand-70);
-  transition: background-color 0.3s ease;
-  scrollbar-color: var(--white-opacity-30) transparent;
-  --event-brand-text-color: color-mix(
-    in srgb,
-    var(--brand-30) 30%,
-    var(--color-text-primary)
-  );
+  position: relative;
+  min-height: 100vh;
+  width: 100%;
+  background-color: var(--color-bg-base);
+  color: var(--color-text-primary);
 }
 
-/* This page scrolls inside .pageWrapper, so drop the root's reserved gutter. */
 :global(html):has(.pageWrapper) {
   scrollbar-gutter: auto;
 }
 
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  width: fit-content;
-  color: var(--color-text-soft);
-  font-size: 0.875rem;
-  text-decoration: none;
-  transition: color 0.2s ease;
+/* Same ambient glow as the edit pages. */
+.background {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-image: var(--glow-bottom-right), var(--glow-bottom-left);
+  opacity: 0.5;
+  z-index: 1;
+  pointer-events: none;
 }
 
-.back:hover {
-  color: var(--color-text-primary);
+.nav {
+  position: relative;
+  z-index: 20;
 }
 
-.section {
+.page {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 4rem;
   min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 1.25rem 1rem 3rem;
+  }
 }
 
 @media print {
   .pageWrapper {
-    height: auto;
-    overflow: visible;
+    min-height: 0;
     background: var(--print-paper);
+  }
+
+  .page {
+    max-width: none;
+    padding: 0;
   }
 
   .pageWrapper .printHide {

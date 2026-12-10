@@ -4,8 +4,12 @@ import { formatMoney } from "@/lib/money";
 import type { RegistrationOrder } from "@/types/registration";
 import { formatDateTime } from "../../../../functions/formatSchedule";
 import StatusChip from "../../../StatusChip";
-import { formatProvider, getPaymentLabel } from "../../functions/getPaymentLabels";
+import {
+  formatProvider,
+  getPaymentLabel,
+} from "../../functions/getPaymentLabels";
 import { printReceipt } from "../../functions/printReceipt";
+import buttons from "../../../../InfoButtons.module.css";
 import LineItemRows from "./components/LineItemRows";
 import RefundList from "./components/RefundList";
 import styles from "./OrderReceipt.module.css";
@@ -35,19 +39,13 @@ export default function OrderReceipt({ order, timeZone }: OrderReceiptProps) {
           <p className={styles.reference}>#{order.reference}</p>
         </div>
         {!order.isFree && (
-          <StatusChip label={payment.label} tone={payment.tone} testId="payment-status" />
+          <StatusChip
+            label={payment.label}
+            tone={payment.tone}
+            testId="payment-status"
+          />
         )}
-        <button
-          type="button"
-          className={styles.print}
-          onClick={() => printReceipt(ref.current)}
-          data-testid="download-receipt"
-        >
-          <Printer size={14} aria-hidden="true" />
-          Download receipt
-        </button>
       </header>
-
       <dl className={styles.meta}>
         <div className={styles.metaRow}>
           <dt>Date</dt>
@@ -78,7 +76,6 @@ export default function OrderReceipt({ order, timeZone }: OrderReceiptProps) {
           </div>
         )}
       </dl>
-
       {order.isFree ? (
         <p className={styles.free} data-testid="receipt-free">
           Free registration
@@ -89,7 +86,9 @@ export default function OrderReceipt({ order, timeZone }: OrderReceiptProps) {
           <dl className={styles.totals}>
             <div className={`${styles.totalRow} ${styles.grand}`}>
               <dt>Total paid</dt>
-              <dd data-testid="receipt-total">{formatMoney(totals.totalPaise)}</dd>
+              <dd data-testid="receipt-total">
+                {formatMoney(totals.totalPaise)}
+              </dd>
             </div>
             {totals.refundedPaise > 0 && (
               <>
@@ -108,8 +107,18 @@ export default function OrderReceipt({ order, timeZone }: OrderReceiptProps) {
           </dl>
         </>
       )}
-
       {hasRefunds && <RefundList refunds={order.refunds} timeZone={timeZone} />}
+      <footer className={styles.footer}>
+        <button
+          type="button"
+          className={buttons.secondary}
+          onClick={() => printReceipt(ref.current)}
+          data-testid="download-receipt"
+        >
+          <Printer size={14} aria-hidden="true" />
+          Print receipt
+        </button>
+      </footer>{" "}
     </article>
   );
 }

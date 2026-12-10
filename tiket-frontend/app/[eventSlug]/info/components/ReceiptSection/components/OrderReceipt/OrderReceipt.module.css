@@ -1,14 +1,9 @@
+/* Rendered inside an expanded OrderRow, which provides the card. */
 .receipt {
   display: grid;
   gap: 1rem;
   min-width: 0;
-  padding: 1.1rem;
-  border: none;
-  border-radius: calc(var(--radius) * 1.2);
-  background: var(--brand-80-translucent);
-  backdrop-filter: blur(var(--blur-lg));
-  box-shadow: inset 0 1px 0 var(--white-opacity-10);
-  color: var(--color-text-primary);
+  color: var(--text-primary);
 }
 
 .header {
@@ -34,33 +29,9 @@
 
 .reference {
   margin: 0;
-  color: var(--color-text-muted);
+  color: var(--text-muted);
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
-}
-
-.print {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  height: 36px;
-  padding: 0 0.85rem;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: var(--color-soft-bg);
-  color: var(--color-text-soft);
-  font: inherit;
-  font-size: 0.82rem;
-  font-weight: var(--font-weight-medium);
-  cursor: pointer;
-  transition:
-    background 0.2s ease,
-    color 0.2s ease;
-}
-
-.print:hover {
-  background: var(--color-soft-bg-hover);
-  color: var(--color-text-primary);
 }
 
 .meta,
@@ -81,7 +52,7 @@
 .metaRow dt,
 .totalRow dt {
   flex-shrink: 0;
-  color: var(--color-text-muted);
+  color: var(--text-muted);
 }
 
 .metaRow dd,
@@ -104,7 +75,7 @@
 
 .totals {
   padding-top: 0.85rem;
-  border-top: 1px solid var(--color-divider);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .totalRow dt {
@@ -117,18 +88,29 @@
 }
 
 .grand dt {
-  color: var(--color-text-primary);
+  color: var(--text-primary);
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 0.25rem;
+}
+
+@media (max-width: 640px) {
+  .footer > * {
+    width: 100%;
+  }
 }
 
 @media print {
-  .print {
+  .footer {
     display: none;
   }
 
   .receipt[data-print-target="true"] {
+    padding: 1.5rem;
     background: var(--print-paper);
-    backdrop-filter: none;
-    box-shadow: none;
     color: var(--print-ink);
   }
 

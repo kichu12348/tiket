@@ -59,6 +59,9 @@ beforeEach(() => {
 
 afterEach(() => {
   testRouterState.loaderData = {};
+  testRouterState.canGoBack = false;
+  testRouterState.historyBack.mockClear();
+  testRouterState.navigate.mockClear();
 });
 
 describe("EventInfoPage", () => {
@@ -154,10 +157,34 @@ describe("EventInfoPage", () => {
       screen.getByRole("heading", { name: "Your ticket" }),
     ).toBeInTheDocument();
     expect(screen.getByTestId("ticket-card")).toBeInTheDocument();
+    // The receipt is one collapsed line until it is opened.
+    expect(screen.getByTestId("order-row")).toBeInTheDocument();
+    expect(screen.queryByTestId("order-receipt")).toBeNull();
+    fireEvent.click(screen.getByTestId("receipt-toggle"));
     expect(screen.getByTestId("order-receipt")).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByTestId("add-to-calendar-btn"), {
+      key: "Enter",
+    });
     expect(
-      screen.getByTestId("add-to-google-calendar-btn"),
+      await screen.findByTestId("add-to-google-calendar-btn"),
     ).toBeInTheDocument();
+  });
+
+  test("the schedule is shown once and registration answers never", async () => {
+    loadRegistration = async () =>
+      registration({
+        tickets: [
+          ticket({
+            responses: [
+              { fieldId: "f1", label: "College", value: "NIT Calicut" },
+            ],
+          }),
+        ],
+      });
+    render(<EventInfoPage />);
+    await screen.findByTestId("registration-status");
+    expect(screen.getAllByText(/3:30 PM - 11:30 PM/)).toHaveLength(1);
+    expect(screen.queryByText("NIT Calicut")).toBeNull();
   });
 
   test("pending approval: not an entry pass, no pass link, venue withheld", async () => {
@@ -214,26 +241,53 @@ describe("EventInfoPage", () => {
     expect(screen.getByText("Online event")).toBeInTheDocument();
   });
 
-  test("links back to the event page", () => {
+  test("back goes to the previous page when there is history", () => {
     setLoader({ user: null });
+    testRouterState.canGoBack = true;
     render(<EventInfoPage />);
-    expect(screen.getByTestId("back-to-event")).toHaveAttribute(
-      "href",
-      "/guest-flow-summit",
-    );
+    fireEvent.click(screen.getByTestId("back-to-event"));
+    expect(testRouterState.historyBack).toHaveBeenCalledTimes(1);
+    expect(testRouterState.navigate).not.toHaveBeenCalled();
   });
 
-  test("sanitizes the event description", () => {
+  test("back falls back to /home when there is no history", () => {
     setLoader({ user: null });
+    testRouterState.canGoBack = false;
+    render(<EventInfoPage />);
+    fireEvent.click(screen.getByTestId("back-to-event"));
+    expect(testRouterState.navigate).toHaveBeenCalledWith({ to: "/home" });
+    expect(testRouterState.historyBack).not.toHaveBeenCalled();
+  });
+
+  test("is a dashboard: no event description or poster column", () => {
+    setLoader({ user: null });
+    const { container } = render(<EventInfoPage />);
+    expect(screen.queryByText("About")).toBeNull();
+    expect(screen.queryByText("evening")).toBeNull();
+    expect(container.querySelector("img")).toBeNull();
+  });
+
+  test("shows the cover as a small thumbnail next to the title", async () => {
     testRouterState.loaderData = {
-      event: {
-        ...event,
-        description: '<p>Hello</p><script>alert("x")</script>',
-      },
-      user: null,
+      event: { ...event, coverImage: "covers/summit.png", isAssociated: false },
+      user: viewer,
     };
     const { container } = render(<EventInfoPage />);
-    expect(screen.getByText("Hello")).toBeInTheDocument();
-    expect(container.querySelector("script")).toBeNull();
+    await screen.findByTestId("registration-status");
+    const thumb = container.querySelector("header img");
+    expect(thumb).not.toBeNull();
+    expect(thumb?.getAttribute("src")).toContain("covers/summit.png");
+  });
+
+  test("shows the signed-in viewer in the navbar and a sign-in link when signed out", async () => {
+    const { unmount } = render(<EventInfoPage />);
+    await screen.findByTestId("registration-status");
+    expect(
+      screen.getByRole("link", { name: "Go to Home" }),
+    ).toBeInTheDocument();
+    unmount();
+    setLoader({ user: null });
+    render(<EventInfoPage />);
+    expect(screen.getByRole("link", { name: "Sign In" })).toBeInTheDocument();
   });
 });

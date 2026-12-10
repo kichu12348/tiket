@@ -1,0 +1,55 @@
+.block {
+  background: var(--color-soft-bg);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.header {
+  height: 2rem;
+  animation-name: none;
+  background: var(--color-soft-bg-subtle);
+}
+
+.body {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+  padding: 1rem;
+}
+
+.lines {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.lineShort,
+.lineLong {
+  height: 0.9rem;
+  border-radius: var(--radius-sm);
+}
+
+.lineShort {
+  width: 45%;
+}
+
+.lineLong {
+  width: 85%;
+}
+
+/* Same height and radius as the real action button, so nothing jumps on load. */
+.button {
+  height: 2.25rem;
+  width: 100%;
+  border-radius: var(--radius);
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .block {
+    animation: none;
+  }
+}

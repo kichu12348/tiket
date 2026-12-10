@@ -1,10 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import { buildReceiptRows } from "../components/ReceiptSection/functions/buildReceiptRows";
-import { buildMapUrl } from "../components/EventDetails/functions/buildMapUrl";
-import { formatDateTime, formatSchedule } from "../functions/formatSchedule";
+import { buildMapUrl } from "../components/LocationCard/functions/buildMapUrl";
+import { getPrimaryPassId } from "../components/RegistrationHero/functions/getPrimaryPassId";
+import { getTicketNote } from "../components/TicketList/components/TicketCard/functions/getTicketNote";
+import {
+  formatDateTime,
+  formatSchedule,
+  formatShortDate,
+} from "../functions/formatSchedule";
 import { getInfoView } from "../functions/getInfoView";
 import { getStatusCopy } from "../functions/getStatusCopy";
-import { lineItem } from "./fixtures";
+import { lineItem, ticket } from "./fixtures";
 
 describe("getInfoView", () => {
   const base = {
@@ -114,5 +120,63 @@ describe("buildMapUrl", () => {
   test("returns null with nothing to search", () => {
     expect(buildMapUrl(null)).toBeNull();
     expect(buildMapUrl({ ...details, name: null, address: null })).toBeNull();
+  });
+});
+
+describe("formatShortDate", () => {
+  test("uses the given timezone and falls back to the input", () => {
+    // 20:00 UTC is already the next day in Kolkata.
+    expect(formatShortDate("2099-01-10T20:00:00.000Z", "Asia/Kolkata")).toBe(
+      "Jan 11, 2099",
+    );
+    expect(formatShortDate("garbage", "UTC")).toBe("garbage");
+  });
+});
+
+describe("getPrimaryPassId", () => {
+  test("is the ticket id when exactly one ticket can get you in", () => {
+    expect(
+      getPrimaryPassId([
+        ticket({ id: "a", status: "active" }),
+        ticket({ id: "b", status: "cancelled" }),
+      ]),
+    ).toBe("a");
+    expect(getPrimaryPassId([ticket({ id: "u", status: "used" })])).toBe("u");
+  });
+  test("is null with none or several", () => {
+    expect(getPrimaryPassId([])).toBeNull();
+    expect(getPrimaryPassId([ticket({ status: "pending_approval" })])).toBeNull();
+    expect(
+      getPrimaryPassId([ticket({ id: "a" }), ticket({ id: "b" })]),
+    ).toBeNull();
+  });
+});
+
+describe("getTicketNote", () => {
+  const refundRequest = {
+    id: "rr-1",
+    status: "pending" as const,
+    amountPaise: 100000,
+    createdAt: "2099-01-02T00:00:00.000Z",
+  };
+  test("is null when there is nothing to say", () => {
+    expect(getTicketNote(ticket(), "Asia/Kolkata")).toBeNull();
+  });
+  test("shows only one note, check-in first, then transfer, then refund", () => {
+    const all = ticket({
+      checkedInAt: "2099-01-10T10:00:00.000Z",
+      pendingTransferTo: "friend@example.com",
+      refundRequest,
+    });
+    expect(getTicketNote(all, "Asia/Kolkata")?.testId).toBe("ticket-checked-in");
+    expect(
+      getTicketNote({ ...all, checkedInAt: null }, "Asia/Kolkata")?.testId,
+    ).toBe("ticket-transfer-pending");
+    expect(
+      getTicketNote(
+        { ...all, checkedInAt: null, pendingTransferTo: null },
+        "Asia/Kolkata",
+      )?.testId,
+    ).toBe("ticket-refund-request");
   });
 });

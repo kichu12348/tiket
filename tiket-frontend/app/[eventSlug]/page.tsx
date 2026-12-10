@@ -12,16 +12,15 @@ import {
   FiLinkedin,
   FiYoutube,
   FiMessageCircle,
-  FiCalendar,
-  FiDownload,
 } from "react-icons/fi";
 import { formatEventDates } from "./utils/formatters";
-import { buildGoogleCalendarUrl, buildIcsContent } from "@/lib/calendar";
 import RegistrationCard from "./components/RegistrationCard";
+import CalendarButtons from "./components/CalendarButtons";
 import EventLocation from "./components/EventLocation";
 import HostedBy from "./components/HostedBy";
 import CoverGlow from "@/components/CoverGlow";
 import { generateBrandTheme } from "@/lib/color";
+import { buildBodyThemeCss } from "./functions/buildBodyThemeCss";
 
 const routeApi = getRouteApi("/$eventSlug/");
 
@@ -34,8 +33,10 @@ export default function EventPage() {
   const { formattedDate, formattedTime, monthShort, dayNumber } =
     formatEventDates(event.startDate, event.endDate);
 
-  const brandVars = generateBrandTheme(event.theme?.color);
   const eventFont = event.theme?.fontFamily;
+  const bodyThemeCss = buildBodyThemeCss(
+    generateBrandTheme(event.theme?.color),
+  );
 
   const locationData =
     typeof event.locationDetails === "string"
@@ -120,203 +121,153 @@ export default function EventPage() {
     locationType: event.locationType,
     slug: event.slug,
   };
-  const googleCalUrl = buildGoogleCalendarUrl(calendarEvent);
-  const icsContent = buildIcsContent(calendarEvent);
 
   return (
-    <div
-      className={styles.pageWrapper}
-      style={
-        {
-          ...brandVars,
-          "--event-font": eventFont || "'Inter', sans-serif",
-          fontFamily: eventFont || "inherit",
-        } as React.CSSProperties
-      }
-    >
-      <div className={styles.page}>
-        <div className={styles.contentContainer}>
-          {/* Left Column */}
-          <div className={styles.leftColumn}>
-            <div className={styles.posterWrapper}>
-              {event.coverImage && (
-                <CoverGlow src={getImageUrl(event.coverImage)} />
-              )}
-              {event.coverImage ? (
-                <img
-                  src={getImageUrl(event.coverImage)}
-                  alt={event.title}
-                  className={styles.posterImage}
-                />
-              ) : (
+    <>
+      {/* Brand colors live on the body so portaled UI (modals, menus) shares them. */}
+      <style dangerouslySetInnerHTML={{ __html: bodyThemeCss }} />
+      <div
+        className={styles.pageWrapper}
+        style={
+          {
+            "--event-font": eventFont || "'Inter', sans-serif",
+            fontFamily: eventFont || "inherit",
+          } as React.CSSProperties
+        }
+      >
+        <div className={styles.page}>
+          <div className={styles.contentContainer}>
+            {/* Left Column */}
+            <div className={styles.leftColumn}>
+              <div className={styles.posterWrapper}>
+                {event.coverImage && (
+                  <CoverGlow src={getImageUrl(event.coverImage)} />
+                )}
+                {event.coverImage ? (
+                  <img
+                    src={getImageUrl(event.coverImage)}
+                    alt={event.title}
+                    className={styles.posterImage}
+                  />
+                ) : (
+                  <div
+                    className={styles.posterImage}
+                    style={{ backgroundColor: "var(--brand-80-translucent)" }}
+                  />
+                )}
+              </div>
+              <HostedBy eventId={event.id} />
+              {socialItems.length > 0 && (
                 <div
-                  className={styles.posterImage}
-                  style={{ backgroundColor: "var(--brand-80-translucent)" }}
-                />
+                  className={styles.socialSection}
+                  data-testid="event-social-links"
+                >
+                  <div className={styles.socialList}>
+                    {socialItems.map(({ key, url, label, icon: Icon }) => (
+                      <a
+                        key={key}
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={styles.socialLink}
+                        aria-label={label}
+                        title={label}
+                        data-testid={`social-link-${key}`}
+                      >
+                        <Icon size={16} />
+                      </a>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
-            <HostedBy eventId={event.id} />
-            {socialItems.length > 0 && (
-              <div
-                className={styles.socialSection}
-                data-testid="event-social-links"
-              >
-                <div className={styles.socialList}>
-                  {socialItems.map(({ key, url, label, icon: Icon }) => (
-                    <a
-                      key={key}
-                      href={url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={styles.socialLink}
-                      aria-label={label}
-                      title={label}
-                      data-testid={`social-link-${key}`}
-                    >
-                      <Icon size={16} />
-                    </a>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
 
-          {/* Right Column */}
-          <div className={styles.rightColumn}>
-            <div className={styles.headerSection}>
-              <h1 className={styles.title} style={{ fontFamily: eventFont }}>
-                {event.title}
-              </h1>
+            {/* Right Column */}
+            <div className={styles.rightColumn}>
+              <div className={styles.headerSection}>
+                <h1 className={styles.title} style={{ fontFamily: eventFont }}>
+                  {event.title}
+                </h1>
 
-              <div className={styles.metaInfo}>
-                <div className={styles.metaItem}>
-                  <div className={styles.calendarChip}>
-                    <span className={styles.calendarMonth}>{monthShort}</span>
-                    <span className={styles.calendarDay}>{dayNumber}</span>
-                  </div>
-                  <div className={styles.metaText}>
-                    <span className={styles.metaPrimary}>{formattedDate}</span>
-                    <span className={styles.metaSecondary}>
-                      {formattedTime}
-                    </span>
-                  </div>
-                </div>
-
-                <a
-                  href={
-                    locationData.placeId
-                      ? `https://www.google.com/maps/search/?api=1&query=${locationData.lat || ""},${locationData.lng || ""}&query_place_id=${locationData.placeId}`
-                      : "#"
-                  }
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`${styles.metaItem} ${styles.clickableMetaItem}`}
-                >
-                  <div className={styles.metaIcon}>
-                    <FiMapPin size={18} />
-                  </div>
-                  <div className={styles.metaText}>
-                    <span className={styles.metaPrimary}>
-                      {event.locationType === "online"
-                        ? "Online Event"
-                        : name || "Register to See Address"}
-                      {event.locationType !== "online" && (
-                        <FiArrowUpRight className={styles.linkArrow} />
-                      )}
-                    </span>
-                    {event.locationType !== "online" && (
-                      <span className={styles.metaSecondary}>
-                        {city}, {state}
+                <div className={styles.metaInfo}>
+                  <div className={styles.metaItem}>
+                    <div className={styles.calendarChip}>
+                      <span className={styles.calendarMonth}>{monthShort}</span>
+                      <span className={styles.calendarDay}>{dayNumber}</span>
+                    </div>
+                    <div className={styles.metaText}>
+                      <span className={styles.metaPrimary}>
+                        {formattedDate}
                       </span>
-                    )}
+                      <span className={styles.metaSecondary}>
+                        {formattedTime}
+                      </span>
+                    </div>
                   </div>
-                </a>
+
+                  <a
+                    href={
+                      locationData.placeId
+                        ? `https://www.google.com/maps/search/?api=1&query=${locationData.lat || ""},${locationData.lng || ""}&query_place_id=${locationData.placeId}`
+                        : "#"
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`${styles.metaItem} ${styles.clickableMetaItem}`}
+                  >
+                    <div className={styles.metaIcon}>
+                      <FiMapPin size={18} />
+                    </div>
+                    <div className={styles.metaText}>
+                      <span className={styles.metaPrimary}>
+                        {event.locationType === "online"
+                          ? "Online Event"
+                          : name || "Register to See Address"}
+                        {event.locationType !== "online" && (
+                          <FiArrowUpRight className={styles.linkArrow} />
+                        )}
+                      </span>
+                      {event.locationType !== "online" && (
+                        <span className={styles.metaSecondary}>
+                          {city}, {state}
+                        </span>
+                      )}
+                    </div>
+                  </a>
+                </div>
+
+                {/* Add to Calendar */}
+                <CalendarButtons event={calendarEvent} />
               </div>
 
-              {/* Add to Calendar */}
-              <div
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: "0.6rem",
-                  marginTop: "0.85rem",
-                }}
-                data-testid="calendar-buttons"
-              >
-                <a
-                  href={googleCalUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-testid="add-to-google-calendar-btn"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "0.45rem",
-                    background:
-                      "var(--color-soft-bg, rgba(255, 255, 255, 0.05))",
-                    color: "var(--color-text-soft, rgba(255, 255, 255, 0.75))",
-                    padding: "0.45rem 0.85rem",
-                    borderRadius: "var(--radius-sm, 8px)",
-                    fontSize: "0.82rem",
-                    fontWeight: 500,
-                    textDecoration: "none",
-                  }}
-                >
-                  <FiCalendar size={14} />
-                  <span>Add to Google Calendar</span>
-                </a>
-                <a
-                  suppressHydrationWarning
-                  href={`data:text/calendar;charset=utf-8,${encodeURIComponent(icsContent)}`}
-                  download={`${event.slug || "event"}.ics`}
-                  data-testid="download-ics-btn"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "0.45rem",
-                    background:
-                      "var(--color-soft-bg, rgba(255, 255, 255, 0.05))",
-                    color: "var(--color-text-soft, rgba(255, 255, 255, 0.75))",
-                    padding: "0.45rem 0.85rem",
-                    borderRadius: "var(--radius-sm, 8px)",
-                    fontSize: "0.82rem",
-                    fontWeight: 500,
-                    textDecoration: "none",
-                  }}
-                >
-                  <FiDownload size={14} />
-                  <span>Download .ics</span>
-                </a>
-              </div>
-            </div>
-
-            {/* Registration Card Component */}
-            <RegistrationCard
-              event={event}
-              user={user}
-              isAssociated={isAssociated}
-              availability={availability}
-              initialSelection={ticketSelection}
-            />
-
-            {/* About Section */}
-            <div className={styles.aboutSection}>
-              <div className={styles.sectionTitle}>About</div>
-              <div
-                className={`${styles.aboutContent} prose prose-invert`}
-                dangerouslySetInnerHTML={{
-                  __html: DOMPurify.sanitize(
-                    event.description || "No description provided.",
-                  ),
-                }}
+              {/* Registration Card Component */}
+              <RegistrationCard
+                event={event}
+                user={user}
+                isAssociated={isAssociated}
+                availability={availability}
+                initialSelection={ticketSelection}
               />
-            </div>
 
-            {/* Location Section Component */}
-            <EventLocation event={event} locationData={locationData} />
+              {/* About Section */}
+              <div className={styles.aboutSection}>
+                <div className={styles.sectionTitle}>About</div>
+                <div
+                  className={`${styles.aboutContent} prose prose-invert`}
+                  dangerouslySetInnerHTML={{
+                    __html: DOMPurify.sanitize(
+                      event.description || "No description provided.",
+                    ),
+                  }}
+                />
+              </div>
+
+              {/* Location Section Component */}
+              <EventLocation event={event} locationData={locationData} />
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }

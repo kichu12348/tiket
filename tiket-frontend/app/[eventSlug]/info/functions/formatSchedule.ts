@@ -56,6 +56,17 @@ export function formatSchedule(
   };
 }
 
+/** "12 Mar 2026" in the given timezone. */
+export function formatShortDate(iso: string, timeZone: string): string {
+  const date = new Date(iso);
+  if (!isValidDate(date)) return iso;
+  return safeFormat(date, timeZone, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 /** "12 Mar 2026, 3:30 PM" in the given timezone. */
 export function formatDateTime(iso: string, timeZone: string): string {
   const date = new Date(iso);

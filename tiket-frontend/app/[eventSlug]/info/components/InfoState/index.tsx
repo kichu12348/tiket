@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { LogIn, Settings, TicketX, TriangleAlert } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import buttons from "../../InfoButtons.module.css";
 import styles from "./InfoState.module.css";
 
 export type InfoStateKind = "signin" | "not-registered" | "host" | "error";
@@ -40,6 +40,8 @@ const COPY: Record<InfoStateKind, { title: string; text: string }> = {
   },
 };
 
+const CTA_CLASS = `${buttons.primary} ${styles.cta}`;
+
 export default function InfoState({
   kind,
   eventSlug,
@@ -62,30 +64,32 @@ export default function InfoState({
         {kind === "error" && message ? message : copy.text}
       </p>
       {kind === "signin" && (
-        <Button asChild className={styles.cta}>
-          <Link to="/signin" search={{ redirect: `/${eventSlug}/info` }}>
-            Sign in
-          </Link>
-        </Button>
+        <Link
+          to="/signin"
+          search={{ redirect: `/${eventSlug}/info` }}
+          className={CTA_CLASS}
+        >
+          Sign in
+        </Link>
       )}
       {kind === "not-registered" && (
-        <Button asChild className={styles.cta}>
-          <Link to="/$eventSlug" params={{ eventSlug }}>
-            View event
-          </Link>
-        </Button>
+        <Link to="/$eventSlug" params={{ eventSlug }} className={CTA_CLASS}>
+          View event
+        </Link>
       )}
       {kind === "host" && (
-        <Button asChild className={styles.cta}>
-          <Link to="/edit/$eventId/overview" params={{ eventId }}>
-            Manage Event
-          </Link>
-        </Button>
+        <Link
+          to="/edit/$eventId/overview"
+          params={{ eventId }}
+          className={CTA_CLASS}
+        >
+          Manage Event
+        </Link>
       )}
       {kind === "error" && (
-        <Button type="button" className={styles.cta} onClick={onRetry}>
+        <button type="button" className={CTA_CLASS} onClick={onRetry}>
           Try again
-        </Button>
+        </button>
       )}
     </section>
   );

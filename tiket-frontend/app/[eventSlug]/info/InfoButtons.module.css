@@ -1,0 +1,51 @@
+/* Buttons for the info page, per DESIGN_SYSTEM.md: 36px, soft radius, no border. */
+.primary,
+.secondary,
+.link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.85rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.primary {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.primary:hover {
+  opacity: 0.9;
+}
+
+.secondary,
+.link {
+  background: var(--color-soft-bg);
+  color: var(--color-text-soft);
+}
+
+.secondary:hover,
+.link:hover,
+.secondary[data-state="open"] {
+  background: var(--color-soft-bg-hover);
+  color: var(--color-text-primary);
+}
+
+.primary:disabled,
+.secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

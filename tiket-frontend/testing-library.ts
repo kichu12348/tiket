@@ -6,8 +6,7 @@ import { cleanup } from "@testing-library/react";
 
 declare module "bun:test" {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-  interface Matchers
-    extends TestingLibraryMatchers<unknown, void> {}
+  interface Matchers extends TestingLibraryMatchers<unknown, void> {}
 }
 
 expect.extend(matchers);
@@ -18,6 +17,10 @@ export interface TestRouterState {
   loaderData: Record<string, unknown>;
   navigate: ReturnType<typeof mock>;
   pathname: string;
+  /** What `useCanGoBack()` reports. */
+  canGoBack: boolean;
+  /** The `router.history.back` handed out by `useRouter()`. */
+  historyBack: ReturnType<typeof mock>;
 }
 
 export const testRouterState: TestRouterState = {
@@ -26,6 +29,8 @@ export const testRouterState: TestRouterState = {
   loaderData: {},
   navigate: mock(),
   pathname: "/",
+  canGoBack: false,
+  historyBack: mock(),
 };
 
 // Global unified mock for @tanstack/react-router
@@ -43,6 +48,7 @@ mock.module("@tanstack/react-router", () => ({
   useSearch: () => testRouterState.search,
   useLoaderData: () => testRouterState.loaderData,
   useNavigate: () => testRouterState.navigate,
+  useCanGoBack: () => testRouterState.canGoBack,
   useLocation: (opts?: {
     select?: (loc: {
       pathname: string;
@@ -58,7 +64,7 @@ mock.module("@tanstack/react-router", () => ({
     return opts?.select ? opts.select(loc) : loc;
   },
   useRouter: () => ({
-    history: { back: mock() },
+    history: { back: testRouterState.historyBack },
     invalidate: mock(),
     navigate: testRouterState.navigate,
     isServer: false,
@@ -98,7 +104,10 @@ mock.module("@tanstack/react-router", () => ({
   notFound: () => {
     throw new Error("NOT_FOUND");
   },
-  redirect: (opts: unknown) => ({ isRedirect: true, ...((opts as object) || {}) }),
+  redirect: (opts: unknown) => ({
+    isRedirect: true,
+    ...((opts as object) || {}),
+  }),
   isRedirect: (obj: unknown) =>
     Boolean(obj && typeof obj === "object" && "isRedirect" in obj),
   createRouter: () => ({
