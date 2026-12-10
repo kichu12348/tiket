@@ -1,8 +1,5 @@
-﻿
-import { useState } from "react";
+﻿import { Fragment, useState, type ReactNode } from "react";
 import { useInView } from "react-intersection-observer";
-import type { Event } from "@/types/event";
-import EventCard from "../EventCard";
 import styles from "./EventList.module.css";
 
 /* ── Formatters ──────────────────────────────── */
@@ -30,22 +27,28 @@ function getDateKey(date: Date) {
   ].join("-");
 }
 
-/* ── Group events by day ─────────────────────── */
+/* ── Group items by day ──────────────────────── */
 
-function groupEvents(events: Event[]) {
-  const map: Record<string, { date: Date; events: Event[] }> = {};
-  for (const event of events) {
-    const date = new Date(event.startDate);
+interface DateGroupData<T> {
+  date: Date;
+  items: T[];
+}
+
+function groupByDay<T>(items: T[], getStartDate: (item: T) => string) {
+  const map: Record<string, DateGroupData<T>> = {};
+  for (const item of items) {
+    const date = new Date(getStartDate(item));
     const key = getDateKey(date);
-    if (!map[key]) map[key] = { date, events: [] };
-    map[key].events.push(event);
+    if (!map[key]) map[key] = { date, items: [] };
+    map[key].items.push(item);
   }
   return Object.values(map)
     .map((g) => ({
       ...g,
-      events: g.events.sort(
+      items: g.items.sort(
         (a, b) =>
-          new Date(a.startDate).getTime() - new Date(b.startDate).getTime(),
+          new Date(getStartDate(a)).getTime() -
+          new Date(getStartDate(b)).getTime(),
       ),
     }))
     .sort((a, b) => a.date.getTime() - b.date.getTime());
@@ -53,7 +56,13 @@ function groupEvents(events: Event[]) {
 
 /* ── Single day section ──────────────────────── */
 
-function DateGroup({ group }: { group: { date: Date; events: Event[] } }) {
+interface DateGroupProps<T> {
+  group: DateGroupData<T>;
+  getKey: (item: T) => string;
+  renderItem: (item: T) => ReactNode;
+}
+
+function DateGroup<T>({ group, getKey, renderItem }: DateGroupProps<T>) {
   const [isStuck, setIsStuck] = useState(false);
 
   /**
@@ -89,10 +98,10 @@ function DateGroup({ group }: { group: { date: Date; events: Event[] } }) {
         </span>
       </div>
 
-      {/* Event cards */}
+      {/* Cards */}
       <div className={styles.cards}>
-        {group.events.map((event) => (
-          <EventCard key={event.id} event={event} />
+        {group.items.map((item) => (
+          <Fragment key={getKey(item)}>{renderItem(item)}</Fragment>
         ))}
       </div>
     </section>
@@ -101,12 +110,31 @@ function DateGroup({ group }: { group: { date: Date; events: Event[] } }) {
 
 /* ── EventList ───────────────────────────────── */
 
-export default function EventList({ events }: { events: Event[] }) {
-  const groups = groupEvents(events);
+interface EventListProps<T> {
+  items: T[];
+  getKey: (item: T) => string;
+  getStartDate: (item: T) => string;
+  renderItem: (item: T) => ReactNode;
+  label?: string;
+}
+
+export default function EventList<T>({
+  items,
+  getKey,
+  getStartDate,
+  renderItem,
+  label = "Event timeline",
+}: EventListProps<T>) {
+  const groups = groupByDay(items, getStartDate);
   return (
-    <div className={styles.timeline} aria-label="Event timeline">
+    <div className={styles.timeline} aria-label={label}>
       {groups.map((group) => (
-        <DateGroup key={getDateKey(group.date)} group={group} />
+        <DateGroup
+          key={getDateKey(group.date)}
+          group={group}
+          getKey={getKey}
+          renderItem={renderItem}
+        />
       ))}
     </div>
   );

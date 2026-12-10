@@ -3,16 +3,24 @@ import { describe, it, expect, spyOn, beforeEach, afterEach } from "bun:test";
 import path from "path";
 
 const rtl = require.resolve("@testing-library/react");
-const rtlReactDomPath = require.resolve("react-dom", { paths: [path.dirname(rtl)] });
-const rtlReactPath = require.resolve("react", { paths: [path.dirname(rtlReactDomPath)] });
-const localReactPath = require.resolve("react", { paths: [path.resolve(__dirname, "../../..")] });
+const rtlReactDomPath = require.resolve("react-dom", {
+  paths: [path.dirname(rtl)],
+});
+const rtlReactPath = require.resolve("react", {
+  paths: [path.dirname(rtlReactDomPath)],
+});
+const localReactPath = require.resolve("react", {
+  paths: [path.resolve(__dirname, "../../..")],
+});
 
 const rtlReact = require(rtlReactPath);
 const localReact = require(localReactPath);
 
 if (rtlReact && localReact && rtlReact !== localReact) {
-  const rtlInternals = rtlReact.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
-  const localInternals = localReact.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+  const rtlInternals =
+    rtlReact.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+  const localInternals =
+    localReact.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
 
   if (rtlInternals && localInternals) {
     Object.defineProperty(localInternals, "H", {
@@ -37,7 +45,13 @@ if (rtlReact && localReact && rtlReact !== localReact) {
 }
 
 import React from "react";
-import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
+import {
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  cleanup,
+} from "@testing-library/react";
 import Home from "@/app/home/page";
 import * as eventsApi from "@/app/home/api/events";
 import * as ticketsApi from "@/api/tickets";
@@ -96,7 +110,9 @@ describe("Home Dashboard & Calendar Integration", () => {
       },
     ];
 
-    getMyEventsSpy = spyOn(eventsApi, "getMyEvents").mockResolvedValue(mockEvents);
+    getMyEventsSpy = spyOn(eventsApi, "getMyEvents").mockResolvedValue(
+      mockEvents,
+    );
 
     const mockTicketItems: UserTicketSummary[] = [
       {
@@ -158,7 +174,10 @@ describe("Home Dashboard & Calendar Integration", () => {
       },
     };
 
-    acceptTransferSpy = spyOn(ticketsApi, "acceptTicketTransfer").mockResolvedValue(mockAcceptResponse);
+    acceptTransferSpy = spyOn(
+      ticketsApi,
+      "acceptTicketTransfer",
+    ).mockResolvedValue(mockAcceptResponse);
   });
 
   afterEach(() => {
@@ -189,18 +208,21 @@ describe("Home Dashboard & Calendar Integration", () => {
     });
 
     // Verifies incoming transfers banner and tickets grid rendered
+    expect(screen.getByTestId("incoming-transfers-banner")).toBeDefined();
+    expect(screen.getByText(/Incoming Ticket Transfers/i)).toBeDefined();
     expect(
-      screen.getByTestId("incoming-transfers-banner"),
+      screen.getByText("Design Systems Workshop • General Admission"),
     ).toBeDefined();
-    expect(
-      screen.getByText(/Incoming Ticket Transfers/i),
-    ).toBeDefined();
-    expect(screen.getByText("Design Systems Workshop • General Admission")).toBeDefined();
     expect(screen.getByText(/Sent from Alice/i)).toBeDefined();
 
     // Verifies ticket pass item rendered
     expect(screen.getByTestId("ticket-card-tkt-123")).toBeDefined();
-    expect(screen.getByText("AI Developers Conference")).toBeDefined();
+    expect(screen.getByTestId("ticket-card-tkt-123").getAttribute("href")).toBe(
+      "/ai-dev-conf/info",
+    );
+    expect(
+      screen.getAllByText("AI Developers Conference").length,
+    ).toBeGreaterThan(0);
     expect(screen.getByText("VIP All-Access")).toBeDefined();
     expect(screen.getByTestId("ticket-status-active")).toBeDefined();
 
@@ -209,9 +231,7 @@ describe("Home Dashboard & Calendar Integration", () => {
     fireEvent.click(eventsTabBtn);
 
     await waitFor(() => {
-      expect(
-        screen.queryByTestId("incoming-transfers-banner"),
-      ).toBeNull();
+      expect(screen.queryByTestId("incoming-transfers-banner")).toBeNull();
     });
   });
 
@@ -290,8 +310,14 @@ describe("Home Dashboard & Calendar Integration", () => {
     const originalCreateObjectURL = window.URL.createObjectURL;
     const originalRevokeObjectURL = window.URL.revokeObjectURL;
 
-    const mockCreateObjectURL = spyOn(window.URL, "createObjectURL").mockReturnValue("blob:mock-url");
-    const mockRevokeObjectURL = spyOn(window.URL, "revokeObjectURL").mockImplementation(() => {});
+    const mockCreateObjectURL = spyOn(
+      window.URL,
+      "createObjectURL",
+    ).mockReturnValue("blob:mock-url");
+    const mockRevokeObjectURL = spyOn(
+      window.URL,
+      "revokeObjectURL",
+    ).mockImplementation(() => {});
 
     let clicked = false;
     const originalCreateElement = document.createElement.bind(document);

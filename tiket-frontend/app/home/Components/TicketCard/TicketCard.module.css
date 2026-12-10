@@ -1,0 +1,27 @@
+.statusBadge {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.15rem 0.5rem;
+  border-radius: 9999px;
+  white-space: nowrap;
+}
+
+.toneSuccess {
+  background: var(--status-success-bg);
+  color: var(--status-success);
+}
+
+.toneWarning {
+  background: var(--status-warning-bg);
+  color: var(--status-warning);
+}
+
+.toneMuted {
+  background: var(--color-soft-bg);
+  color: var(--text-muted);
+}
+
+.toneDanger {
+  background: var(--status-danger-bg);
+  color: var(--status-danger);
+}

@@ -9,12 +9,12 @@ import {
   Check,
   X,
   Loader2,
-  Calendar,
-  ChevronRight,
 } from "lucide-react";
 import { useToken } from "@/hooks/useToken";
 import { BsCalendar4Week, BsTicketPerforated } from "react-icons/bs";
 import EventList from "@/app/home/Components/EventList";
+import EventCard from "@/app/home/Components/EventCard";
+import TicketCard from "@/app/home/Components/TicketCard";
 import { getMyEvents, getMyTickets } from "@/app/home/api/events";
 import { acceptTicketTransfer, cancelTicketTransfer } from "@/api/tickets";
 import SkeletonList from "@/app/home/Components/SkeletonList";
@@ -272,7 +272,12 @@ export default function HomePage() {
             loading ? (
               <SkeletonList count={4} />
             ) : filteredEvents.length > 0 ? (
-              <EventList events={filteredEvents} />
+              <EventList
+                items={filteredEvents}
+                getKey={(event) => event.id}
+                getStartDate={(event) => event.startDate}
+                renderItem={(event) => <EventCard event={event} />}
+              />
             ) : (
               <div className={styles.emptyState}>
                 <div className={styles.emptyIconWrapper}>
@@ -383,96 +388,14 @@ export default function HomePage() {
 
               {/* User Tickets Grid */}
               {filteredTickets.length > 0 ? (
-                <div
-                  className={styles.ticketGrid}
-                  data-testid="my-tickets-grid"
-                >
-                  {filteredTickets.map((ticket) => {
-                    const eventTitle = ticket.event?.title || "Untitled Event";
-                    const tierName =
-                      ticket.ticketType?.name || "General Admission";
-                    const status = ticket.status || "active";
-                    const startDate = ticket.event?.startDate;
-                    const formattedDate = startDate
-                      ? new Date(startDate).toLocaleDateString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                          year: "numeric",
-                        })
-                      : "Date TBA";
-
-                    const getStatusClass = () => {
-                      switch (status) {
-                        case "active":
-                          return styles.statusBadgeActive;
-                        case "pending_approval":
-                          return styles.statusBadgePending;
-                        case "used":
-                          return styles.statusBadgeUsed;
-                        case "cancelled":
-                        case "refunded":
-                          return styles.statusBadgeCancelled;
-                        default:
-                          return styles.statusBadgeActive;
-                      }
-                    };
-
-                    const getStatusLabel = () => {
-                      switch (status) {
-                        case "active":
-                          return "Active";
-                        case "pending_approval":
-                          return "Pending Approval";
-                        case "used":
-                          return "Used";
-                        case "cancelled":
-                          return "Cancelled";
-                        case "refunded":
-                          return "Refunded";
-                        default:
-                          return status;
-                      }
-                    };
-
-                    return (
-                      <Link
-                        key={ticket.id}
-                        to="/passes/$ticketId"
-                        params={{ ticketId: ticket.id }}
-                        className={styles.ticketCard}
-                        data-testid={`ticket-card-${ticket.id}`}
-                      >
-                        <div className={styles.ticketCardTop}>
-                          <div>
-                            <h3 className={styles.ticketEventTitle}>
-                              {eventTitle}
-                            </h3>
-                            <span className={styles.ticketTierName}>
-                              {tierName}
-                            </span>
-                          </div>
-                          <span
-                            className={`${styles.statusBadge} ${getStatusClass()}`}
-                            data-status={status}
-                            data-testid={`ticket-status-${status}`}
-                          >
-                            {getStatusLabel()}
-                          </span>
-                        </div>
-
-                        <div className={styles.ticketCardBottom}>
-                          <div className={styles.ticketDate}>
-                            <Calendar size={14} />
-                            <span>{formattedDate}</span>
-                          </div>
-                          <div className={styles.viewPassBtn}>
-                            <span>View Pass</span>
-                            <ChevronRight size={15} />
-                          </div>
-                        </div>
-                      </Link>
-                    );
-                  })}
+                <div data-testid="my-tickets-grid">
+                  <EventList
+                    items={filteredTickets}
+                    getKey={(ticket) => ticket.id}
+                    getStartDate={(ticket) => ticket.event.startDate}
+                    renderItem={(ticket) => <TicketCard ticket={ticket} />}
+                    label="Ticket timeline"
+                  />
                 </div>
               ) : (
                 <div className={styles.emptyState}>
