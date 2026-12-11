@@ -5,6 +5,7 @@ import type { UserSocialLinks } from "@db/schema";
 import { HttpError } from "../utils/errors";
 import { reserved } from "../utils/reserved";
 import { buildFullCdnUrl, deleteObject } from "./storage.service";
+import { getHostedEvents, type HostedEvent } from "./hosted-events.service";
 
 export type UserRow = typeof users.$inferSelect;
 
@@ -41,6 +42,11 @@ export interface PublicProfile {
   description: string | null;
   slug: string;
   socialLinks: UserSocialLinks;
+  /** ISO time the account was created. */
+  joinedAt: string;
+  hostedCount: number;
+  upcomingEvents: HostedEvent[];
+  pastEvents: HostedEvent[];
 }
 
 export const USERNAME_PATTERN = /^[a-z0-9][a-z0-9_-]{2,29}$/;
@@ -247,20 +253,27 @@ export async function getPublicProfile(
 ): Promise<PublicProfile | null> {
   const [row] = await db
     .select({
+      id: users.id,
       name: users.name,
       avatarUrl: users.avatarUrl,
       description: users.description,
       slug: users.slug,
       profile: users.profile,
+      createdAt: users.createdAt,
     })
     .from(users)
     .where(eq(users.slug, username.trim().toLowerCase()));
   if (!row) return null;
+  const hosted = await getHostedEvents(row.id);
   return {
     name: row.name,
     avatarUrl: row.avatarUrl ?? null,
     description: row.description ?? null,
     slug: row.slug,
     socialLinks: row.profile?.socialLinks ?? {},
+    joinedAt: row.createdAt.toISOString(),
+    hostedCount: hosted.hostedCount,
+    upcomingEvents: hosted.upcoming,
+    pastEvents: hosted.past,
   };
 }

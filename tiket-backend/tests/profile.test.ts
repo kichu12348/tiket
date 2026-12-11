@@ -583,20 +583,60 @@ describe("POST /api/events/upload/signed-url for avatars", () => {
   });
 });
 
+/** Thenable stand-in for a Drizzle builder: any method chains, awaiting yields the next queued result. */
+function queueDb(results: Row[][]) {
+  const wheres: SQL[] = [];
+  const queue = [...results];
+  spyOn(db, "select").mockImplementation((() => {
+    const result = queue.shift() ?? [];
+    const proxy: object = new Proxy(
+      {},
+      {
+        get(_target, prop) {
+          if (prop === "then") {
+            return (resolve: (value: Row[]) => unknown) =>
+              Promise.resolve(result).then(resolve);
+          }
+          return (...args: unknown[]) => {
+            if (prop === "where") wheres.push(args[0] as SQL);
+            return proxy;
+          };
+        },
+      },
+    );
+    return proxy;
+  }) as never);
+  return wheres;
+}
+
+const hostedRow = (overrides: Row = {}): Row => ({
+  title: "Web3 Summit",
+  slug: "web3-summit",
+  coverImage: "https://cdn.test/e/cover.png",
+  theme: { color: "#52525b" },
+  startDate: new Date(Date.now() + 86_400_000),
+  endDate: new Date(Date.now() + 90_000_000),
+  timezone: "Asia/Kolkata",
+  locationType: "offline",
+  locationDetails: { name: "Grand Hall", address: "1 Secret Street" },
+  ...overrides,
+});
+
 describe("GET /api/users/:username", () => {
   test("returns only public fields", async () => {
-    mockDb(
-      userRow({
-        avatarUrl: "https://cdn.test/a.png",
-        description: "Hi",
-        profile: { socialLinks: { website: "https://ada.dev/" } },
-      }),
-    );
+    queueDb([
+      [
+        userRow({
+          avatarUrl: "https://cdn.test/a.png",
+          description: "Hi",
+          profile: { socialLinks: { website: "https://ada.dev/" } },
+        }),
+      ],
+      [],
+      [],
+    ]);
     const app = await readyApp();
-    const res = await app.inject({
-      method: "GET",
-      url: "/api/users/abcd1234abcd1234",
-    });
+    const res = await app.inject({ method: "GET", url: "/api/users/abcd1234abcd1234" });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
       user: {
@@ -605,6 +645,10 @@ describe("GET /api/users/:username", () => {
         description: "Hi",
         slug: "abcd1234abcd1234",
         socialLinks: { website: "https://ada.dev/" },
+        joinedAt: "2026-01-01T00:00:00.000Z",
+        hostedCount: 0,
+        upcomingEvents: [],
+        pastEvents: [],
       },
     });
     expect(res.body).not.toContain("ada@example.com");
@@ -612,18 +656,69 @@ describe("GET /api/users/:username", () => {
   });
 
   test("looks the username up in lowercase", async () => {
-    const captured = mockDb(userRow());
+    const wheres = queueDb([[userRow()], [], []]);
     const app = await readyApp();
     await app.inject({ method: "GET", url: "/api/users/ABCD1234ABCD1234" });
-    const { params } = new PgDialect().sqlToQuery(captured.wheres[0]!);
+    const { params } = new PgDialect().sqlToQuery(wheres[0]!);
     expect(params).toContain("abcd1234abcd1234");
   });
 
   test("returns 404 for an unknown username without auth", async () => {
-    mockDb(null);
+    queueDb([[]]);
     const app = await readyApp();
     const res = await app.inject({ method: "GET", url: "/api/users/nobody" });
     expect(res.statusCode).toBe(404);
     expect(res.json()).toEqual({ error: "User not found" });
+  });
+
+  test("lists hosted events split into upcoming and past, venue name only", async () => {
+    queueDb([
+      [userRow()],
+      [{ eventId: "e-team" }],
+      [
+        hostedRow({
+          title: "Older Meetup",
+          slug: "older-meetup",
+          startDate: new Date("2024-01-01T10:00:00Z"),
+          endDate: new Date("2024-01-01T12:00:00Z"),
+        }),
+        hostedRow({
+          title: "Old Meetup",
+          slug: "old-meetup",
+          startDate: new Date("2025-01-01T10:00:00Z"),
+          endDate: new Date("2025-01-01T12:00:00Z"),
+        }),
+        hostedRow({ title: "Soon", slug: "soon" }),
+        hostedRow({
+          title: "Online Talk",
+          slug: "online-talk",
+          locationType: "online",
+          locationDetails: { name: "Zoom", link: "https://zoom.example/secret" },
+          startDate: new Date(Date.now() + 2 * 86_400_000),
+          endDate: new Date(Date.now() + 2 * 86_400_000 + 3_600_000),
+        }),
+      ],
+    ]);
+    const app = await readyApp();
+    const res = await app.inject({ method: "GET", url: "/api/users/abcd1234abcd1234" });
+    const { user } = res.json();
+    expect(user.hostedCount).toBe(4);
+    expect(user.upcomingEvents.map((e: { slug: string }) => e.slug)).toEqual([
+      "soon",
+      "online-talk",
+    ]);
+    expect(user.pastEvents.map((e: { slug: string }) => e.slug)).toEqual([
+      "old-meetup",
+      "older-meetup",
+    ]);
+    expect(user.upcomingEvents[0]).toMatchObject({
+      title: "Soon",
+      locationName: "Grand Hall",
+      themeColor: "#52525b",
+      timezone: "Asia/Kolkata",
+    });
+    expect(user.upcomingEvents[1].locationName).toBeNull();
+    expect(res.body).not.toContain("1 Secret Street");
+    expect(res.body).not.toContain("zoom.example");
   });
 });

@@ -1,5 +1,20 @@
 import { errorResponseSchema, socialLinksSchema } from "./auth.schema";
 
+const hostedEventSchema = {
+  type: "object",
+  properties: {
+    title: { type: "string" },
+    slug: { type: "string" },
+    coverImage: { type: ["string", "null"] },
+    themeColor: { type: ["string", "null"] },
+    startDate: { type: "string" },
+    endDate: { type: "string" },
+    timezone: { type: "string" },
+    locationType: { type: "string", enum: ["online", "offline", "hybrid"] },
+    locationName: { type: ["string", "null"] },
+  },
+};
+
 export const getPublicProfileSchema = {
   schema: {
     params: {
@@ -19,6 +34,10 @@ export const getPublicProfileSchema = {
               description: { type: ["string", "null"] },
               slug: { type: "string" },
               socialLinks: socialLinksSchema,
+              joinedAt: { type: "string" },
+              hostedCount: { type: "integer" },
+              upcomingEvents: { type: "array", items: hostedEventSchema },
+              pastEvents: { type: "array", items: hostedEventSchema },
             },
           },
         },

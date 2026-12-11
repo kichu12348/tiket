@@ -5,14 +5,15 @@ import { buildProfileHead } from "../usr/[username]/functions/buildProfileHead";
 
 export const Route = createFileRoute("/usr/$username")({
   loader: async ({ params }) => {
-    const profile = await fetchPublicProfile({ data: params.username });
-    if (!profile) {
+    const data = await fetchPublicProfile({ data: params.username });
+    if (!data) {
       throw notFound();
     }
-    return profile;
+    return data;
   },
   // Rendered on the server, so link previews see these tags.
-  head: ({ loaderData }) => (loaderData ? buildProfileHead(loaderData) : {}),
+  head: ({ loaderData }) =>
+    loaderData ? buildProfileHead(loaderData.profile) : {},
   ssr: true,
   component: PublicProfilePage,
 });
