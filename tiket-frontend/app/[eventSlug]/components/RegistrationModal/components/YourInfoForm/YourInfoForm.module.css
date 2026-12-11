@@ -60,11 +60,17 @@
   color: var(--color-text-primary);
   font-size: 0.9375rem;
   font-weight: var(--font-weight-medium);
+  gap: 0.2rem;
+  transition: opacity 0.15s ease;
+}
+
+/* Dim a label until its field has focus, or its popover is open. */
+.fieldGroup:not(:focus-within):not(:has([aria-expanded="true"])) .label {
+  opacity: 0.5;
 }
 
 .required {
-  margin-left: 0.2rem;
-  color: var(--status-danger);
+  color: var(--color-text-primary);
 }
 
 .fieldError {

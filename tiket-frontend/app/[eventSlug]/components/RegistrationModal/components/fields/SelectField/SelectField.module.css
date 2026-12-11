@@ -16,6 +16,12 @@
   font-size: 0.8rem;
   color: var(--text-muted);
   font-weight: 500;
+  transition: opacity 0.15s ease;
+}
+
+/* Same dimming as the label above it, so the two read as one heading. */
+.container:not(:focus-within):not(:has([aria-expanded="true"])) .selectionMeta {
+  opacity: 0.5;
 }
 
 .clearBtn {
