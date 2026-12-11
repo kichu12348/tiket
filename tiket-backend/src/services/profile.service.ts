@@ -31,6 +31,7 @@ export interface PrivateUser {
   isVerified: boolean | null;
   socialLinks: UserSocialLinks;
   googleLinked: boolean;
+  hasPassword: boolean;
   createdAt: string;
 }
 
@@ -167,6 +168,7 @@ export function toPrivateUser(row: UserRow): PrivateUser {
     isVerified: row.isVerified,
     socialLinks: row.profile?.socialLinks ?? {},
     googleLinked: Boolean(row.googleId),
+    hasPassword: Boolean(row.passwordHash),
     createdAt: row.createdAt.toISOString(),
   };
 }

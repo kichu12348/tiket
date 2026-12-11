@@ -11,6 +11,7 @@ export interface AuthenticatedUserProfile {
   slug?: string;
   socialLinks?: ProfileSocialLinks;
   googleLinked?: boolean;
+  hasPassword?: boolean;
   type?: string;
   description?: string | null;
   isVerified?: boolean;

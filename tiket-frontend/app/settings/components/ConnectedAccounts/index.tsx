@@ -4,11 +4,13 @@ import styles from "./ConnectedAccounts.module.css";
 interface ConnectedAccountsProps {
   googleLinked: boolean;
   email: string;
+  onUnlink: () => void;
 }
 
 export default function ConnectedAccounts({
   googleLinked,
   email,
+  onUnlink,
 }: ConnectedAccountsProps) {
   return (
     <section className={styles.card} aria-labelledby="settings-accounts">
@@ -34,6 +36,16 @@ export default function ConnectedAccounts({
         >
           {googleLinked ? "Linked" : "Not linked"}
         </span>
+        {googleLinked && (
+          <button
+            type="button"
+            className={styles.unlinkBtn}
+            onClick={onUnlink}
+            data-testid="settings-google-unlink"
+          >
+            Unlink
+          </button>
+        )}
       </div>
     </section>
   );

@@ -7,9 +7,11 @@ import { useActiveDevices } from "@/hooks/useActiveDevices";
 import { useAvatarUpload } from "@/hooks/useAvatarUpload";
 import { useProfileSettings } from "@/hooks/useProfileSettings";
 import { useToken } from "@/hooks/useToken";
+import { useUnlinkGoogle } from "@/hooks/useUnlinkGoogle";
 import ActiveDevices from "./components/ActiveDevices";
 import AvatarField from "./components/AvatarField";
 import ConnectedAccounts from "./components/ConnectedAccounts";
+import PasswordCard from "./components/PasswordCard";
 import ProfileFields from "./components/ProfileFields";
 import SocialLinksFields from "./components/SocialLinksFields";
 import styles from "./Settings.module.css";
@@ -19,6 +21,9 @@ export default function SettingsPage() {
   const settings = useProfileSettings();
   const avatar = useAvatarUpload(settings.saveAvatar);
   const devices = useActiveDevices();
+  const unlinkGoogle = useUnlinkGoogle(() =>
+    settings.applyAccountChange({ googleLinked: false }),
+  );
   const { profile, draft, errors, saving } = settings;
 
   const onSubmit = (event: SubmitEvent) => {
@@ -147,9 +152,15 @@ export default function SettingsPage() {
                 </div>
               </form>
 
+              <PasswordCard
+                hasPassword={Boolean(profile.hasPassword)}
+                email={profile.email}
+                onChanged={() => settings.applyAccountChange({ hasPassword: true })}
+              />
               <ConnectedAccounts
                 googleLinked={Boolean(profile.googleLinked)}
                 email={profile.email}
+                onUnlink={() => void unlinkGoogle()}
               />
               <ActiveDevices
                 devices={devices.devices}

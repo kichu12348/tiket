@@ -11,6 +11,12 @@ import {
   type UpdateProfileInput,
 } from "../services/profile.service";
 import { listSessions, startSession } from "../services/session.service";
+import {
+  sendPasswordCode,
+  setPassword,
+  unlinkGoogle,
+  type SetPasswordInput,
+} from "../services/password.service";
 
 const OTP_HASH_SECRET = process.env.OTP_HASH_SECERT!;
 
@@ -316,6 +322,7 @@ export const getMe = async (request: FastifyRequest, reply: FastifyReply) => {
         slug: users.slug,
         profile: users.profile,
         googleId: users.googleId,
+        passwordHash: users.passwordHash,
         type: users.type,
         description: users.description,
         isVerified: users.isVerified,
@@ -338,6 +345,7 @@ export const getMe = async (request: FastifyRequest, reply: FastifyReply) => {
         slug: user.slug,
         socialLinks: user.profile?.socialLinks ?? {},
         googleLinked: Boolean(user.googleId),
+        hasPassword: Boolean(user.passwordHash),
         type: user.type,
         description: user.description,
         isVerified: user.isVerified,
@@ -357,6 +365,48 @@ export const getSessions = async (
     await request.jwtVerify();
     const { id, sid } = request.user as { id: string; sid?: string };
     return { sessions: await listSessions(id, sid) };
+  } catch (error) {
+    return handleControllerError(request, reply, error);
+  }
+};
+
+export const requestPasswordCode = async (
+  request: FastifyRequest,
+  reply: FastifyReply,
+) => {
+  try {
+    await request.jwtVerify();
+    const { id } = request.user as { id: string };
+    await sendPasswordCode(id);
+    return { message: "Code sent" };
+  } catch (error) {
+    return handleControllerError(request, reply, error);
+  }
+};
+
+export const updatePassword = async (
+  request: FastifyRequest<{ Body: SetPasswordInput }>,
+  reply: FastifyReply,
+) => {
+  try {
+    await request.jwtVerify();
+    const { id } = request.user as { id: string };
+    await setPassword(id, request.body);
+    return { hasPassword: true };
+  } catch (error) {
+    return handleControllerError(request, reply, error);
+  }
+};
+
+export const unlinkGoogleAccount = async (
+  request: FastifyRequest,
+  reply: FastifyReply,
+) => {
+  try {
+    await request.jwtVerify();
+    const { id } = request.user as { id: string };
+    await unlinkGoogle(id);
+    return { googleLinked: false };
   } catch (error) {
     return handleControllerError(request, reply, error);
   }

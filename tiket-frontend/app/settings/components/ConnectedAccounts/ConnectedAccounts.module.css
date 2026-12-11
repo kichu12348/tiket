@@ -70,7 +70,30 @@
   color: var(--status-success);
 }
 
+.unlinkBtn {
+  flex-shrink: 0;
+  height: 36px;
+  padding: 0 0.85rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--status-danger-bg);
+  color: var(--status-danger);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.unlinkBtn:hover {
+  opacity: 0.85;
+}
+
 @media (max-width: 640px) {
+  .row {
+    flex-wrap: wrap;
+  }
+
   .card {
     padding: 1rem;
   }

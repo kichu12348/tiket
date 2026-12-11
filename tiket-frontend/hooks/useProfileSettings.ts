@@ -31,6 +31,10 @@ export interface UseProfileSettingsReturn {
   save: () => Promise<boolean>;
   /** Persists the avatar on its own, without touching unsaved text edits. */
   saveAvatar: (avatarUrl: string | null) => Promise<void>;
+  /** Reflects a password or Google change made elsewhere on the page. */
+  applyAccountChange: (
+    change: Partial<Pick<AuthenticatedUserProfile, "hasPassword" | "googleLinked">>,
+  ) => void;
 }
 
 export function useProfileSettings(): UseProfileSettingsReturn {
@@ -131,6 +135,17 @@ export function useProfileSettings(): UseProfileSettingsReturn {
     );
   }, []);
 
+  const applyAccountChange = useCallback(
+    (
+      change: Partial<
+        Pick<AuthenticatedUserProfile, "hasPassword" | "googleLinked">
+      >,
+    ) => {
+      setProfile((prev) => (prev ? { ...prev, ...change } : prev));
+    },
+    [],
+  );
+
   return {
     profile,
     loading,
@@ -143,5 +158,6 @@ export function useProfileSettings(): UseProfileSettingsReturn {
     setSocialLink,
     save,
     saveAvatar,
+    applyAccountChange,
   };
 }

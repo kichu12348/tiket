@@ -6,6 +6,9 @@ import {
   getMe,
   getSessions,
   updateMe,
+  requestPasswordCode,
+  updatePassword,
+  unlinkGoogleAccount,
   initiateGoogleOAuth,
   handleGoogleOAuthCallback,
 } from "@controllers/auth";
@@ -16,6 +19,9 @@ import {
   getMeSchema,
   getSessionsSchema,
   updateMeSchema,
+  passwordCodeSchema,
+  updatePasswordSchema,
+  unlinkGoogleSchema,
   googleOAuthInitiateSchema,
   googleOAuthCallbackSchema,
 } from "@schemas/auth";
@@ -37,4 +43,7 @@ export default async function authRoutes(fastify: FastifyInstance) {
   fastify.get("/me", getMeSchema, getMe);
   fastify.patch("/me", updateMeSchema, updateMe);
   fastify.get("/sessions", getSessionsSchema, getSessions);
+  fastify.post("/password/code", passwordCodeSchema, requestPasswordCode);
+  fastify.put("/password", updatePasswordSchema, updatePassword);
+  fastify.delete("/google", unlinkGoogleSchema, unlinkGoogleAccount);
 }

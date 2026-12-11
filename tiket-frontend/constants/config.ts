@@ -55,6 +55,8 @@ export const API_ENDPOINTS = {
   AUTH: {
     ME: "/api/auth/me",
     SESSIONS: "/api/auth/sessions",
+    PASSWORD: "/api/auth/password",
+    PASSWORD_CODE: "/api/auth/password/code",
     GOOGLE: "/api/auth/google",
   },
   USERS: {

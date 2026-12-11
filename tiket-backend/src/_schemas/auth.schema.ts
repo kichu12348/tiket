@@ -23,6 +23,7 @@ export const userResponseSchema = {
     slug: { type: "string" },
     socialLinks: socialLinksSchema,
     googleLinked: { type: "boolean" },
+    hasPassword: { type: "boolean" },
     type: { type: "string" },
     description: { type: ["string", "null"] },
     isVerified: { type: "boolean" },
@@ -138,6 +139,54 @@ export const getMeSchema = {
       },
       401: errorResponseSchema,
       404: errorResponseSchema,
+      500: errorResponseSchema,
+    },
+  },
+};
+
+export const passwordCodeSchema = {
+  schema: {
+    response: {
+      200: { type: "object", properties: { message: { type: "string" } } },
+      401: errorResponseSchema,
+      404: errorResponseSchema,
+      429: errorResponseSchema,
+      500: errorResponseSchema,
+      503: errorResponseSchema,
+    },
+  },
+};
+
+export const updatePasswordSchema = {
+  schema: {
+    body: {
+      type: "object",
+      additionalProperties: false,
+      required: ["newPassword"],
+      properties: {
+        newPassword: { type: "string", minLength: 8, maxLength: 128 },
+        currentPassword: { type: "string", maxLength: 128 },
+        code: { type: "string", pattern: "^[0-9]{6}$" },
+      },
+    },
+    response: {
+      200: { type: "object", properties: { hasPassword: { type: "boolean" } } },
+      400: errorResponseSchema,
+      401: errorResponseSchema,
+      404: errorResponseSchema,
+      429: errorResponseSchema,
+      500: errorResponseSchema,
+      503: errorResponseSchema,
+    },
+  },
+};
+
+export const unlinkGoogleSchema = {
+  schema: {
+    response: {
+      200: { type: "object", properties: { googleLinked: { type: "boolean" } } },
+      400: errorResponseSchema,
+      401: errorResponseSchema,
       500: errorResponseSchema,
     },
   },

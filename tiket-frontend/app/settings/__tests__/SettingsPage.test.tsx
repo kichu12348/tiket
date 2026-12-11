@@ -310,7 +310,7 @@ describe("SettingsPage", () => {
       );
     });
 
-    test("offers no other providers, passwords, 2FA or passkeys", async () => {
+    test("offers no other providers, 2FA or passkeys", async () => {
       await renderLoaded();
       for (const text of [
         "Apple",
@@ -319,7 +319,6 @@ describe("SettingsPage", () => {
         "Ethereum",
         "Passkey",
         "Two-Factor",
-        "Password",
       ]) {
         expect(screen.queryByText(new RegExp(text, "i"))).toBeNull();
       }
