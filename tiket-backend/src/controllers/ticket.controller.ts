@@ -17,6 +17,7 @@ import {
 } from "@db/schema";
 import { eq, and, desc, ne, inArray } from "drizzle-orm";
 import { emitEvent, lockEvent } from "../services/inventory.service";
+import { formatResponseValue } from "../utils/response-values";
 import { getEventRegistration as loadEventRegistration } from "../services/registration-info.service";
 
 export const getTicketPass = async (
@@ -117,7 +118,7 @@ export const getTicketPass = async (
           fieldId: r.fieldId,
           name: field.name,
           label: field.label,
-          value: r.responseValue,
+          value: formatResponseValue(r.responseValue),
         };
       });
 

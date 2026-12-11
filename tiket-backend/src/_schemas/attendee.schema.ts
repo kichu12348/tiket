@@ -180,7 +180,13 @@ export const getAttendeeFormResponsesSchema = {
                 fieldId: { type: "string" },
                 label: { type: "string" },
                 fieldType: { type: "string" },
-                value: { type: "string" },
+                // string[] for an active Multi Select question, string otherwise
+                value: {
+                  anyOf: [
+                    { type: "array", items: { type: "string" } },
+                    { type: "string" },
+                  ],
+                },
               },
             },
           },
@@ -355,7 +361,13 @@ export const formFieldAnalyticsItemSchema = {
       type: "array",
       items: {
         type: "object",
-        required: ["ticketId", "ticketTypeId", "isCheckedIn", "status", "values"],
+        required: [
+          "ticketId",
+          "ticketTypeId",
+          "isCheckedIn",
+          "status",
+          "values",
+        ],
         properties: {
           ticketId: { type: "string" },
           ticketTypeId: { type: "string" },

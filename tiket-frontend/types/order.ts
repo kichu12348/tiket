@@ -29,7 +29,8 @@ export interface OrderItem extends PriceLine {
 
 export interface PurchaseFormResponse {
   fieldId: string;
-  responseValue: string;
+  /** A list of options for a Multi Select question, text otherwise. */
+  responseValue: string | string[];
 }
 
 export interface GuestIdentity {
@@ -63,7 +64,11 @@ export interface Order {
     | "expired"
     | "refund_pending";
   paymentStatus:
-    "pending" | "success" | "failed" | "refunded" | "partially_refunded";
+    | "pending"
+    | "success"
+    | "failed"
+    | "refunded"
+    | "partially_refunded";
   paymentProvider: string | null;
   paymentIntentId: string | null;
   organizerNetPaise?: number;

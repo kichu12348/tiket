@@ -23,6 +23,7 @@ import {
   type InterpolationData,
 } from "../utils/emailService";
 import type { EmailDocumentJSON } from "@db/schema";
+import { formatResponseValue } from "../utils/response-values";
 import type { JobResult } from "./drain.service";
 
 export async function enqueueOrderEmail(
@@ -84,10 +85,10 @@ export async function enqueueOrderEmail(
   for (const row of responseRows) {
     for (const resp of row.responses || []) {
       if (resp.responseValue !== null && resp.responseValue !== undefined) {
-        formMap[resp.fieldId] = resp.responseValue;
+        formMap[resp.fieldId] = formatResponseValue(resp.responseValue);
         const label = formFieldsMap.get(resp.fieldId);
         if (label) {
-          formMap[label] = resp.responseValue;
+          formMap[label] = formatResponseValue(resp.responseValue);
         }
       }
     }
@@ -277,10 +278,10 @@ export async function enqueueCheckInEmail(
   const formMap: Record<string, string> = {};
   for (const resp of responseRow?.responses || []) {
     if (resp.responseValue !== null && resp.responseValue !== undefined) {
-      formMap[resp.fieldId] = resp.responseValue;
+      formMap[resp.fieldId] = formatResponseValue(resp.responseValue);
       const label = formFieldsMap.get(resp.fieldId);
       if (label) {
-        formMap[label] = resp.responseValue;
+        formMap[label] = formatResponseValue(resp.responseValue);
       }
     }
   }

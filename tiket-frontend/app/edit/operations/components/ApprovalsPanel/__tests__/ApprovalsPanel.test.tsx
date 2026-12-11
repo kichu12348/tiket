@@ -39,6 +39,7 @@ try {
 }
 
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import type { AttendeeFormResponsesResponse } from "@/types/attendee";
 import type { OperationsAttendee } from "@/types/operations";
 import ApprovalsPanel from "../index";
 
@@ -111,7 +112,11 @@ const mockFetchOperationsAttendees = mock(async () => ({
 }));
 
 const mockDecideApproval = mock(
-  async (_eventId: string, _orderId: string, decision: "approve" | "decline") => ({
+  async (
+    _eventId: string,
+    _orderId: string,
+    decision: "approve" | "decline",
+  ) => ({
     message:
       decision === "approve"
         ? "Registration approved successfully."
@@ -119,16 +124,18 @@ const mockDecideApproval = mock(
   }),
 );
 
-const mockGetAttendeeFormResponses = mock(async () => ({
-  responses: [
-    {
-      fieldId: "q-1",
-      label: "Portfolio URL",
-      fieldType: "text",
-      value: "https://example.com",
-    },
-  ],
-}));
+const mockGetAttendeeFormResponses = mock(
+  async (): Promise<AttendeeFormResponsesResponse> => ({
+    responses: [
+      {
+        fieldId: "q-1",
+        label: "Portfolio URL",
+        fieldType: "text",
+        value: "https://example.com",
+      },
+    ],
+  }),
+);
 
 mock.module("@/api/operations", () => ({
   fetchOperationsAttendees: mockFetchOperationsAttendees,
@@ -158,12 +165,7 @@ describe("ApprovalsPanel Component", () => {
   });
 
   test("1. Renders pending approvals table inside card with attendee data", async () => {
-    render(
-      <ApprovalsPanel
-        eventId="evt-test-101"
-        refreshKey={0}
-      />,
-    );
+    render(<ApprovalsPanel eventId="evt-test-101" refreshKey={0} />);
 
     await waitFor(() => {
       expect(screen.getByText("Pending Approvals")).toBeInTheDocument();
@@ -176,12 +178,7 @@ describe("ApprovalsPanel Component", () => {
   });
 
   test("2. Opens Sheet drawer to inspect custom form responses", async () => {
-    render(
-      <ApprovalsPanel
-        eventId="evt-test-101"
-        refreshKey={0}
-      />,
-    );
+    render(<ApprovalsPanel eventId="evt-test-101" refreshKey={0} />);
 
     await waitFor(() => {
       expect(screen.getByText("Devon Vance")).toBeInTheDocument();
@@ -263,9 +260,7 @@ describe("ApprovalsPanel Component", () => {
         "ord-approval-101",
         "reject",
       );
-      expect(mockToast.success).toHaveBeenCalledWith(
-        "Registration declined.",
-      );
+      expect(mockToast.success).toHaveBeenCalledWith("Registration declined.");
       expect(onComplete).toHaveBeenCalled();
     });
   });
@@ -307,5 +302,47 @@ describe("ApprovalsPanel Component", () => {
       );
       expect(onComplete).toHaveBeenCalled();
     });
+  });
+
+  async function openSecondAttendeeAnswers() {
+    render(<ApprovalsPanel eventId="evt-test-101" refreshKey={0} />);
+    await waitFor(() => {
+      expect(screen.getByText("Sasha Grey")).toBeInTheDocument();
+    });
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /View Answers/i })[1]!,
+    );
+    await waitFor(() => {
+      expect(mockGetAttendeeFormResponses).toHaveBeenCalled();
+    });
+  }
+
+  test("6. Shows a dash for an empty answer", async () => {
+    mockGetAttendeeFormResponses.mockImplementationOnce(async () => ({
+      responses: [
+        { fieldId: "q-co", label: "Company", fieldType: "text", value: "" },
+      ],
+    }));
+    await openSecondAttendeeAnswers();
+    expect(await screen.findByText("Company")).toBeInTheDocument();
+    expect(await screen.findByText("—")).toBeInTheDocument();
+  });
+
+  test("7. Shows a Multi Select answer as a list", async () => {
+    mockGetAttendeeFormResponses.mockImplementationOnce(async () => ({
+      responses: [
+        {
+          fieldId: "q-skills",
+          label: "Skills",
+          fieldType: "multi_select",
+          value: ["React", "Bun"],
+        },
+      ],
+    }));
+    await openSecondAttendeeAnswers();
+    const react = await screen.findByText("React");
+    expect(react.tagName).toBe("LI");
+    expect((await screen.findByText("Bun")).tagName).toBe("LI");
+    expect(screen.queryByText(/\[/)).toBeNull();
   });
 });

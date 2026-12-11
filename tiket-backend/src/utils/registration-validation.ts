@@ -1,5 +1,11 @@
 import type { FormFieldDefinition, FormFieldType } from "@db/schema";
 import { HttpError } from "./errors";
+import {
+  encodeForConditions,
+  isMultiSelectField,
+  normalizeResponseValue,
+  type ResponseValue,
+} from "./response-values";
 
 export const RESERVED_STANDARD_FIELD_NAMES = new Set([
   "name",
@@ -189,7 +195,8 @@ export interface FieldConditionConfig {
 
 export interface FormResponse {
   fieldId: string;
-  responseValue: string;
+  /** `string[]` only for an active Multi Select question. */
+  responseValue: ResponseValue;
 }
 export type Field = FormFieldDefinition;
 
@@ -446,19 +453,50 @@ function isValidCustomAnswer(value: string) {
   return value.trim().length > 0 && value.length <= MAX_CUSTOM_ANSWER_LENGTH;
 }
 
+/**
+ * Checks every response belongs to the form, appears once and has the right
+ * shape for its question, and returns them normalized: a Multi Select answer
+ * as `string[]`, any other answer as a trimmed string. Empty list answers are
+ * dropped. Applies no business rules (required, choices, min/max).
+ */
+export function normalizeFormResponses(
+  fields: Field[],
+  responses: FormResponse[] = [],
+): FormResponse[] {
+  const known = new Map(fields.map((field) => [field.id, field]));
+  const seen = new Set<string>();
+  const normalized: FormResponse[] = [];
+  for (const response of responses) {
+    const field = known.get(response.fieldId);
+    if (!field)
+      throw new HttpError(400, "A form field does not belong to this event.");
+    if (seen.has(response.fieldId))
+      throw new HttpError(400, "Duplicate form answers are not allowed.");
+    seen.add(response.fieldId);
+    const responseValue = normalizeResponseValue(field, response.responseValue);
+    if (Array.isArray(responseValue) && responseValue.length === 0) continue;
+    normalized.push({ fieldId: response.fieldId, responseValue });
+  }
+  return normalized;
+}
+
+/**
+ * Validates the answers against the form. Returns the normalized responses
+ * (see `normalizeFormResponses`) so callers store what was validated.
+ */
 export function validateFormResponses(
   fields: Field[],
   responses: FormResponse[] = [],
   ticketTypeId?: string,
-): void {
-  const known = new Map(fields.map((field) => [field.id, field]));
+): FormResponse[] {
+  const normalized = normalizeFormResponses(fields, responses);
   const answers = new Map<string, string>();
-  for (const response of responses) {
-    if (!known.has(response.fieldId))
-      throw new HttpError(400, "A form field does not belong to this event.");
-    if (answers.has(response.fieldId))
-      throw new HttpError(400, "Duplicate form answers are not allowed.");
-    answers.set(response.fieldId, response.responseValue.trim());
+  const lists = new Map<string, string[]>();
+  for (const response of normalized) {
+    answers.set(response.fieldId, encodeForConditions(response.responseValue));
+    if (Array.isArray(response.responseValue)) {
+      lists.set(response.fieldId, response.responseValue);
+    }
   }
 
   for (const field of fields) {
@@ -472,31 +510,8 @@ export function validateFormResponses(
 
     const value = answers.get(field.id) ?? "";
     const options = field.options;
-    const isMultiConfig =
-      options && typeof options === "object" && !Array.isArray(options)
-        ? (options as { isMulti?: boolean | null }).isMulti
-        : undefined;
-    const multiple =
-      field.fieldType === "multi_select" && isMultiConfig !== false;
-
-    let selected: string[] = [];
-    if (multiple && value) {
-      try {
-        const parsed: unknown = JSON.parse(value);
-        if (
-          !Array.isArray(parsed) ||
-          !parsed.every((item) => typeof item === "string")
-        )
-          throw new Error("Invalid selection");
-        selected = parsed;
-      } catch {
-        // Older clients encode selections as comma-separated values.
-        selected = value
-          .split(",")
-          .map((item) => item.trim())
-          .filter(Boolean);
-      }
-    }
+    const multiple = isMultiSelectField(field);
+    const selected: string[] = multiple ? (lists.get(field.id) ?? []) : [];
 
     const isDynamicallyRequired =
       action === "require" || (action === "show" && field.isRequired);
@@ -607,4 +622,5 @@ export function validateFormResponses(
       }
     }
   }
+  return normalized;
 }

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ExternalLink, ChevronDown, Download, Ban } from "lucide-react";
 import Modal from "@/components/Modal";
+import ResponseAnswer from "@/components/ResponseAnswer";
 import Dropdown from "@/components/Dropdown";
 import { Checkbox } from "@/components/ui/checkbox";
 import type {
@@ -16,7 +17,10 @@ import { getErrorMessage } from "@/lib/errors";
 import { toast } from "sonner";
 import styles from "./AttendeeDetailModal.module.css";
 
-const BLOCK_SCOPE_OPTIONS: { label: string; value: "event" | "organization" }[] = [
+const BLOCK_SCOPE_OPTIONS: {
+  label: string;
+  value: "event" | "organization";
+}[] = [
   { label: "This event only", value: "event" },
   { label: "All events (organization-wide)", value: "organization" },
 ];
@@ -195,7 +199,9 @@ export default function AttendeeDetailModal({
               <div className={styles.fact}>
                 <dt>Paid</dt>
                 <dd>
-                  {isPaidTicket ? `₹${detail.attendee.ticketType.price}` : "Free"}
+                  {isPaidTicket
+                    ? `₹${detail.attendee.ticketType.price}`
+                    : "Free"}
                 </dd>
               </div>
               <div className={styles.fact}>
@@ -227,30 +233,42 @@ export default function AttendeeDetailModal({
 
               {isResponsesExpanded &&
                 (isLoadingResponses ? (
-                  <div className={`${styles.skeleton} ${styles.skeletonBlock}`} />
+                  <div
+                    className={`${styles.skeleton} ${styles.skeletonBlock}`}
+                  />
                 ) : formResponses && formResponses.length > 0 ? (
                   <div className={styles.responseList}>
-                    {formResponses.map((resp, idx) => (
-                      <div key={idx} className={styles.responseItem}>
-                        <span className={styles.responseLabel}>
-                          {resp.label}
-                        </span>
-                        <span className={styles.responseValue}>
-                          {resp.value.startsWith("file:") ? (
-                            <button
-                              type="button"
-                              onClick={() => downloadFile(resp.value)}
-                              className={styles.fileLink}
-                            >
-                              <Download size={13} />
-                              <span>Download file</span>
-                            </button>
-                          ) : (
-                            resp.value || "(No answer provided)"
-                          )}
-                        </span>
-                      </div>
-                    ))}
+                    {formResponses.map((resp, idx) => {
+                      const { value } = resp;
+                      const fileKey =
+                        typeof value === "string" && value.startsWith("file:")
+                          ? value
+                          : null;
+                      return (
+                        <div key={idx} className={styles.responseItem}>
+                          <span className={styles.responseLabel}>
+                            {resp.label}
+                          </span>
+                          <div className={styles.responseValue}>
+                            {fileKey ? (
+                              <button
+                                type="button"
+                                onClick={() => downloadFile(fileKey)}
+                                className={styles.fileLink}
+                              >
+                                <Download size={13} />
+                                <span>Download file</span>
+                              </button>
+                            ) : (
+                              <ResponseAnswer
+                                value={value}
+                                emptyLabel="(No answer provided)"
+                              />
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 ) : (
                   <span className={styles.muted}>
@@ -408,14 +426,18 @@ export default function AttendeeDetailModal({
                 <>
                   <button
                     type="button"
-                    onClick={() => onDecide(detail.attendee.order.id, "decline")}
+                    onClick={() =>
+                      onDecide(detail.attendee.order.id, "decline")
+                    }
                     className={styles.btnDanger}
                   >
                     Decline
                   </button>
                   <button
                     type="button"
-                    onClick={() => onDecide(detail.attendee.order.id, "approve")}
+                    onClick={() =>
+                      onDecide(detail.attendee.order.id, "approve")
+                    }
                     className={styles.btnPrimary}
                   >
                     Approve
@@ -426,7 +448,9 @@ export default function AttendeeDetailModal({
                   type="button"
                   onClick={() => onToggleCheckIn(detail.attendee.id)}
                   disabled={isClosed}
-                  className={isCheckedIn ? styles.btnSecondary : styles.btnPrimary}
+                  className={
+                    isCheckedIn ? styles.btnSecondary : styles.btnPrimary
+                  }
                 >
                   {isCheckedIn ? "Undo Check-In" : "Check In"}
                 </button>

@@ -30,7 +30,8 @@ export interface AttendeeFormResponseItem {
   fieldId: string;
   label: string;
   fieldType: string;
-  value: string;
+  /** A list of options for a Multi Select question, text otherwise. */
+  value: string | string[];
 }
 
 export interface OperationsAttendee {

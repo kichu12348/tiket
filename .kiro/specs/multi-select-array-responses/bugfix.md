@@ -36,7 +36,7 @@ A Multi Select answer travels and is stored as a stringified JSON array. Consume
 
 2.5 WHEN a registration email, ticket email or pass token includes a Multi Select answer THEN the system SHALL insert the selected options joined as `"Option A, Option B"`.
 
-2.6 WHEN a guest views the registration receipt on the info page or the ticket pass details for a Multi Select question THEN the system SHALL show the selected options as a readable comma-separated list or list items, without brackets or quotes.
+2.6 WHEN a guest views the registration receipt on the info page or the ticket pass details for a Multi Select question THEN the system SHALL show the selected options as a comma-separated list, without brackets or quotes.
 
 2.7 WHEN existing `form_responses` rows contain a Multi Select answer stored as a stringified array THEN the system SHALL convert it to an array of strings, through a data migration for valid JSON arrays and through read-time normalization for any value the migration cannot convert.
 

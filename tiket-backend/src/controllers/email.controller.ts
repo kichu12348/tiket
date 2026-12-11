@@ -26,6 +26,7 @@ import {
   type InterpolationData,
 } from "../utils/emailService";
 import type { EmailDocumentJSON, TicketFormResponseItem } from "@db/schema";
+import { formatResponseValue } from "../utils/response-values";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -683,9 +684,9 @@ export const sendBatchEmail = async (
         const formMap: Record<string, string> = {};
         for (const resp of responsesByTicket.get(t.ticketId) || []) {
           if (resp.responseValue !== null && resp.responseValue !== undefined) {
-            formMap[resp.fieldId] = resp.responseValue;
+            formMap[resp.fieldId] = formatResponseValue(resp.responseValue);
             const label = formFieldsMap.get(resp.fieldId);
-            if (label) formMap[label] = resp.responseValue;
+            if (label) formMap[label] = formatResponseValue(resp.responseValue);
           }
         }
         return {

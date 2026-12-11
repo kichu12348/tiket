@@ -10,10 +10,7 @@ import { changeAdmission } from "../utils/admission";
 import { sortFormFields } from "../utils/registration-validation";
 import type { FastifyRequest, FastifyReply } from "fastify";
 import db from "@db";
-import type {
-  CustomInsightWidget,
-  TicketFormResponseItem,
-} from "@db/schema";
+import type { CustomInsightWidget, TicketFormResponseItem } from "@db/schema";
 import {
   orderItems,
   refunds,
@@ -37,6 +34,11 @@ import {
   inArray,
   isNotNull,
 } from "drizzle-orm";
+import {
+  coerceStoredValue,
+  unpackValues,
+  type ResponseValue,
+} from "../utils/response-values";
 
 export const getAttendees = async (
   request: FastifyRequest<{
@@ -494,7 +496,7 @@ export const getAttendeeFormResponses = async (
 
     const formFieldsList = sortFormFields(formRow?.fields || []);
 
-    const responsesMap = new Map<string, string>();
+    const responsesMap = new Map<string, ResponseValue>();
     for (const r of responseRow?.responses || []) {
       responsesMap.set(r.fieldId, r.responseValue);
     }
@@ -503,7 +505,7 @@ export const getAttendeeFormResponses = async (
       fieldId: f.id,
       label: f.label,
       fieldType: f.fieldType,
-      value: responsesMap.get(f.id) || "",
+      value: coerceStoredValue(f, responsesMap.get(f.id)),
     }));
 
     return reply.status(200).send({
@@ -1106,7 +1108,7 @@ export const getEventInsights = async (
       ticketId: string;
       ticketTypeId: string;
       ticketStatus: string;
-      responseValue: string;
+      responseValue: ResponseValue;
     }> = [];
 
     for (const t of ticketRows) {
@@ -1129,38 +1131,6 @@ export const getEventInsights = async (
       checkedInTicketRows.map((c) => c.ticketId),
     );
 
-    const unpackValues = (
-      raw: string | null | undefined,
-      fieldType: string,
-    ): string[] => {
-      if (!raw) return [];
-      const trimmed = raw.trim();
-      if (!trimmed) return [];
-
-      if (
-        fieldType === "multi_select" ||
-        fieldType === "checkbox" ||
-        (trimmed.startsWith("[") && trimmed.endsWith("]"))
-      ) {
-        try {
-          const parsed = JSON.parse(trimmed);
-          if (Array.isArray(parsed)) {
-            return parsed
-              .map((item) => String(item).trim())
-              .filter((item) => item.length > 0);
-          }
-        } catch {
-          if (trimmed.includes(",")) {
-            return trimmed
-              .split(",")
-              .map((v) => v.trim())
-              .filter((v) => v.length > 0);
-          }
-        }
-      }
-      return [trimmed];
-    };
-
     const responsesByField = new Map<
       string,
       Array<{
@@ -1182,7 +1152,10 @@ export const getEventInsights = async (
 
       let numericValue: number | null = null;
       if (fieldType === "rating" || fieldType === "number") {
-        const parsedNum = parseFloat(r.responseValue || "");
+        const parsedNum =
+          typeof r.responseValue === "string"
+            ? parseFloat(r.responseValue || "")
+            : NaN;
         if (!isNaN(parsedNum)) {
           numericValue = parsedNum;
         }

@@ -18,6 +18,7 @@ import {
 import { and, desc, eq, inArray, max, notInArray } from "drizzle-orm";
 import { HttpError } from "../utils/errors";
 import { toPaise } from "../utils/money";
+import { formatResponseValue } from "../utils/response-values";
 
 export type RegistrationStatus =
   | "confirmed"
@@ -577,7 +578,9 @@ export async function loadRegistrationRows(
         )
     : [];
 
-  const checkedInAt = new Map(checkInRows.map((r) => [r.ticketId, r.checkedInAt]));
+  const checkedInAt = new Map(
+    checkInRows.map((r) => [r.ticketId, r.checkedInAt]),
+  );
   const latestRequest = new Map<string, (typeof refundRequestRows)[number]>();
   for (const row of refundRequestRows) {
     if (!latestRequest.has(row.ticketId)) latestRequest.set(row.ticketId, row);
@@ -594,7 +597,13 @@ export async function loadRegistrationRows(
     const list = responsesByTicket.get(row.ticketId) ?? [];
     for (const r of row.responses ?? []) {
       const label = labels.get(r.fieldId);
-      if (label) list.push({ fieldId: r.fieldId, label, value: r.responseValue });
+      if (label) {
+        list.push({
+          fieldId: r.fieldId,
+          label,
+          value: formatResponseValue(r.responseValue),
+        });
+      }
     }
     responsesByTicket.set(row.ticketId, list);
   }
@@ -609,7 +618,8 @@ export async function loadRegistrationRows(
       return {
         id: t.id,
         orderId: t.orderId,
-        orderRegistrationStatus: t.orderRegistrationStatus as RegistrationStatus,
+        orderRegistrationStatus:
+          t.orderRegistrationStatus as RegistrationStatus,
         ticketTypeName: t.itemName ?? t.typeName,
         code: t.code,
         holderName: t.holderName,

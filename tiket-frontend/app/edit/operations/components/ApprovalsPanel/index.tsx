@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useMemo } from "react";
 import type {
   OperationsAttendee,
@@ -20,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import ResponseAnswer from "@/components/ResponseAnswer";
 import {
   Sheet,
   SheetContent,
@@ -91,7 +91,9 @@ export default function ApprovalsPanel({
       })
       .catch((err) => {
         if (isMounted) {
-          setError(getErrorMessage(err) || "Failed to load pending registrations.");
+          setError(
+            getErrorMessage(err) || "Failed to load pending registrations.",
+          );
         }
       })
       .finally(() => {
@@ -453,7 +455,7 @@ export default function ApprovalsPanel({
                       >
                         <div className={styles.fieldLabel}>{item.label}</div>
                         <div className={styles.fieldValue}>
-                          {item.value || "—"}
+                          <ResponseAnswer value={item.value} emptyLabel="—" />
                         </div>
                       </div>
                     ))}

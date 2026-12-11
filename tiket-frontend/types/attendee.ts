@@ -60,7 +60,8 @@ export interface FormResponseItem {
   fieldId?: string;
   fieldType?: string;
   label: string;
-  value: string;
+  /** A list of options for a Multi Select question, text otherwise. */
+  value: string | string[];
 }
 
 export interface CheckInLog {

@@ -17,9 +17,11 @@ import { HttpError } from "../utils/errors";
 import { toPaise, fromPaise } from "../utils/money";
 import {
   getFieldAction,
+  normalizeFormResponses,
   validateFormResponses,
   type FormResponse,
 } from "../utils/registration-validation";
+import { encodeForConditions } from "../utils/response-values";
 import {
   allocatedByTier,
   assertCapacity,
@@ -211,13 +213,17 @@ async function cart(
         !coupon.ticketTypeIds.includes(tier.id)))
   )
     throw new HttpError(403, "An eligible access code is required.");
-  let formResponsesForTicket = body.formResponses;
+  let formResponsesForTicket: FormResponse[] | undefined;
   if (!complimentary && !skipFormValidation) {
-    validateFormResponses(fields, formResponsesForTicket, tier.id);
-    if (formResponsesForTicket?.length) {
+    formResponsesForTicket = validateFormResponses(
+      fields,
+      body.formResponses,
+      tier.id,
+    );
+    if (formResponsesForTicket.length) {
       const answers = new Map<string, string>();
       for (const resp of formResponsesForTicket) {
-        answers.set(resp.fieldId, resp.responseValue.trim());
+        answers.set(resp.fieldId, encodeForConditions(resp.responseValue));
       }
       formResponsesForTicket = formResponsesForTicket.filter((resp) => {
         const field = fields.find((f) => f.id === resp.fieldId);
@@ -226,6 +232,9 @@ async function cart(
           : true;
       });
     }
+  } else {
+    // Validation is skipped, but answers are still stored in their canonical shape.
+    formResponsesForTicket = normalizeFormResponses(fields, body.formResponses);
   }
   assertCapacity(
     event.capacity,

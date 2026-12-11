@@ -65,7 +65,8 @@ export interface FormFieldDefinition {
 
 export interface TicketFormResponseItem {
   fieldId: string;
-  responseValue: string;
+  /** `string[]` only for an active Multi Select question. */
+  responseValue: string | string[];
 }
 
 export const forms = pgTable(

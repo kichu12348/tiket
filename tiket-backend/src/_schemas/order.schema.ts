@@ -27,7 +27,14 @@ export const checkoutBody = {
         required: ["fieldId", "responseValue"],
         properties: {
           fieldId: uuid,
-          responseValue: { type: "string", maxLength: 10000 },
+          // A string, or a string array for a Multi Select answer. A type
+          // union (not anyOf) so Fastify's array coercion cannot rewrite it.
+          responseValue: {
+            type: ["string", "array"],
+            maxLength: 10000,
+            maxItems: 100,
+            items: { type: "string", maxLength: 10000 },
+          },
         },
       },
     },

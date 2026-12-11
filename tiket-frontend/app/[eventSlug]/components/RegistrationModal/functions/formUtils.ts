@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { getPhoneError } from "@/lib/validators/phone.validator";
+import type { PurchaseFormResponse } from "@/types/order";
 import type { TicketType } from "@/types/ticketType";
 import {
   CHECKBOX_CHECKED_VALUE,
@@ -640,7 +641,7 @@ export function buildFormResponses(
   formFields: FormField[],
   data: Record<string, unknown>,
   ticketTypeId?: string,
-): { fieldId: string; responseValue: string }[] {
+): PurchaseFormResponse[] {
   const answers = new Map<string, string>();
   for (const [key, val] of Object.entries(data)) {
     if (val !== undefined && val !== null) {
@@ -651,18 +652,23 @@ export function buildFormResponses(
     }
   }
 
-  return formFields
-    .filter((field) => getFieldAction(field, answers, ticketTypeId) !== "hide")
-    .map((field) => {
-      const val = data[field.id];
-      if (val === undefined || val === null || val === "") return null;
-      if (Array.isArray(val)) {
-        if (val.length === 0) return null;
-        return { fieldId: field.id, responseValue: JSON.stringify(val) };
+  const responses: PurchaseFormResponse[] = [];
+  for (const field of formFields) {
+    if (getFieldAction(field, answers, ticketTypeId) === "hide") continue;
+    const val = data[field.id];
+    if (val === undefined || val === null || val === "") continue;
+    if (Array.isArray(val)) {
+      // A Multi Select answer is sent as a list of the selected options.
+      const items = val
+        .map((item) => String(item).trim())
+        .filter((item) => item.length > 0);
+      if (items.length > 0) {
+        responses.push({ fieldId: field.id, responseValue: items });
       }
-      const strVal = String(val).trim();
-      if (!strVal) return null;
-      return { fieldId: field.id, responseValue: strVal };
-    })
-    .filter(Boolean) as { fieldId: string; responseValue: string }[];
+      continue;
+    }
+    const strVal = String(val).trim();
+    if (strVal) responses.push({ fieldId: field.id, responseValue: strVal });
+  }
+  return responses;
 }
