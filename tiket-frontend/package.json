@@ -20,6 +20,7 @@
     "@radix-ui/react-select": "^2.4.1",
     "@tanstack/react-router": "^1.170.46",
     "@tanstack/react-start": "^1.169.5",
+    "@tiket/email-compiler": "workspace:*",
     "@tiptap/core": "^3.23.6",
     "@tiptap/extension-blockquote": "^3.34.0",
     "@tiptap/extension-bullet-list": "^3.34.0",

@@ -676,10 +676,15 @@ export class EmailModelSerializer {
             text = `<code style="background-color: #f3f4f6; padding: 2px 4px; border-radius: 4px; font-size: 85%; font-family: monospace;">${text}</code>`;
           } else if (mark.type === "textStyle") {
             const styles: string[] = [];
-            if (mark.attrs?.color) styles.push(`color: ${this.escapeAttribute(mark.attrs.color as string)}`);
-            if (mark.attrs?.fontFamily) styles.push(`font-family: ${this.escapeAttribute(mark.attrs.fontFamily as string)}`);
-            if (mark.attrs?.fontWeight) styles.push(`font-weight: ${this.escapeAttribute(mark.attrs.fontWeight as string)}`);
-            if (mark.attrs?.fontSize) styles.push(`font-size: ${this.escapeAttribute(mark.attrs.fontSize as string)}`);
+            const markStyle = (mark.attrs?.style || {}) as Record<string, unknown>;
+            const color = markStyle.color ?? mark.attrs?.color;
+            const fontFamily = markStyle.fontFamily ?? mark.attrs?.fontFamily;
+            const fontWeight = markStyle.fontWeight ?? mark.attrs?.fontWeight;
+            const fontSize = markStyle.fontSize ?? mark.attrs?.fontSize;
+            if (color) styles.push(`color: ${this.escapeAttribute(String(color))}`);
+            if (fontFamily) styles.push(`font-family: ${this.escapeAttribute(String(fontFamily))}`);
+            if (fontWeight) styles.push(`font-weight: ${this.escapeAttribute(String(fontWeight))}`);
+            if (fontSize) styles.push(`font-size: ${this.escapeAttribute(String(fontSize))}`);
             if (styles.length > 0) {
               text = `<span style="${styles.join("; ")}">${text}</span>`;
             }

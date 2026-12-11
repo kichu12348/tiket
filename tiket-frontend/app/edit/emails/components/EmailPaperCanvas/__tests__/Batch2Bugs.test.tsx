@@ -9,14 +9,14 @@ try {
 
 import { Editor } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
-import { TextStyle } from "@tiptap/extension-text-style";
 import { NodeSelection } from "@tiptap/pm/state";
 import {
   CustomButtonExtension,
   BlockStyleExtension,
   ContainerExtension,
-  CustomTextStyleExtension,
+  UnifiedTextStyle,
 } from "../extensions";
+import { getActiveTextStyle } from "../functions/textStyleOperations";
 import { FONT_FAMILIES, PADDING_SIZES, MARGIN_SIZES } from "../constants";
 
 describe("Batch 2: Font weight, CTA and block-style bugs", () => {
@@ -26,8 +26,7 @@ describe("Batch 2: Font weight, CTA and block-style bugs", () => {
     editor = new Editor({
       extensions: [
         StarterKit,
-        TextStyle,
-        CustomTextStyleExtension,
+        UnifiedTextStyle,
         CustomButtonExtension,
         ContainerExtension,
         BlockStyleExtension,
@@ -59,17 +58,17 @@ describe("Batch 2: Font weight, CTA and block-style bugs", () => {
     });
   });
 
-  test("Bug 2.1: CustomTextStyleExtension allows setting and clearing fontWeight on textStyle mark", () => {
+  test("Bug 2.1: UnifiedTextStyle allows setting and clearing fontWeight on the textStyle style", () => {
     // Select text in the first paragraph
     editor.chain().setTextSelection({ from: 2, to: 10 }).run();
 
     // Set fontWeight to 700
-    editor.chain().setMark("textStyle", { fontWeight: "700" }).run();
-    expect(editor.getAttributes("textStyle").fontWeight).toBe("700");
+    editor.chain().updateTextStyle({ fontWeight: "700" }).run();
+    expect(getActiveTextStyle(editor).fontWeight).toBe("700");
 
     // Setting to null or clearing unsets the fontWeight
-    editor.chain().setMark("textStyle", { fontWeight: null }).run();
-    expect(!editor.getAttributes("textStyle").fontWeight).toBe(true);
+    editor.chain().updateTextStyle({ fontWeight: null }).run();
+    expect(getActiveTextStyle(editor).fontWeight).toBeUndefined();
   });
 
   test("Bug 2.1: Font family comparison normalizes single and double quotes and font list", () => {

@@ -1,4 +1,10 @@
-import { Extension, Node, InputRule, mergeAttributes } from "@tiptap/core";
+import {
+  Extension,
+  Node,
+  InputRule,
+  getMarkAttributes,
+  mergeAttributes,
+} from "@tiptap/core";
 import { Link } from "@tiptap/extension-link";
 import { Image } from "@tiptap/extension-image";
 import { TextStyle } from "@tiptap/extension-text-style";
@@ -12,6 +18,10 @@ import { ListItem } from "@tiptap/extension-list-item";
 import { NodeSelection, Plugin, PluginKey } from "@tiptap/pm/state";
 import { styleObjectToCss } from "@/utils/emailJsonCompiler";
 import type { StyleObject } from "@/types/email";
+import {
+  applyStylePatch,
+  getActiveTextStyle,
+} from "../functions/textStyleOperations";
 
 // -------------------------------------------------------------
 // 1. Styled Block Nodes
@@ -142,110 +152,145 @@ export const StyledListItem = ListItem.extend({
 // 2. UnifiedTextStyle Mark
 // -------------------------------------------------------------
 
+declare module "@tiptap/core" {
+  interface Commands<ReturnType> {
+    emailTextStyle: {
+      /**
+       * Merges a patch into the `style` of every text run in the selection.
+       * Each run keeps its own other style keys. A null, undefined or empty
+       * value removes that key. Runs left without any style lose the mark.
+       */
+      updateTextStyle: (patch: StyleObject) => ReturnType;
+    };
+  }
+}
+
+const TEXT_STYLE_PARSED_PROPERTIES = [
+  "color",
+  "backgroundColor",
+  "fontSize",
+  "fontWeight",
+  "fontFamily",
+] as const;
+
+/**
+ * The `textStyle` mark keeps all inline styling (color, font weight, font size,
+ * font family, ...) in a single `style` object. It is the same shape that is
+ * saved in the email JSON and read by the email compiler, so a saved template
+ * loads back into the editor without any conversion.
+ */
 export const UnifiedTextStyle = TextStyle.extend({
   addAttributes() {
     return {
-      ...this.parent?.(),
       style: {
         default: {},
+        parseHTML: (element) => {
+          const parsed: StyleObject = {};
+          for (const prop of TEXT_STYLE_PARSED_PROPERTIES) {
+            const value = element.style[prop];
+            if (value) parsed[prop] = value;
+          }
+          return parsed;
+        },
         renderHTML: (attributes) => {
           const css = styleObjectToCss(attributes.style);
           return css ? { style: css } : {};
         },
       },
-      fontWeight: {
-        default: null,
-        parseHTML: (element) => element.style.fontWeight || null,
-        renderHTML: (attributes) =>
-          attributes.fontWeight
-            ? { style: `font-weight: ${attributes.fontWeight}` }
-            : {},
-      },
-      fontSize: {
-        default: null,
-        parseHTML: (element) => element.style.fontSize || null,
-        renderHTML: (attributes) =>
-          attributes.fontSize
-            ? { style: `font-size: ${attributes.fontSize}` }
-            : {},
-      },
-      fontFamily: {
-        default: null,
-        parseHTML: (element) => element.style.fontFamily || null,
-        renderHTML: (attributes) =>
-          attributes.fontFamily
-            ? { style: `font-family: ${attributes.fontFamily}` }
-            : {},
-      },
-      color: {
-        default: null,
-        parseHTML: (element) => element.style.color || null,
-        renderHTML: (attributes) =>
-          attributes.color ? { style: `color: ${attributes.color}` } : {},
-      },
-      backgroundColor: {
-        default: null,
-        parseHTML: (element) => element.style.backgroundColor || null,
-        renderHTML: (attributes) =>
-          attributes.backgroundColor
-            ? { style: `background-color: ${attributes.backgroundColor}` }
-            : {},
-      },
+    };
+  },
+  addCommands() {
+    return {
+      ...this.parent?.(),
+      removeEmptyTextStyle:
+        () =>
+        ({ tr }) => {
+          const { selection } = tr;
+          tr.doc.nodesBetween(selection.from, selection.to, (node, pos) => {
+            if (!node.isInline) return true;
+            const hasStyle = node.marks
+              .filter((mark) => mark.type === this.type)
+              .some(
+                (mark) =>
+                  Object.keys((mark.attrs.style as StyleObject) || {}).length >
+                  0,
+              );
+            if (!hasStyle) {
+              tr.removeMark(pos, pos + node.nodeSize, this.type);
+            }
+          });
+          return true;
+        },
+      updateTextStyle:
+        (patch) =>
+        ({ state, tr, dispatch }) => {
+          if (!dispatch) return true;
+          const type = this.type;
+          const { empty, ranges } = state.selection;
+
+          if (empty) {
+            const current = getMarkAttributes(state, type).style as
+              | StyleObject
+              | undefined;
+            const next = applyStylePatch(current, patch);
+            if (Object.keys(next).length === 0) {
+              tr.removeStoredMark(type);
+            } else {
+              tr.addStoredMark(type.create({ style: next }));
+            }
+            return true;
+          }
+
+          ranges.forEach(({ $from, $to }) => {
+            state.doc.nodesBetween($from.pos, $to.pos, (node, pos) => {
+              if (!node.isInline) return true;
+              const mark = node.marks.find((m) => m.type === type);
+              const next = applyStylePatch(
+                mark?.attrs.style as StyleObject | undefined,
+                patch,
+              );
+              const from = Math.max(pos, $from.pos);
+              const to = Math.min(pos + node.nodeSize, $to.pos);
+              if (Object.keys(next).length === 0) {
+                tr.removeMark(from, to, type);
+              } else {
+                tr.addMark(from, to, type.create({ style: next }));
+              }
+              return true;
+            });
+          });
+          return true;
+        },
+      setColor:
+        (color) =>
+        ({ commands }) =>
+          commands.updateTextStyle({ color }),
+      unsetColor:
+        () =>
+        ({ commands }) =>
+          commands.updateTextStyle({ color: null }),
+      setFontFamily:
+        (fontFamily) =>
+        ({ commands }) =>
+          commands.updateTextStyle({ fontFamily }),
+      unsetFontFamily:
+        () =>
+        ({ commands }) =>
+          commands.updateTextStyle({ fontFamily: null }),
     };
   },
   addKeyboardShortcuts() {
     return {
       "Mod-b": ({ editor }) => {
-        const attrs = editor.getAttributes("textStyle");
-        const currentStyle = (attrs?.style || {}) as StyleObject;
-        const isBold =
-          String(currentStyle.fontWeight || attrs.fontWeight) === "700" ||
-          Number(currentStyle.fontWeight || attrs.fontWeight) >= 700;
-        const newWeight = isBold ? "400" : "700";
+        const isBold = Number(getActiveTextStyle(editor).fontWeight) >= 700;
         return editor
           .chain()
-          .setMark("textStyle", {
-            fontWeight: newWeight,
-            style: {
-              ...currentStyle,
-              fontWeight: newWeight,
-            },
-          })
+          .updateTextStyle({ fontWeight: isBold ? "400" : "700" })
           .run();
       },
     };
   },
 });
-
-export const CustomTextStyleExtension = Extension.create({
-  name: "customTextStyle",
-  addGlobalAttributes() {
-    return [
-      {
-        types: ["textStyle"],
-        attributes: {
-          fontWeight: {
-            default: null,
-            parseHTML: (element) => element.style.fontWeight || null,
-            renderHTML: (attributes) => {
-              if (!attributes.fontWeight) return {};
-              return { style: `font-weight: ${attributes.fontWeight}` };
-            },
-          },
-          fontSize: {
-            default: null,
-            parseHTML: (element) => element.style.fontSize || null,
-            renderHTML: (attributes) => {
-              if (!attributes.fontSize) return {};
-              return { style: `font-size: ${attributes.fontSize}` };
-            },
-          },
-        },
-      },
-    ];
-  },
-});
-
 // -------------------------------------------------------------
 // 3. MarkdownLinkExtension
 // -------------------------------------------------------------

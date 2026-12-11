@@ -40,6 +40,7 @@
     "@fastify/cors": "^11.3.0",
     "@fastify/jwt": "^10.2.0",
     "@fastify/websocket": "^11.3.4",
+    "@tiket/email-compiler": "workspace:*",
     "drizzle-orm": "^0.45.2",
     "fastify": "^5.10.0",
     "nodemailer": "^10.1.7",

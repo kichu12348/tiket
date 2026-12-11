@@ -127,6 +127,6 @@ describe("useTipTapSync Hook", () => {
       result.current.toggleBoldUnified();
     });
 
-    expect(editor.getAttributes("textStyle").fontWeight).toBe("700");
+    expect(editor.getAttributes("textStyle").style?.fontWeight).toBe("700");
   });
 });

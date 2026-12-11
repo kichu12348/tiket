@@ -7,3 +7,4 @@ export * from "./linkOperations";
 export * from "./variableOperations";
 export * from "./saveDocument";
 export * from "./typographyOperations";
+export * from "./textStyleOperations";

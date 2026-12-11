@@ -73,7 +73,8 @@ function computeSnapshot(editor: Editor | null): TipTapSyncSnapshot {
   }
 
   // 2. Resolve text styles & marks with block-level and type-aware fallbacks
-  const textStyleAttrs = editor.getAttributes("textStyle") || {};
+  const inlineStyle = (editor.getAttributes("textStyle").style ||
+    {}) as StyleObject;
   const highlightAttrs = editor.getAttributes("highlight") || {};
   const highlightBg =
     ((highlightAttrs.style as StyleObject)?.backgroundColor as string) ||
@@ -97,20 +98,17 @@ function computeSnapshot(editor: Editor | null): TipTapSyncSnapshot {
         : "15px";
 
   const resolvedFontSize =
-    (textStyleAttrs.fontSize as string) ||
-    ((textStyleAttrs.style as StyleObject)?.fontSize as string) ||
+    (inlineStyle.fontSize as string) ||
     (nodeStyle.fontSize as string) ||
     defaultFontSize;
 
   const resolvedFontFamily =
-    (textStyleAttrs.fontFamily as string) ||
-    ((textStyleAttrs.style as StyleObject)?.fontFamily as string) ||
+    (inlineStyle.fontFamily as string) ||
     (nodeStyle.fontFamily as string) ||
     undefined;
 
   const resolvedFontWeight =
-    (textStyleAttrs.fontWeight as string) ||
-    ((textStyleAttrs.style as StyleObject)?.fontWeight as string) ||
+    (inlineStyle.fontWeight as string) ||
     (nodeStyle.fontWeight as string) ||
     (activeType === "heading" ? "700" : undefined);
 
@@ -118,21 +116,21 @@ function computeSnapshot(editor: Editor | null): TipTapSyncSnapshot {
     fontFamily: resolvedFontFamily,
     fontSize: resolvedFontSize,
     fontWeight: resolvedFontWeight,
-    color: textStyleAttrs.color || (nodeStyle.color as string) || undefined,
+    color: (inlineStyle.color as string) || (nodeStyle.color as string) || undefined,
     backgroundColor:
       highlightBg ||
-      textStyleAttrs.backgroundColor ||
+      (inlineStyle.backgroundColor as string) ||
       (nodeStyle.backgroundColor as string) ||
       undefined,
     ...nodeStyle,
-    ...((textStyleAttrs.style as StyleObject) || {}),
+    ...inlineStyle,
     ...(resolvedFontSize ? { fontSize: resolvedFontSize } : {}),
     ...(resolvedFontFamily ? { fontFamily: resolvedFontFamily } : {}),
   };
 
   const isBold =
-    String(textStyle.fontWeight || textStyleAttrs.fontWeight) === "700" ||
-    Number(textStyle.fontWeight || textStyleAttrs.fontWeight) >= 700 ||
+    String(textStyle.fontWeight) === "700" ||
+    Number(textStyle.fontWeight) >= 700 ||
     editor.isActive("bold");
 
   const isItalic = editor.isActive("italic");
@@ -272,21 +270,12 @@ export function useTipTapSync(editor: Editor | null) {
     (stylePatch: StyleObject, refocusEditor = false) => {
       if (!editor || editor.isDestroyed) return;
 
-      const currentAttrs = editor.getAttributes("textStyle") || {};
-      const currentStyle = (currentAttrs.style as StyleObject) || {};
-      const mergedStyle = { ...currentStyle, ...stylePatch };
-
       const chain = editor.chain();
       if (refocusEditor) {
         chain.focus();
       }
 
-      chain
-        .setMark("textStyle", {
-          ...stylePatch,
-          style: mergedStyle,
-        })
-        .run();
+      chain.updateTextStyle(stylePatch).run();
 
       if (editor.state.selection.empty) {
         updateBlockStyleLive(stylePatch);

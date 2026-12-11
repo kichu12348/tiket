@@ -4,12 +4,13 @@
   "workspaces": [
     "tiket-backend",
     "tiket-frontend",
+    "packages/*",
     "worker"
   ],
   "scripts": {
     "typecheck": "bun --filter '*' typecheck",
     "lint": "bunx --bun eslint .",
-    "test": "FORCE_COLOR=1 bun --filter tiket-backend test && FORCE_COLOR=1 bun --filter tiket-frontend test && FORCE_COLOR=1 bun --filter worker test",
+    "test": "FORCE_COLOR=1 bun --filter @tiket/email-compiler test && FORCE_COLOR=1 bun --filter tiket-backend test && FORCE_COLOR=1 bun --filter tiket-frontend test && FORCE_COLOR=1 bun --filter worker test",
     "check": "bun run typecheck && bun run lint && bun run test",
     "db:push": "bun --filter tiket-backend db:push",
     "db:generate": "bun --filter tiket-backend db:generate",

@@ -5,6 +5,7 @@ import {
   getInnermostBlock,
   getActiveContainerInfo,
   getActiveButtonInfo,
+  getActiveTextStyle,
   normalizeDimension,
 } from "../functions";
 
@@ -61,12 +62,11 @@ export function useInspectorAttributes(
   }
 
   // Active Text Styles
+  const activeTextStyle = getActiveTextStyle(editor);
   const currentFontFamily =
-    (editor.getAttributes("textStyle").fontFamily as string) || "__default__";
-  const currentFontWeight =
-    (editor.getAttributes("textStyle").fontWeight as string) || "400";
-  const currentTextColor =
-    (editor.getAttributes("textStyle").color as string) || "#111827";
+    (activeTextStyle.fontFamily as string) || "__default__";
+  const currentFontWeight = (activeTextStyle.fontWeight as string) || "400";
+  const currentTextColor = (activeTextStyle.color as string) || "#111827";
   const currentHighlightColor =
     (editor.getAttributes("highlight").style?.backgroundColor as string) ||
     (editor.getAttributes("highlight").color as string) ||

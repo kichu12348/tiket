@@ -21,7 +21,11 @@ export default defineConfig([
     "tiket-backend/tests/**",
   ]),
   {
-    files: ["tiket-backend/src/**/*.ts", "tiket-frontend/**/*.{ts,tsx}"],
+    files: [
+      "tiket-backend/src/**/*.ts",
+      "tiket-frontend/**/*.{ts,tsx}",
+      "packages/*/src/**/*.ts",
+    ],
     languageOptions: {
       parser: tseslint.parser,
     },

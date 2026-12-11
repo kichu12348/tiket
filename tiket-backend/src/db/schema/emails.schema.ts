@@ -15,62 +15,13 @@ import {
 } from "./enums.schema";
 import { users } from "./users.schema";
 import { events } from "./events.schema";
+import type { EmailDocumentJSON } from "@tiket/email-compiler";
 
-export type StyleObject = Record<string, string | number | null | undefined>;
-
-export interface EmailNodeJSON {
-  type:
-    | "doc"
-    | "paragraph"
-    | "heading"
-    | "blockquote"
-    | "bulletList"
-    | "orderedList"
-    | "listItem"
-    | "containerBlock"
-    | "buttonBlock"
-    | "imageBlock"
-    | "variable"
-    | "text"
-    | "hardBreak";
-  attrs?: {
-    style?: StyleObject;
-    level?: 1 | 2 | 3;
-    href?: string;
-    src?: string;
-    alt?: string;
-    alignment?: "left" | "center" | "right" | "justify";
-    key?: string;
-    label?: string;
-    [key: string]: unknown;
-  };
-  marks?: Array<{
-    type:
-      | "textStyle"
-      | "link"
-      | "italic"
-      | "underline"
-      | "bold"
-      | "strike"
-      | "code"
-      | "highlight";
-    attrs?: {
-      style?: StyleObject;
-      href?: string;
-      target?: string;
-      color?: string;
-      [key: string]: unknown;
-    };
-  }>;
-  content?: EmailNodeJSON[];
-  text?: string;
-}
-
-export interface EmailDocumentJSON {
-  version: 1;
-  canvasStyle?: StyleObject;
-  doc: EmailNodeJSON;
-}
+export type {
+  EmailDocumentJSON,
+  EmailNodeJSON,
+  StyleObject,
+} from "@tiket/email-compiler";
 
 export const emailTemplates = pgTable("email_templates", {
   id: uuid("id").primaryKey().$defaultFn(uuidv7),

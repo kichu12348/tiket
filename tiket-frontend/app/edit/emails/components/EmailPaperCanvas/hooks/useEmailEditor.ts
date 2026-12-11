@@ -2,7 +2,6 @@ import { useState, useEffect } from "react";
 import { useEditor } from "@tiptap/react";
 import type { Editor } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
-import { TextStyle, Color, FontFamily } from "@tiptap/extension-text-style";
 import { Underline } from "@tiptap/extension-underline";
 import { Placeholder } from "@tiptap/extension-placeholder";
 
@@ -25,7 +24,7 @@ import {
   CustomHighlightExtension,
   ImageBlockExtension,
   ButtonBlockExtension,
-  CustomTextStyleExtension,
+  UnifiedTextStyle,
   VariableNodeExtension,
 } from "../extensions";
 
@@ -53,9 +52,7 @@ export function useEmailEditor(template: EmailTemplate): {
       StyledBulletList,
       StyledOrderedList,
       StyledListItem,
-      TextStyle,
-      Color,
-      FontFamily,
+      UnifiedTextStyle,
       CustomHighlightExtension.configure({ multicolor: true }),
       Underline,
       CustomLinkExtension.configure({
@@ -65,7 +62,6 @@ export function useEmailEditor(template: EmailTemplate): {
       ContainerBlockExtension,
       ImageBlockExtension,
       ButtonBlockExtension,
-      CustomTextStyleExtension,
       VariableNodeExtension,
       Placeholder.configure({
         placeholder:
@@ -92,7 +88,9 @@ export function useEmailEditor(template: EmailTemplate): {
       "doc" in template.body
         ? normalizeEmailDocumentDoc(template.body.doc)
         : typeof template.body === "string"
-          ? EmailModelSerializer.deserializeHtmlToJson(template.body)
+          ? normalizeEmailDocumentDoc(
+              EmailModelSerializer.deserializeHtmlToJson(template.body),
+            )
           : createDefaultEmailDocument().doc,
     immediatelyRender: false,
     onTransaction: () => {
@@ -110,8 +108,8 @@ export function useEmailEditor(template: EmailTemplate): {
           editor.getJSON() as unknown as EmailDocumentNode,
         );
         if (currentSerialized !== template.body) {
-          const deserialized = EmailModelSerializer.deserializeHtmlToJson(
-            template.body,
+          const deserialized = normalizeEmailDocumentDoc(
+            EmailModelSerializer.deserializeHtmlToJson(template.body),
           );
           editor.commands.setContent(deserialized);
         }

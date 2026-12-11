@@ -5,8 +5,8 @@ import {
   compileEmailJsonToHtml,
   normalizeEmailDocumentDoc,
   normalizeEmailDocument,
-} from "../emailJsonCompiler";
-import type { EmailDocumentJSON, StyleObject } from "@/types/email";
+} from "../src";
+import type { EmailDocumentJSON, StyleObject } from "../src";
 
 describe("emailJsonCompiler", () => {
   describe("styleObjectToCss", () => {

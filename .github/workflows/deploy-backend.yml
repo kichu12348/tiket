@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - 'tiket-backend/**'
+      - 'packages/**'
+      - 'package.json'
+      - 'bun.lock'
       - '.github/workflows/deploy-backend.yml'
 
 env:
@@ -35,7 +38,7 @@ jobs:
       - name: Build and push compiled Distroless image
         uses: docker/build-push-action@v6
         with:
-          context: ./tiket-backend
+          context: .
           file: ./tiket-backend/Dockerfile
           platforms: linux/amd64
           push: true
