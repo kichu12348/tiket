@@ -131,6 +131,18 @@
   gap: 1.75rem;
 }
 
+@media screen and (min-width: 960px) {
+  .rightColumn {
+    padding: 0 2rem;
+  }
+}
+
+@media screen and (min-width: 1024px) {
+  .rightColumn {
+    padding: 0 5rem;
+  }
+}
+
 .headerSection {
   display: flex;
   flex-direction: column;
