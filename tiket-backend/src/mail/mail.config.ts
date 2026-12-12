@@ -25,12 +25,12 @@ export default defineMailConfig({
       // the router marks this provider full until the next window anyway.
       limits: [{ max: 300, per: "day", timeZone: "Asia/Kolkata" }],
     }),
-    senderNet({
-      id: "sender-free",
-      adapter: "fetch",
-      apiKey: process.env.SENDER_API_KEY ?? "",
-      from,
-      limits: [{ max: 15_000, per: "month", timeZone: "UTC" }],
-    }),
+    // senderNet({
+    //   id: "sender-free",
+    //   adapter: "fetch",
+    //   apiKey: process.env.SENDER_API_KEY ?? "",
+    //   from,
+    //   limits: [{ max: 15_000, per: "month", timeZone: "UTC" }],
+    // }),
   ],
 });
