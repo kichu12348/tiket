@@ -375,6 +375,28 @@ export function interpolateString(
 }
 
 /**
+ * Passed as `variablesMap` to compile a reusable template: it is empty, so
+ * every `{{token}}` stays in the output, and compileNodeToHtml recognises it by
+ * identity to mark tokens that start a URL attribute as `{{token|url}}`.
+ */
+const PRESERVE_TOKENS: Record<string, string> = Object.freeze({});
+
+/**
+ * Interpolates a value used as an `href` or `src`. When tokens are preserved,
+ * a token at the start of the value becomes `{{token|url}}` so the renderer can
+ * check the scheme of the value that replaces it.
+ */
+function interpolateUrl(
+  raw: string,
+  variablesMap?: Record<string, string>,
+): string {
+  if (variablesMap !== PRESERVE_TOKENS) {
+    return interpolateString(raw, variablesMap);
+  }
+  return raw.replace(/^(\s*)\{\{\s*([^}|]+?)\s*\}\}/, "$1{{$2|url}}");
+}
+
+/**
  * Flattens either an InterpolationData structure or a flat record into a unified variablesMap.
  */
 export function flattenInterpolationData(
@@ -483,9 +505,11 @@ function compileNodeToHtml(
       let text = node.text || "";
       if (text.includes("ticket.qrCodeUrl")) {
         const qrUrl =
-          variablesMap?.["ticket.qrCodeUrl"] ||
-          variablesMap?.["{{ticket.qrCodeUrl}}"] ||
-          "https://quickchart.io/qr?text=TKT-884920-XYZ";
+          variablesMap === PRESERVE_TOKENS
+            ? "{{ticket.qrCodeUrl|url}}"
+            : variablesMap?.["ticket.qrCodeUrl"] ||
+              variablesMap?.["{{ticket.qrCodeUrl}}"] ||
+              "https://quickchart.io/qr?text=TKT-884920-XYZ";
         text = text.replace(
           /\{\{\s*ticket\.qrCodeUrl\s*\}\}/g,
           `<img src="${qrUrl}" alt="Ticket QR Code" width="160" height="160" style="display:block;margin:12px auto;border-radius:8px;border:1px solid #e5e7eb;" />`,
@@ -506,7 +530,7 @@ function compileNodeToHtml(
             case "link": {
               const rawHref =
                 typeof mark.attrs?.href === "string" ? mark.attrs.href : "#";
-              const href = interpolateString(rawHref, variablesMap);
+              const href = interpolateUrl(rawHref, variablesMap);
               const target =
                 typeof mark.attrs?.target === "string"
                   ? mark.attrs.target
@@ -657,7 +681,7 @@ function compileNodeToHtml(
     case "buttonBlock": {
       const align = (node.attrs?.alignment as string) || "center";
       const rawHref = (node.attrs?.href as string) || "{{event.infoUrl}}";
-      const resolvedHref = interpolateString(rawHref, variablesMap);
+      const resolvedHref = interpolateUrl(rawHref, variablesMap);
       const nodeStyle = { ...extractStyleObject(node.attrs?.style) };
       const mt = (nodeStyle.marginTop as string) || "16px";
       const mb = (nodeStyle.marginBottom as string) || "16px";
@@ -683,12 +707,10 @@ function compileNodeToHtml(
     case "imageBlock": {
       const align = (node.attrs?.alignment as string) || "center";
       const rawSrc = (node.attrs?.src as string) || "";
-      const resolvedSrc = interpolateString(rawSrc, variablesMap);
+      const resolvedSrc = interpolateUrl(rawSrc, variablesMap);
       const alt = (node.attrs?.alt as string) || "";
       const rawHref = (node.attrs?.href as string) || "";
-      const resolvedHref = rawHref
-        ? interpolateString(rawHref, variablesMap)
-        : "";
+      const resolvedHref = rawHref ? interpolateUrl(rawHref, variablesMap) : "";
       const nodeStyle = extractStyleObject(node.attrs?.style);
       const imgStyle = styleObjectToCss({
         maxWidth: "100%",
@@ -743,8 +765,24 @@ export function compileEmailJsonToHtml(
   data?: InterpolationData | Record<string, string>,
 ): string {
   if (!document || !document.doc) return "";
+  return compileDocument(document, flattenInterpolationData(data));
+}
 
-  const variablesMap = flattenInterpolationData(data);
+/**
+ * Compiles a document to HTML but leaves every `{{token}}` in place, so the
+ * result can be stored once and filled in per recipient later.
+ */
+export function compileEmailJsonToTemplateHtml(
+  document: EmailDocumentJSON,
+): string {
+  if (!document || !document.doc) return "";
+  return compileDocument(document, PRESERVE_TOKENS);
+}
+
+function compileDocument(
+  document: EmailDocumentJSON,
+  variablesMap: Record<string, string>,
+): string {
   const normalizedDoc = normalizeEmailDocument(document);
 
   const canvasStyle = normalizedDoc.canvasStyle || {};

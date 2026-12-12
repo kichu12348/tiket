@@ -34,6 +34,7 @@ import {
 } from "@/validators/email.validator";
 import type { SmtpMailPayload } from "@/types/commerce";
 import { createDefaultEmailDocument } from "@/utils/emailJsonCompiler";
+import { attachLogBodies } from "@/utils/emailLogBodies";
 
 function normalizeTemplateBody(body: unknown): EmailDocumentJSON {
   if (body && typeof body === "object" && "doc" in body && "version" in body) {
@@ -106,8 +107,15 @@ export function useEmailManagement() {
 
         if (Array.isArray(logData)) {
           setLogsAndAnalytics(logData, null);
-        } else if (logData && typeof logData === "object" && "logs" in logData) {
-          setLogsAndAnalytics(logData.logs, logData.analytics || null);
+        } else if (
+          logData &&
+          typeof logData === "object" &&
+          "logs" in logData
+        ) {
+          setLogsAndAnalytics(
+            attachLogBodies(logData.logs, logData.bodies),
+            logData.analytics || null,
+          );
         } else {
           setLogsAndAnalytics([], null);
         }
@@ -194,10 +202,7 @@ export function useEmailManagement() {
       fields: Partial<EmailTemplate>,
     ) => {
       // If updating only isActive, send lean partial payload
-      if (
-        Object.keys(fields).length === 1 &&
-        fields.isActive !== undefined
-      ) {
+      if (Object.keys(fields).length === 1 && fields.isActive !== undefined) {
         try {
           setSaving(true);
           await updateEmailTemplate(eventId, templateId, {
@@ -222,7 +227,8 @@ export function useEmailManagement() {
         name: fields.name || existing?.name || "Template",
         subject: fields.subject ?? existing?.subject ?? "",
         body: fields.body || existing?.body || createDefaultEmailDocument(),
-        isActive: fields.isActive !== undefined ? fields.isActive : existing?.isActive,
+        isActive:
+          fields.isActive !== undefined ? fields.isActive : existing?.isActive,
       });
 
       if (!validation.success) {
@@ -275,9 +281,7 @@ export function useEmailManagement() {
           `Template marked as ${normalized.isActive ? "active" : "inactive"}!`,
         );
       } catch (err: unknown) {
-        toast.error(
-          getErrorMessage(err) || "Failed to update template status",
-        );
+        toast.error(getErrorMessage(err) || "Failed to update template status");
       }
     },
     [updateTemplateLocally],
@@ -335,12 +339,7 @@ export function useEmailManagement() {
         setSaving(false);
       }
     },
-    [
-      setSaving,
-      setTemplates,
-      setSelectedTemplateId,
-      setLoadedTemplate,
-    ],
+    [setSaving, setTemplates, setSelectedTemplateId, setLoadedTemplate],
   );
 
   const deleteTemplate = useCallback(
@@ -368,13 +367,7 @@ export function useEmailManagement() {
         setSaving(false);
       }
     },
-    [
-      setSaving,
-      setTemplates,
-      setSelectedTemplateId,
-      setActiveType,
-      markClean,
-    ],
+    [setSaving, setTemplates, setSelectedTemplateId, setActiveType, markClean],
   );
 
   const refetchLogs = useCallback(
@@ -385,7 +378,10 @@ export function useEmailManagement() {
         if (Array.isArray(res)) {
           setLogsAndAnalytics(res, null);
         } else if (res && typeof res === "object" && "logs" in res) {
-          setLogsAndAnalytics(res.logs, res.analytics || null);
+          setLogsAndAnalytics(
+            attachLogBodies(res.logs, res.bodies),
+            res.analytics || null,
+          );
         }
       } catch (err: unknown) {
         toast.error(getErrorMessage(err) || "Failed to refresh email logs");
@@ -443,7 +439,10 @@ export function useEmailManagement() {
       try {
         const updated = await resendEmailLog(eventId, logId);
         const { logs, analytics } = useEmailStore.getState();
-        const updatedLogs = logs.map((l) => (l.id === updated.id ? updated : l));
+        const updatedLogs = logs.map((l) =>
+          // The resend answer has no `body`, so the one already loaded is kept.
+          l.id === updated.id ? { ...l, ...updated } : l,
+        );
         setLogsAndAnalytics(updatedLogs, analytics);
         toast.success(
           `Email resent successfully to ${updated.recipientEmail}!`,

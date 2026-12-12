@@ -121,7 +121,7 @@ const isThemeLine = (line: string): boolean => /"theme"\s+jsonb/.test(line);
  * they are excluded from the comparison on both sides.
  */
 const isAddedAfterBaselineLine = (line: string): boolean =>
-  /"(show_creator_as_host|is_public|display_title|gateway_fee_bps|next_reconcile_at|reconcile_attempts|version|profile|sessions)"/.test(
+  /"(show_creator_as_host|is_public|display_title|gateway_fee_bps|next_reconcile_at|reconcile_attempts|version|profile|sessions|config|encrypted_config|rendered_body|body_id|vars|provider_id|priority|run_after|attempts)"/.test(
     line,
   );
 
@@ -136,6 +136,8 @@ const isAddedAfterBaselineStatement = (statement: string): boolean =>
   statement.includes("event_host_invitations") ||
   statement.includes("domain_events") ||
   statement.includes('INDEX "order_next_reconcile"') ||
+  statement.includes("email_bodies") ||
+  statement.includes('INDEX "delivery_jobs_ready_idx"') ||
   statement.includes('CREATE TABLE "order_items"') ||
   statement.includes('CREATE TYPE "public"."field_type"');
 

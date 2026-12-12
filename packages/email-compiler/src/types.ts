@@ -42,3 +42,14 @@ export interface EmailDocumentJSON {
   canvasStyle?: StyleObject;
   doc: EmailNodeJSON;
 }
+
+/**
+ * An email body compiled once, with `{{token}}` placeholders still in `html`.
+ * `variables` lists the token names, so a sender knows which values to supply
+ * without parsing `html`. A token written `{{name|url}}` sits at the start of
+ * an `href` or `src`; its value must be an http, https or mailto URL.
+ */
+export interface CompiledEmail {
+  html: string;
+  variables: string[];
+}

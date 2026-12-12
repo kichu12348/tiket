@@ -1,10 +1,12 @@
-import { beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { renderCompiled, type CompiledEmail } from "@tiket/email-compiler";
 import { enqueueOrderEmail } from "../src/services/notifications.service";
 import {
   compileEmailJsonToHtml,
   DEFAULT_TEMPLATES,
   interpolateTemplate,
 } from "../src/utils/emailService";
+import { emailBodies } from "../src/db/schema";
 import type { Transaction } from "../src/db/types";
 
 const ORIGIN = "https://tiket.test";
@@ -13,12 +15,18 @@ const PASS_URL = `${ORIGIN}/passes/tkt-1`;
 
 interface Job {
   key: string;
-  payload: { subject: string; body: string; templateType: string };
+  payload: {
+    subject: string;
+    bodyId: string;
+    vars: Record<string, string>;
+    templateType: string;
+  };
 }
 
 /** Each `where` call resolves to the next queued result, in query order. */
 function fakeTx(results: unknown[][]) {
   const queue = [...results];
+  const bodies = new Map<string, CompiledEmail>();
   let job: Job | null = null;
   const tx = {
     select: () => ({
@@ -30,14 +38,32 @@ function fakeTx(results: unknown[][]) {
         return builder;
       },
     }),
-    insert: () => ({
-      values: (value: Job) => {
-        job = value;
+    insert: (table: unknown) => ({
+      values: (value: Job | { hash: string; content: CompiledEmail }) => {
+        if (table === emailBodies) {
+          const body = value as { hash: string; content: CompiledEmail };
+          const id = `body-${bodies.size + 1}`;
+          bodies.set(id, body.content);
+          return {
+            onConflictDoNothing: () => ({
+              returning: () => Promise.resolve([{ id }]),
+            }),
+          };
+        }
+        job = value as Job;
         return { onConflictDoNothing: () => Promise.resolve() };
       },
     }),
+    update: () => ({ set: () => ({ where: () => Promise.resolve() }) }),
   } as unknown as Transaction;
-  return { tx, getJob: () => job };
+  /** The email the job would send: its stored body with its values filled in. */
+  const sentHtml = () => {
+    const queued = job;
+    const body = queued ? bodies.get(queued.payload.bodyId) : undefined;
+    if (!queued || !body) throw new Error("no job was queued");
+    return renderCompiled(body, queued.payload.vars);
+  };
+  return { tx, getJob: () => job, sentHtml };
 }
 
 const eventRow = {
@@ -75,8 +101,14 @@ function countOf(haystack: string, needle: string) {
 }
 
 describe("{{event.infoUrl}} in emails", () => {
+  const previousFrontendUrl = process.env.FRONTEND_URL;
   beforeAll(() => {
     process.env.FRONTEND_URL = ORIGIN;
+  });
+  // Left set, it makes the realtime origin checks in other test files answer 403.
+  afterAll(() => {
+    if (previousFrontendUrl === undefined) delete process.env.FRONTEND_URL;
+    else process.env.FRONTEND_URL = previousFrontendUrl;
   });
 
   test("the default confirmation button links to the registration page", () => {
@@ -124,9 +156,9 @@ describe("{{event.infoUrl}} in emails", () => {
   });
 
   test("the confirmation email uses the registration page by default", async () => {
-    const { tx, getJob } = fakeTx(orderQueries([]));
+    const { tx, sentHtml } = fakeTx(orderQueries([]));
     await enqueueOrderEmail(tx, "order-1", "confirmation");
-    const body = getJob()!.payload.body;
+    const body = sentHtml();
     expect(body).toContain(INFO_URL);
     expect(body).not.toContain("/passes/");
   });
@@ -139,18 +171,18 @@ describe("{{event.infoUrl}} in emails", () => {
       subject: "Hi {{attendee.name}}",
       body: '<p><a href="{{event.passUrl}}">Your pass</a></p>',
     };
-    const { tx, getJob } = fakeTx(orderQueries([saved]));
+    const { tx, sentHtml } = fakeTx(orderQueries([saved]));
     await enqueueOrderEmail(tx, "order-1", "confirmation");
-    const body = getJob()!.payload.body;
+    const body = sentHtml();
     expect(body).toContain(PASS_URL);
     expect(body).not.toContain(INFO_URL);
   });
 
   for (const kind of ["pending", "declined"] as const) {
     test(`the ${kind} email links to the registration page once`, async () => {
-      const { tx, getJob } = fakeTx(orderQueries([]));
+      const { tx, sentHtml } = fakeTx(orderQueries([]));
       await enqueueOrderEmail(tx, "order-1", kind);
-      const body = getJob()!.payload.body;
+      const body = sentHtml();
       expect(countOf(body, INFO_URL)).toBe(1);
       expect(body).not.toContain("/passes/");
     });

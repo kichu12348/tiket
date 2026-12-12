@@ -878,7 +878,6 @@ integration("commerce against PostgreSQL", () => {
   });
   test("custom SMTP configuration validates and returns no secrets", async () => {
     const f = await fixture();
-    process.env.CREDENTIAL_ENCRYPTION_KEY = "ab".repeat(32);
     const url = `/api/connections/events/${f.event.id}/mail`;
     const response = await app.inject({
       method: "PUT",

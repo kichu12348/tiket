@@ -47,7 +47,9 @@ const emailLogObj = {
     recipientEmail: { type: "string" },
     recipientName: { type: ["string", "null"] },
     subject: { type: "string" },
-    renderedBody: { type: ["string", "null"] },
+    bodyId: { type: ["string", "null"] },
+    vars: { type: "object", additionalProperties: { type: "string" } },
+    providerId: { type: ["string", "null"] },
     status: { type: "string" },
     errorMessage: { type: ["string", "null"] },
     openedAt: { type: ["string", "null"] },
@@ -55,6 +57,15 @@ const emailLogObj = {
     resentCount: { type: "number" },
     lastResentAt: { type: ["string", "null"] },
     sentAt: { type: "string" },
+  },
+};
+
+/** A compiled body: HTML with its {{tokens}} still in place, and the token names. */
+const compiledEmailObj = {
+  type: "object",
+  properties: {
+    html: { type: "string" },
+    variables: { type: "array", items: { type: "string" } },
   },
 };
 
@@ -398,6 +409,10 @@ export const getEmailLogsSchema = {
                 items: emailLogObj,
               },
               analytics: emailAnalyticsObj,
+              bodies: {
+                type: "object",
+                additionalProperties: compiledEmailObj,
+              },
             },
           },
           {
@@ -428,6 +443,7 @@ export const resendEmailLogSchema = {
       401: errorResponseSchema,
       403: errorResponseSchema,
       404: errorResponseSchema,
+      409: errorResponseSchema,
       500: errorResponseSchema,
     },
   },

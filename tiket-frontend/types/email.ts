@@ -1,4 +1,5 @@
 import type {
+  CompiledEmail,
   EmailDocumentJSON,
   EmailDocumentMark,
   EmailNodeJSON,
@@ -6,6 +7,7 @@ import type {
 } from "@tiket/email-compiler";
 
 export type {
+  CompiledEmail,
   EmailDocumentJSON,
   EmailDocumentMark,
   EmailNodeJSON,
@@ -81,7 +83,12 @@ export interface EmailLogItem {
   recipientEmail: string;
   recipientName: string | null;
   subject: string;
-  renderedBody?: string | null;
+  /** The email is `body` with `vars` filled in. */
+  bodyId?: string | null;
+  vars?: Record<string, string>;
+  /** Added on the client from the response's `bodies`, so logs that share a body share one copy. */
+  body?: CompiledEmail | null;
+  providerId?: string | null;
   status: "sent" | "failed" | "queued";
   errorMessage: string | null;
   openedAt?: string | null;
@@ -139,4 +146,6 @@ export interface EmailAnalytics {
 export interface EmailLogsResponse {
   logs: EmailLogItem[];
   analytics: EmailAnalytics;
+  /** Compiled bodies by id, for the logs above. */
+  bodies?: Record<string, CompiledEmail>;
 }

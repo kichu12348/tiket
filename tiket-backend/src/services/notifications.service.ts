@@ -1,5 +1,6 @@
 import db from "@db";
 import {
+  DELIVERY_PRIORITY,
   deliveryJobs,
   emailLogs,
   emailTemplates,
@@ -11,18 +12,24 @@ import {
   formResponses,
   users,
 } from "@db/schema";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
+import { compileHtmlBody, renderCompiled } from "@tiket/email-compiler";
 import type { Transaction } from "../db/types";
-import { deliverMail } from "./mail.service";
-import { sanitizeEmailHtml } from "../utils/html";
+import { deliveryFailureMessage, sendMail } from "./mail.service";
+import {
+  compileTemplateBody,
+  ensureTemplateBody,
+  getBody,
+  pickVariables,
+  storeCompiledBody,
+  type StoredBody,
+} from "./email-body.service";
 import { v7 as uuidv7 } from "uuid";
 import {
   DEFAULT_TEMPLATES,
   interpolateTemplate,
-  compileEmailJsonToHtml,
   type InterpolationData,
 } from "../utils/emailService";
-import type { EmailDocumentJSON } from "@db/schema";
 import { formatResponseValue } from "../utils/response-values";
 import type { JobResult } from "./drain.service";
 
@@ -105,8 +112,49 @@ export async function enqueueOrderEmail(
     ? `https://quickchart.io/qr?text=${encodeURIComponent(qrCode)}&size=300&margin=1`
     : "";
 
+  let locationStr = "Venue";
+  if (data.event.locationType === "online") {
+    locationStr = "Online Stream";
+  } else if (
+    data.event.locationDetails &&
+    typeof data.event.locationDetails === "object" &&
+    "address" in data.event.locationDetails &&
+    typeof data.event.locationDetails.address === "string"
+  ) {
+    locationStr = data.event.locationDetails.address;
+  }
+
+  const interpolationData: InterpolationData = {
+    event: {
+      title: data.event.title,
+      startDate: data.event.startDate
+        ? new Date(data.event.startDate).toLocaleString()
+        : "",
+      endDate: data.event.endDate
+        ? new Date(data.event.endDate).toLocaleString()
+        : "",
+      location: locationStr,
+      url: `${origin}/${data.event.slug}`,
+      passUrl,
+      infoUrl,
+      organizerName: organizer?.name || "Organizer",
+    },
+    attendee: {
+      name: data.user.name,
+      email: data.user.email,
+      type: primaryTicket?.ticketTypeName || "Attendee",
+    },
+    ticket: {
+      id: primaryTicket?.id,
+      type: primaryTicket?.ticketTypeName || "Pass",
+      qrCode,
+      qrCodeUrl,
+    },
+    form: formMap,
+  };
+
   let subject: string;
-  let body: string;
+  let stored: StoredBody;
   let templateId: string | undefined = undefined;
 
   if (kind === "confirmation") {
@@ -124,79 +172,31 @@ export async function enqueueOrderEmail(
     const defaultConfirmation = DEFAULT_TEMPLATES.find(
       (t) => t.type === "confirmation",
     );
-    const template = activeTemplate || defaultConfirmation;
+    const fallbackHtml = "<p>Your registration is confirmed.</p>";
     templateId = activeTemplate?.id;
-
-    let locationStr = "Venue";
-    if (data.event.locationType === "online") {
-      locationStr = "Online Stream";
-    } else if (
-      data.event.locationDetails &&
-      typeof data.event.locationDetails === "object" &&
-      "address" in data.event.locationDetails &&
-      typeof data.event.locationDetails.address === "string"
-    ) {
-      locationStr = data.event.locationDetails.address;
-    }
-
-    const interpolationData: InterpolationData = {
-      event: {
-        title: data.event.title,
-        startDate: data.event.startDate
-          ? new Date(data.event.startDate).toLocaleString()
-          : "",
-        endDate: data.event.endDate
-          ? new Date(data.event.endDate).toLocaleString()
-          : "",
-        location: locationStr,
-        url: `${origin}/${data.event.slug}`,
-        passUrl,
-        infoUrl,
-        organizerName: organizer?.name || "Organizer",
-      },
-      attendee: {
-        name: data.user.name,
-        email: data.user.email,
-        type: primaryTicket?.ticketTypeName || "Attendee",
-      },
-      ticket: {
-        id: primaryTicket?.id,
-        type: primaryTicket?.ticketTypeName || "Pass",
-        qrCode,
-        qrCodeUrl,
-      },
-      form: formMap,
-    };
+    stored = activeTemplate
+      ? await ensureTemplateBody(tx, activeTemplate, fallbackHtml)
+      : await storeCompiledBody(
+          tx,
+          compileTemplateBody(defaultConfirmation?.body, fallbackHtml),
+        );
 
     const rawSubject =
-      template?.subject || `Registration confirmation: ${data.event.title}`;
-    let renderedBody = "";
-    if (
-      template?.body &&
-      typeof template.body === "object" &&
-      "doc" in (template.body as object)
-    ) {
-      renderedBody = compileEmailJsonToHtml(
-        template.body as EmailDocumentJSON,
-        interpolationData,
-      );
-    } else {
-      renderedBody = interpolateTemplate(
-        String(template?.body || "<p>Your registration is confirmed.</p>"),
-        interpolationData,
-      );
-    }
-
+      activeTemplate?.subject ||
+      defaultConfirmation?.subject ||
+      `Registration confirmation: ${data.event.title}`;
     subject = interpolateTemplate(rawSubject, interpolationData);
-    body = sanitizeEmailHtml(renderedBody);
   } else {
     const status =
       kind === "pending"
         ? "Your registration is awaiting organizer approval. This is not an entry pass."
         : "Your registration was declined. Any captured payment is being refunded.";
     subject = `Registration ${kind}: ${data.event.title}`;
-    body = sanitizeEmailHtml(
-      `<h2>${status}</h2><p>${data.event.title}</p><p><a href="${infoUrl}">View registration</a></p>`,
+    stored = await storeCompiledBody(
+      tx,
+      compileHtmlBody(
+        `<h2>${status}</h2><p>{{event.title}}</p><p><a href="{{event.infoUrl}}">View registration</a></p>`,
+      ),
     );
   }
 
@@ -205,11 +205,13 @@ export async function enqueueOrderEmail(
     .values({
       key: `order:${orderId}:${kind}`,
       eventId: data.event.id,
+      priority: DELIVERY_PRIORITY.transactional,
       payload: {
         recipientEmail: data.user.email,
         recipientName: data.user.name,
         subject,
-        body,
+        bodyId: stored.id,
+        vars: pickVariables(stored.content.variables, interpolationData),
         templateId,
         templateType: kind === "confirmation" ? "confirmation" : "custom",
       },
@@ -339,38 +341,25 @@ export async function enqueueCheckInEmail(
 
   const rawSubject =
     activeTemplate.subject || `Welcome to ${data.event.title}!`;
-  let renderedBody = "";
-  if (
-    activeTemplate.body &&
-    typeof activeTemplate.body === "object" &&
-    "doc" in (activeTemplate.body as object)
-  ) {
-    renderedBody = compileEmailJsonToHtml(
-      activeTemplate.body as EmailDocumentJSON,
-      interpolationData,
-    );
-  } else {
-    renderedBody = interpolateTemplate(
-      String(
-        activeTemplate.body || "<p>Welcome! You have been checked in.</p>",
-      ),
-      interpolationData,
-    );
-  }
-
+  const stored = await ensureTemplateBody(
+    tx,
+    activeTemplate,
+    "<p>Welcome! You have been checked in.</p>",
+  );
   const subject = interpolateTemplate(rawSubject, interpolationData);
-  const body = sanitizeEmailHtml(renderedBody);
 
   await tx
     .insert(deliveryJobs)
     .values({
       key: `checkin:${ticketId}`,
       eventId: data.event.id,
+      priority: DELIVERY_PRIORITY.transactional,
       payload: {
         recipientEmail: data.user.email,
         recipientName: data.user.name,
         subject,
-        body,
+        bodyId: stored.id,
+        vars: pickVariables(stored.content.variables, interpolationData),
         templateId: activeTemplate.id,
         templateType: activeTemplate.type || "checkin",
       },
@@ -379,12 +368,198 @@ export async function enqueueCheckInEmail(
 }
 
 export const DELIVERY_BATCH_SIZE = 50;
+/** After this many failed tries the job is marked failed. */
+export const MAX_DELIVERY_ATTEMPTS = 5;
+/** How long a job waits after every provider failed before it is tried again. */
+export const DELIVERY_RETRY_DELAY_MS = 15 * 60_000;
+
+type DeliveryJob = typeof deliveryJobs.$inferSelect;
+
+function trackingPixel(logId: string): string {
+  return `<img src="${process.env.CDN_URL || "http://localhost:3001"}/api/emails/track/${logId}.gif" width="1" height="1" alt="" style="display:none;width:1px;height:1px;" />`;
+}
+
+async function resolveTemplateType(job: DeliveryJob): Promise<string> {
+  if (job.payload.templateType) return job.payload.templateType;
+  if (job.payload.templateId) {
+    try {
+      const [template] = await db
+        .select({ type: emailTemplates.type })
+        .from(emailTemplates)
+        .where(eq(emailTemplates.id, job.payload.templateId));
+      if (template) return template.type;
+    } catch {
+      // fall back to custom
+    }
+  }
+  return "custom";
+}
+
+/** Marks a job failed and records it in the log the organizer sees. */
+async function failJob(
+  job: DeliveryJob,
+  logId: string,
+  templateType: string,
+  jobError: string,
+  logMessage: string,
+  bodyId: string | null = job.payload.bodyId,
+) {
+  await db.transaction(async (tx) => {
+    await tx
+      .update(deliveryJobs)
+      .set({ status: "failed", error: jobError, updatedAt: new Date() })
+      .where(eq(deliveryJobs.key, job.key));
+    await tx.insert(emailLogs).values({
+      id: logId,
+      eventId: job.eventId,
+      templateId: job.payload.templateId || null,
+      templateType,
+      recipientEmail: job.payload.recipientEmail,
+      recipientName: job.payload.recipientName || null,
+      subject: job.payload.subject,
+      bodyId,
+      vars: job.payload.vars,
+      status: "failed",
+      errorMessage: logMessage,
+    });
+  });
+}
+
+/** Sends one claimed job and records what happened to it. */
+async function deliverJob(job: DeliveryJob) {
+  const body = await getBody(db, job.payload.bodyId);
+  const logId = uuidv7();
+  const templateType = await resolveTemplateType(job);
+
+  if (!body) {
+    await failJob(
+      job,
+      logId,
+      templateType,
+      "The email body is missing.",
+      "The email body is missing.",
+      null,
+    );
+    return;
+  }
+
+  const html = renderCompiled(body, job.payload.vars);
+  const result = await sendMail(
+    {
+      recipientEmail: job.payload.recipientEmail,
+      recipientName: job.payload.recipientName,
+      subject: job.payload.subject,
+      body: `${html}${trackingPixel(logId)}`,
+    },
+    job.eventId,
+    job.key,
+  );
+  const { outcome } = result;
+
+  switch (outcome.kind) {
+    case "sent":
+      await db.transaction(async (tx) => {
+        await tx
+          .update(deliveryJobs)
+          .set({
+            status: "sent",
+            providerId: outcome.providerId,
+            error: null,
+            updatedAt: new Date(),
+          })
+          .where(eq(deliveryJobs.key, job.key));
+        await tx.insert(emailLogs).values({
+          id: logId,
+          eventId: job.eventId,
+          templateId: job.payload.templateId || null,
+          templateType,
+          recipientEmail: job.payload.recipientEmail,
+          recipientName: job.payload.recipientName || null,
+          subject: job.payload.subject,
+          bodyId: job.payload.bodyId,
+          vars: job.payload.vars,
+          providerId: outcome.providerId,
+          status: "sent",
+          errorMessage: null,
+        });
+      });
+      return;
+
+    case "deferred":
+      // Every provider is full. The cron sweep picks the job up once a window resets.
+      await db
+        .update(deliveryJobs)
+        .set({
+          status: "queued",
+          runAfter: outcome.runAfter,
+          error: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(deliveryJobs.key, job.key));
+      return;
+
+    case "retry": {
+      const attempts = job.attempts + 1;
+      if (attempts >= MAX_DELIVERY_ATTEMPTS) {
+        await failJob(
+          job,
+          logId,
+          templateType,
+          outcome.error,
+          deliveryFailureMessage(result),
+        );
+        return;
+      }
+      await db
+        .update(deliveryJobs)
+        .set({
+          status: "queued",
+          attempts,
+          runAfter: new Date(Date.now() + DELIVERY_RETRY_DELAY_MS),
+          error: outcome.error,
+          updatedAt: new Date(),
+        })
+        .where(eq(deliveryJobs.key, job.key));
+      return;
+    }
+
+    case "rejected":
+      await failJob(
+        job,
+        logId,
+        templateType,
+        outcome.error,
+        deliveryFailureMessage(result),
+      );
+      return;
+
+    case "uncertain":
+      // The message may have gone out. Never send it a second time automatically.
+      await db
+        .update(deliveryJobs)
+        .set({
+          status: "uncertain",
+          providerId: outcome.providerId,
+          error: outcome.error,
+          updatedAt: new Date(),
+        })
+        .where(eq(deliveryJobs.key, job.key));
+      return;
+  }
+}
 
 export async function processDeliveries(): Promise<JobResult> {
   const pending = await db
     .select()
     .from(deliveryJobs)
-    .where(eq(deliveryJobs.status, "queued"))
+    .where(
+      and(
+        eq(deliveryJobs.status, "queued"),
+        // The database clock, like the column default. The app server and the database may disagree by a few seconds.
+        lte(deliveryJobs.runAfter, sql`now()`),
+      ),
+    )
+    .orderBy(asc(deliveryJobs.priority), asc(deliveryJobs.runAfter))
     .limit(DELIVERY_BATCH_SIZE);
   for (const job of pending) {
     const [claim] = await db
@@ -396,53 +571,9 @@ export async function processDeliveries(): Promise<JobResult> {
       .returning();
     if (!claim) continue;
     try {
-      const logId = uuidv7();
-      const renderedBody = sanitizeEmailHtml(job.payload.body);
-      const trackingPixel = `<img src="${process.env.CDN_URL || "http://localhost:3001"}/api/emails/track/${logId}.gif" width="1" height="1" alt="" style="display:none;width:1px;height:1px;" />`;
-      const bodyWithPixel = `${renderedBody}${trackingPixel}`;
-
-      let templateType = job.payload.templateType;
-      if (!templateType && job.payload.templateId) {
-        try {
-          const [tpl] = await db
-            .select({ type: emailTemplates.type })
-            .from(emailTemplates)
-            .where(eq(emailTemplates.id, job.payload.templateId));
-          if (tpl) templateType = tpl.type;
-        } catch {
-          // fallback
-        }
-      }
-      templateType = templateType || "custom";
-
-      await deliverMail(
-        {
-          ...job.payload,
-          body: bodyWithPixel,
-        },
-        job.eventId,
-        job.key,
-      );
-      await db.transaction(async (tx) => {
-        await tx
-          .update(deliveryJobs)
-          .set({ status: "sent", updatedAt: new Date() })
-          .where(eq(deliveryJobs.key, job.key));
-        await tx.insert(emailLogs).values({
-          id: logId,
-          eventId: job.eventId,
-          templateId: job.payload.templateId || null,
-          templateType,
-          recipientEmail: job.payload.recipientEmail,
-          recipientName: job.payload.recipientName || null,
-          subject: job.payload.subject,
-          renderedBody,
-          status: "sent",
-          errorMessage: null,
-        });
-      });
+      await deliverJob(claim);
     } catch (error) {
-      // Delivery may have succeeded before a timeout. Do not automatically duplicate SMTP messages.
+      // Delivery may have succeeded before the failure. Do not automatically duplicate messages.
       await db
         .update(deliveryJobs)
         .set({

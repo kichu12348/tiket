@@ -1,5 +1,10 @@
-import { deliverMail } from "../services/mail.service";
-import { sanitizeEmailHtml } from "./html";
+import { deliveryFailureMessage, sendMail } from "../services/mail.service";
+import {
+  compileTemplateBody,
+  pickVariables,
+  storeCompiledBody,
+  storeTemplateBody,
+} from "../services/email-body.service";
 import db from "@db";
 import { emailLogs, emailTemplates, type EmailDocumentJSON } from "@db/schema";
 import { eq } from "drizzle-orm";
@@ -11,6 +16,7 @@ import {
   normalizeEmailDocumentDoc,
   flattenInterpolationData,
   interpolateString,
+  renderCompiled,
   type InterpolationData,
 } from "./emailJsonCompiler";
 
@@ -97,20 +103,12 @@ export async function sendEmail(options: SendEmailOptions) {
     options.data,
   );
 
-  let rawBodyHtml = "";
-  if (
-    typeof options.body === "object" &&
-    options.body !== null &&
-    "doc" in (options.body as object)
-  ) {
-    rawBodyHtml = compileEmailJsonToHtml(
-      options.body as EmailDocumentJSON,
-      options.data,
-    );
-  } else {
-    rawBodyHtml = interpolateTemplate(String(options.body), options.data);
-  }
-  const sanitizedBody = sanitizeEmailHtml(rawBodyHtml);
+  const stored = await storeCompiledBody(
+    db,
+    compileTemplateBody(options.body, ""),
+  );
+  const vars = pickVariables(stored.content.variables, options.data);
+  const renderedBody = renderCompiled(stored.content, vars);
 
   let templateType = options.templateType;
   if (!templateType && options.templateId) {
@@ -129,17 +127,21 @@ export async function sendEmail(options: SendEmailOptions) {
   templateType = templateType || "custom";
 
   const trackingPixel = `<img src="${process.env.CDN_URL || "http://localhost:3001"}/api/emails/track/${logId}.gif" width="1" height="1" alt="" style="display:none;width:1px;height:1px;" />`;
-  const bodyWithPixel = `${sanitizedBody}${trackingPixel}`;
+  const bodyWithPixel = `${renderedBody}${trackingPixel}`;
 
   try {
-    await deliverMail(
+    const result = await sendMail(
       {
-        ...options,
+        recipientEmail: options.recipientEmail,
+        recipientName: options.recipientName,
         subject: interpolatedSubject,
         body: bodyWithPixel,
       },
       options.eventId,
     );
+    if (result.outcome.kind !== "sent") {
+      throw new Error(deliveryFailureMessage(result));
+    }
     // Save record to email_logs
     const [log] = await db
       .insert(emailLogs)
@@ -151,7 +153,9 @@ export async function sendEmail(options: SendEmailOptions) {
         recipientEmail: options.recipientEmail,
         recipientName: options.recipientName || null,
         subject: interpolatedSubject,
-        renderedBody: sanitizedBody,
+        bodyId: stored.id,
+        vars,
+        providerId: result.outcome.providerId,
         status: "sent",
         errorMessage: null,
       })
@@ -169,7 +173,8 @@ export async function sendEmail(options: SendEmailOptions) {
         recipientEmail: options.recipientEmail,
         recipientName: options.recipientName || null,
         subject: interpolatedSubject,
-        renderedBody: sanitizedBody,
+        bodyId: stored.id,
+        vars,
         status: "failed",
         errorMessage:
           (error instanceof Error ? error.message : "Email delivery failed") ||
@@ -754,16 +759,19 @@ export async function seedDefaultTemplatesForEvent(
 
   const existingTypes = new Set(existing.map((t) => t.type));
 
-  const toInsert = DEFAULT_TEMPLATES.filter(
-    (tpl) => !existingTypes.has(tpl.type),
-  ).map((tpl) => ({
-    eventId,
-    name: tpl.name,
-    type: tpl.type,
-    subject: tpl.subject,
-    body: tpl.body,
-    isActive: true,
-  }));
+  const toInsert = [];
+  for (const tpl of DEFAULT_TEMPLATES) {
+    if (existingTypes.has(tpl.type)) continue;
+    toInsert.push({
+      eventId,
+      name: tpl.name,
+      type: tpl.type,
+      subject: tpl.subject,
+      body: tpl.body,
+      bodyId: await storeTemplateBody(db, tpl.body),
+      isActive: true,
+    });
+  }
 
   if (toInsert.length > 0) {
     await db.insert(emailTemplates).values(toInsert);
@@ -787,6 +795,7 @@ export async function seedDefaultTemplatesForEvent(
             name: defaultMatch.name,
             subject: defaultMatch.subject,
             body: defaultMatch.body,
+            bodyId: await storeTemplateBody(db, defaultMatch.body),
             updatedAt: new Date(),
           })
           .where(eq(emailTemplates.id, existingTpl.id));

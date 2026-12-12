@@ -13,20 +13,32 @@ import {
   formResponses,
   ticketTypes,
   deliveryJobs,
+  emailBodies,
+  DELIVERY_PRIORITY,
 } from "@db/schema";
-import { eq, and, desc, sql } from "drizzle-orm";
+import { eq, and, desc, sql, inArray } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
+import { renderCompiled } from "@tiket/email-compiler";
 import { deliverMail } from "../services/mail.service";
+import {
+  compileTemplateBody,
+  getBody,
+  pickVariables,
+  storeCompiledBody,
+  storeTemplateBody,
+} from "../services/email-body.service";
 import {
   sendEmail,
   DEFAULT_TEMPLATES,
   interpolateTemplate,
-  compileEmailJsonToHtml,
   seedDefaultTemplatesForEvent,
   type InterpolationData,
 } from "../utils/emailService";
 import type { EmailDocumentJSON, TicketFormResponseItem } from "@db/schema";
 import { formatResponseValue } from "../utils/response-values";
+
+/** Jobs are inserted this many rows at a time, so a large send never builds one huge statement. */
+export const BATCH_INSERT_CHUNK = 500;
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -160,6 +172,7 @@ export const createEmailTemplate = async (
         type: body.type || "custom",
         subject: body.subject,
         body: body.body,
+        bodyId: await storeTemplateBody(db, body.body),
         isActive: body.isActive !== undefined ? body.isActive : true,
       })
       .returning();
@@ -210,7 +223,10 @@ export const updateEmailTemplate = async (
     if (body.name !== undefined) payload.name = body.name;
     if (body.type !== undefined) payload.type = body.type;
     if (body.subject !== undefined) payload.subject = body.subject;
-    if (body.body !== undefined) payload.body = body.body;
+    if (body.body !== undefined) {
+      payload.body = body.body;
+      payload.bodyId = await storeTemplateBody(db, body.body);
+    }
     if (body.isActive !== undefined) payload.isActive = body.isActive;
 
     const [updated] = await db
@@ -322,6 +338,7 @@ export const resetEmailTemplate = async (
       .set({
         subject: defaultMatch.subject,
         body: defaultMatch.body,
+        bodyId: await storeTemplateBody(db, defaultMatch.body),
         updatedAt: new Date(),
       })
       .where(eq(emailTemplates.id, templateId))
@@ -724,72 +741,67 @@ export const sendBatchEmail = async (
       }
     }
 
-    const jobsToInsert = recipients.map((r) => {
-      const qrUrl = r.qrCode
-        ? `https://quickchart.io/qr?text=${encodeURIComponent(r.qrCode)}&size=300&margin=1`
-        : "";
-      const data: InterpolationData = {
-        event: {
-          title: eventObj?.title || "Event",
-          startDate: eventObj?.startDate
-            ? new Date(eventObj.startDate).toLocaleString()
-            : "",
-          endDate: eventObj?.endDate
-            ? new Date(eventObj.endDate).toLocaleString()
-            : "",
-          location:
-            eventObj?.locationType === "online" ? "Online Stream" : "Venue",
-          url: `${(process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0]}/${eventObj?.slug || ""}`,
-          passUrl: r.passId
-            ? `${(process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0]}/passes/${r.passId}`
-            : "",
-          infoUrl: `${(process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0]}/${eventObj?.slug || ""}/info`,
-          organizerName: organizerUser?.name || "Organizer",
-        },
-        attendee: {
-          name: r.name,
-          email: r.email,
-          type: r.ticketType || "Attendee",
-        },
-        ticket: {
-          type: r.ticketType || "Pass",
-          id: r.passId,
-          qrCode: r.qrCode,
-          qrCodeUrl: qrUrl,
-        },
-        form: r.formMap,
-      };
+    // The body is compiled once. Each recipient's job holds only its values.
+    const stored = await storeCompiledBody(db, compileTemplateBody(body, ""));
+    const origin = (process.env.FRONTEND_URL || "http://localhost:3000").split(
+      ",",
+    )[0];
 
-      const interpolatedSubject = interpolateTemplate(subject, data);
-      let interpolatedBody = "";
-      if (body && typeof body === "object" && "doc" in (body as object)) {
-        interpolatedBody = compileEmailJsonToHtml(
-          body as unknown as EmailDocumentJSON,
-          data,
-        );
-      } else {
-        interpolatedBody = interpolateTemplate(String(body), data);
-      }
+    for (let offset = 0; offset < recipients.length; offset += BATCH_INSERT_CHUNK) {
+      const jobsToInsert = recipients
+        .slice(offset, offset + BATCH_INSERT_CHUNK)
+        .map((r) => {
+          const qrUrl = r.qrCode
+            ? `https://quickchart.io/qr?text=${encodeURIComponent(r.qrCode)}&size=300&margin=1`
+            : "";
+          const data: InterpolationData = {
+            event: {
+              title: eventObj?.title || "Event",
+              startDate: eventObj?.startDate
+                ? new Date(eventObj.startDate).toLocaleString()
+                : "",
+              endDate: eventObj?.endDate
+                ? new Date(eventObj.endDate).toLocaleString()
+                : "",
+              location:
+                eventObj?.locationType === "online" ? "Online Stream" : "Venue",
+              url: `${origin}/${eventObj?.slug || ""}`,
+              passUrl: r.passId ? `${origin}/passes/${r.passId}` : "",
+              infoUrl: `${origin}/${eventObj?.slug || ""}/info`,
+              organizerName: organizerUser?.name || "Organizer",
+            },
+            attendee: {
+              name: r.name,
+              email: r.email,
+              type: r.ticketType || "Attendee",
+            },
+            ticket: {
+              type: r.ticketType || "Pass",
+              id: r.passId,
+              qrCode: r.qrCode,
+              qrCodeUrl: qrUrl,
+            },
+            form: r.formMap,
+          };
 
-      return {
-        key: `batch:${eventId}:${uuidv7()}`,
-        eventId,
-        payload: {
-          recipientEmail: r.email,
-          recipientName: r.name,
-          subject: interpolatedSubject,
-          body: interpolatedBody,
-          templateId,
-          templateType: "custom",
-        },
-        status: "queued" as const,
-      };
-    });
-
-    if (jobsToInsert.length > 0) {
+          return {
+            key: `batch:${eventId}:${uuidv7()}`,
+            eventId,
+            priority: DELIVERY_PRIORITY.bulk,
+            payload: {
+              recipientEmail: r.email,
+              recipientName: r.name,
+              subject: interpolateTemplate(subject, data),
+              bodyId: stored.id,
+              vars: pickVariables(stored.content.variables, data),
+              templateId,
+              templateType: "custom",
+            },
+            status: "queued" as const,
+          };
+        });
       await db.insert(deliveryJobs).values(jobsToInsert);
     }
-
     return reply.send({
       message: "Batch email queued for delivery",
       sentCount: recipients.length,
@@ -936,7 +948,24 @@ export const getEmailLogs = async (
 
     const analytics = calculateEmailAnalytics(logs, queuedCount);
 
-    return reply.send({ logs, analytics });
+    // Logs that share a body (a batch, or every confirmation) point at one copy.
+    const bodyIds = [
+      ...new Set(
+        logs.flatMap((log) => (log.bodyId ? [log.bodyId] : [])),
+      ),
+    ];
+    const bodyRows =
+      bodyIds.length > 0
+        ? await db
+            .select({ id: emailBodies.id, content: emailBodies.content })
+            .from(emailBodies)
+            .where(inArray(emailBodies.id, bodyIds))
+        : [];
+    const bodies = Object.fromEntries(
+      bodyRows.map((row) => [row.id, row.content]),
+    );
+
+    return reply.send({ logs, analytics, bodies });
   } catch (error) {
     return handleControllerError(request, reply, error);
   }
@@ -1005,8 +1034,15 @@ export const resendEmailLog = async (
       return reply.status(404).send({ error: "Email log not found." });
     }
 
+    const storedBody = log.bodyId ? await getBody(db, log.bodyId) : null;
+    if (!storedBody) {
+      return reply
+        .status(409)
+        .send({ error: "The original email body is no longer available." });
+    }
+
     const trackingPixel = `<img src="${process.env.CDN_URL || "http://localhost:3001"}/api/emails/track/${log.id}.gif" width="1" height="1" alt="" style="display:none;width:1px;height:1px;" />`;
-    const emailBody = `${log.renderedBody || log.subject}${trackingPixel}`;
+    const emailBody = `${renderCompiled(storedBody, log.vars)}${trackingPixel}`;
 
     try {
       await deliverMail(

@@ -438,21 +438,34 @@ describe("Tracking Pixel & Resend Endpoints", () => {
       },
     );
 
+    // The first select reads the log, the second reads the compiled body it points at.
+    let selectCalls = 0;
     const origSelect = db.select;
     (db as any).select = () => ({
       from: () => ({
-        where: () => [
-          {
-            id: logId,
-            eventId,
-            recipientEmail: "attendee@test.com",
-            recipientName: "Test Attendee",
-            subject: "Your Confirmation",
-            renderedBody: "<p>Original Body</p>",
-            status: "sent",
-            resentCount: 0,
-          },
-        ],
+        where: () => {
+          selectCalls++;
+          if (selectCalls > 1) {
+            return [
+              {
+                content: { html: "<p>Original {{name}}</p>", variables: ["name"] },
+              },
+            ];
+          }
+          return [
+            {
+              id: logId,
+              eventId,
+              recipientEmail: "attendee@test.com",
+              recipientName: "Test Attendee",
+              subject: "Your Confirmation",
+              bodyId: "body-1",
+              vars: { name: "Body" },
+              status: "sent",
+              resentCount: 0,
+            },
+          ];
+        },
       }),
     });
 
@@ -467,7 +480,8 @@ describe("Tracking Pixel & Resend Endpoints", () => {
               recipientEmail: "attendee@test.com",
               recipientName: "Test Attendee",
               subject: "Your Confirmation",
-              renderedBody: "<p>Original Body</p>",
+              bodyId: "body-1",
+              vars: { name: "Body" },
               status: "sent",
               resentCount: 1,
               lastResentAt: new Date().toISOString(),

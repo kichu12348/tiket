@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import { renderCompiled, type CompiledEmail } from "@tiket/email-compiler";
 import { enqueueCheckInEmail } from "../src/services/notifications.service";
 import { deliverMail } from "../src/services/mail.service";
 import { seedDefaultTicketForEvent } from "../src/controllers/event.controller";
 import { applyPayment } from "../src/services/payment-lifecycle.service";
 import {
+  emailBodies,
   events,
   orders,
   paymentAttempts,
@@ -104,7 +106,11 @@ describe("MVP Lifecycle & Backend Feature Gaps", () => {
       ];
       const teamEvents = [
         {
-          event: { id: "evt-1", title: "Flagship Summit", organizationId: "user-1" },
+          event: {
+            id: "evt-1",
+            title: "Flagship Summit",
+            organizationId: "user-1",
+          },
           roleName: "Admin",
         },
       ];
@@ -162,7 +168,11 @@ describe("MVP Lifecycle & Backend Feature Gaps", () => {
           toUserId: "u-recipient",
           status: "pending",
           createdAt: new Date("2026-11-03T14:00:00Z"),
-          recipient: { id: "u-recipient", name: "Bob", email: "bob@example.com" },
+          recipient: {
+            id: "u-recipient",
+            name: "Bob",
+            email: "bob@example.com",
+          },
         },
       ];
 
@@ -211,7 +221,9 @@ describe("MVP Lifecycle & Backend Feature Gaps", () => {
       expect(formatted.tickets[0]?.event.title).toBe("Tech Fest 2026");
 
       expect(formatted.incomingTransfers).toHaveLength(1);
-      expect(formatted.incomingTransfers[0]?.sender.email).toBe("alice@example.com");
+      expect(formatted.incomingTransfers[0]?.sender.email).toBe(
+        "alice@example.com",
+      );
 
       expect(formatted.outgoingTransfers).toHaveLength(1);
       expect(formatted.outgoingTransfers[0]?.recipient.name).toBe("Bob");
@@ -232,7 +244,10 @@ describe("MVP Lifecycle & Backend Feature Gaps", () => {
           error: "This ticket is non-refundable or past the refund window.",
         };
       }
-      if (policy.refundableUntil && new Date(policy.refundableUntil) < new Date()) {
+      if (
+        policy.refundableUntil &&
+        new Date(policy.refundableUntil) < new Date()
+      ) {
         return {
           eligible: false,
           error: "This ticket is non-refundable or past the refund window.",
@@ -263,7 +278,9 @@ describe("MVP Lifecycle & Backend Feature Gaps", () => {
         refundableUntil: null,
       });
       expect(result.eligible).toBe(false);
-      expect(result.error).toBe("This ticket is non-refundable or past the refund window.");
+      expect(result.error).toBe(
+        "This ticket is non-refundable or past the refund window.",
+      );
     });
 
     test("rejects cancellation when refundableUntil timestamp has passed", () => {
@@ -273,13 +290,16 @@ describe("MVP Lifecycle & Backend Feature Gaps", () => {
         refundableUntil: pastDate,
       });
       expect(result.eligible).toBe(false);
-      expect(result.error).toBe("This ticket is non-refundable or past the refund window.");
+      expect(result.error).toBe(
+        "This ticket is non-refundable or past the refund window.",
+      );
     });
   });
 
   describe("4. enqueueCheckInEmail welcome automation", () => {
     test("queues a delivery job with key checkin:<ticketId> when active checkin template is present", async () => {
       let insertedJob: unknown = null;
+      let storedBody: CompiledEmail | null = null;
       let queryCount = 0;
 
       const mockTx = {
@@ -341,7 +361,10 @@ describe("MVP Lifecycle & Backend Feature Gaps", () => {
                   return Promise.resolve([
                     {
                       responses: [
-                        { fieldId: "field-company", responseValue: "Acme Corp" },
+                        {
+                          fieldId: "field-company",
+                          responseValue: "Acme Corp",
+                        },
                       ],
                     },
                   ]);
@@ -353,14 +376,24 @@ describe("MVP Lifecycle & Backend Feature Gaps", () => {
             return queryBuilder;
           },
         }),
-        insert: () => ({
-          values: (job: unknown) => {
-            insertedJob = job;
+        insert: (table: unknown) => ({
+          values: (value: unknown) => {
+            if (table === emailBodies) {
+              storedBody = (value as { content: CompiledEmail }).content;
+              return {
+                onConflictDoNothing: () => ({
+                  returning: () => Promise.resolve([{ id: "body-1" }]),
+                }),
+              };
+            }
+            insertedJob = value;
             return {
               onConflictDoNothing: () => Promise.resolve(),
             };
           },
         }),
+        // The template had no compiled body yet, so its id is saved on it.
+        update: () => ({ set: () => ({ where: () => Promise.resolve() }) }),
       } as unknown as Transaction;
 
       await enqueueCheckInEmail(mockTx, "evt-100", "tkt-999");
@@ -373,7 +406,8 @@ describe("MVP Lifecycle & Backend Feature Gaps", () => {
           recipientEmail: string;
           recipientName: string;
           subject: string;
-          body: string;
+          bodyId: string;
+          vars: Record<string, string>;
           templateId: string;
         };
       };
@@ -382,7 +416,13 @@ describe("MVP Lifecycle & Backend Feature Gaps", () => {
       expect(job.eventId).toBe("evt-100");
       expect(job.payload.recipientEmail).toBe("kichu@example.test");
       expect(job.payload.subject).toBe("Welcome to Future of AI, Kichu Reji!");
-      expect(job.payload.body).toContain(
+      expect(job.payload.bodyId).toBe("body-1");
+      expect(
+        renderCompiled(
+          storedBody as unknown as CompiledEmail,
+          job.payload.vars,
+        ),
+      ).toContain(
         "Enjoy the event Kichu Reji! Pass: General Admission (Acme Corp)",
       );
       expect(job.payload.templateId).toBe("tmpl-checkin-1");
@@ -465,7 +505,9 @@ describe("MVP Lifecycle & Backend Feature Gaps", () => {
 
       await seedDefaultTicketForEvent(
         "evt-seed-1",
-        mockExecutor as unknown as Parameters<typeof seedDefaultTicketForEvent>[1],
+        mockExecutor as unknown as Parameters<
+          typeof seedDefaultTicketForEvent
+        >[1],
       );
 
       expect(insertedValues).toEqual({

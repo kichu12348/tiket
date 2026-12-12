@@ -8,7 +8,7 @@ import {
   deliverMail,
   saveMailConfig,
   getStoredMailConfig,
-  type MailConfig,
+  type SmtpConfigInput,
 } from "../services/mail.service";
 import { downloadUpload, finalizeUpload } from "../services/storage.service";
 
@@ -48,15 +48,11 @@ export async function getMailConnection(
 export async function putMailConnection(
   request: FastifyRequest<{
     Params: { eventId: string };
-    Body: Omit<MailConfig, "password"> & { password?: string };
+    Body: SmtpConfigInput & { provider?: "smtp" };
   }>,
 ) {
   const actor = await owner(request, request.params.eventId);
-  const config = {
-    ...request.body,
-    provider: "smtp" as const,
-  };
-  await saveMailConfig(actor, config);
+  await saveMailConfig(actor, request.body);
   return { custom: true };
 }
 export async function testMailConnection(

@@ -1,6 +1,6 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import nodemailer from "nodemailer";
-import { deliverMail } from "../src/services/mail.service";
+import { createSmtpSender } from "../src/mail/providers/smtp";
 import { presignUpload } from "../src/services/storage.service";
 import {
   gateway,
@@ -16,72 +16,61 @@ import { HttpError } from "../src/utils/errors";
 
 describe("provider transport contracts without external delivery", () => {
   test("SMTP uses nodemailer delivery and a stable UUID mail key", async () => {
-    const oldServer = process.env.EMAIL_SMTP_SERVER;
-    const oldLogin = process.env.EMAIL_SMTP_LOGIN;
-    const oldKey = process.env.EMAIL_SMTP_KEY;
-    const oldPort = process.env.EMAIL_SMTP_PORT;
-    const oldFrom = process.env.EMAIL_FROM;
-
-    // Use a public IPv4 directly to avoid external DNS dependency during unit test
-    process.env.EMAIL_SMTP_SERVER = "1.2.3.4";
-    process.env.EMAIL_SMTP_LOGIN = "fixture-user";
-    process.env.EMAIL_SMTP_KEY = "fixture-pass";
-    process.env.EMAIL_SMTP_PORT = "587";
-    process.env.EMAIL_FROM = "fixture@example.test";
-
-    let sendMailCalled = false;
-    let mailOptions: any = null;
+    let mailOptions: Record<string, unknown> | undefined;
     let transportClosed = false;
 
     const createTransportSpy = spyOn(
       nodemailer,
       "createTransport",
     ).mockReturnValue({
-      sendMail: async (options: any) => {
-        sendMailCalled = true;
+      sendMail: async (options: Record<string, unknown>) => {
         mailOptions = options;
         return { messageId: "fixture-msg-id" };
       },
       close: () => {
         transportClosed = true;
       },
-    } as any);
+    } as unknown as ReturnType<typeof nodemailer.createTransport>);
 
     try {
-      await deliverMail(
-        {
-          recipientEmail: "attendee@example.test",
-          recipientName: "Attendee Name",
-          subject: "Fixture",
-          body: "<p>Fixture</p>",
+      const sender = createSmtpSender({
+        // A public IPv4 address, so the test needs no DNS.
+        settings: {
+          host: "1.2.3.4",
+          port: 587,
+          secure: false,
+          auth: { user: "fixture-user", pass: "fixture-pass" },
         },
-        undefined,
-        "order:fixture:confirmation",
-      );
+        timeoutMs: 15_000,
+      });
+      const result = await sender.send({
+        from: { email: "fixture@example.test", name: "Tiket" },
+        to: { email: "attendee@example.test", name: "Attendee Name" },
+        subject: "Fixture",
+        html: "<p>Fixture</p>",
+        jobKey: "order:fixture:confirmation",
+      });
+      sender.close();
 
+      expect(result).toEqual({
+        status: "sent",
+        providerMessageId: "fixture-msg-id",
+      });
       expect(createTransportSpy).toHaveBeenCalled();
-      expect(sendMailCalled).toBe(true);
       expect(transportClosed).toBe(true);
-      expect(mailOptions.to).toBe("Attendee Name <attendee@example.test>");
-      expect(mailOptions.from).toEqual({
+      expect(mailOptions?.to).toEqual({
+        name: "Attendee Name",
+        address: "attendee@example.test",
+      });
+      expect(mailOptions?.from).toEqual({
         name: "Tiket",
         address: "fixture@example.test",
       });
-      expect(mailOptions.subject).toBe("Fixture");
-      expect(mailOptions.html).toBe("<p>Fixture</p>");
-      expect(mailOptions.messageId).toMatch(/^<[a-f0-9-]{36}@tiket\.local>$/);
+      expect(mailOptions?.subject).toBe("Fixture");
+      expect(mailOptions?.html).toBe("<p>Fixture</p>");
+      expect(mailOptions?.messageId).toMatch(/^<[a-f0-9-]{36}@tiket\.local>$/);
     } finally {
       createTransportSpy.mockRestore();
-      if (oldServer === undefined) delete process.env.EMAIL_SMTP_SERVER;
-      else process.env.EMAIL_SMTP_SERVER = oldServer;
-      if (oldLogin === undefined) delete process.env.EMAIL_SMTP_LOGIN;
-      else process.env.EMAIL_SMTP_LOGIN = oldLogin;
-      if (oldKey === undefined) delete process.env.EMAIL_SMTP_KEY;
-      else process.env.EMAIL_SMTP_KEY = oldKey;
-      if (oldPort === undefined) delete process.env.EMAIL_SMTP_PORT;
-      else process.env.EMAIL_SMTP_PORT = oldPort;
-      if (oldFrom === undefined) delete process.env.EMAIL_FROM;
-      else process.env.EMAIL_FROM = oldFrom;
     }
   });
 

@@ -1,67 +1,33 @@
-import {
-  createCipheriv,
-  createDecipheriv,
-  createHash,
-  randomBytes,
-} from "node:crypto";
-import nodemailer from "nodemailer";
-import db from "@db";
-import { emailConnections, events } from "@db/schema";
-import { eq } from "drizzle-orm";
-import { HttpError } from "../utils/errors";
+import type { LookupAddress } from "node:dns";
 import { lookup } from "node:dns/promises";
+import db from "@db";
+import { emailConnections, events, type OrganizerSmtpConfig } from "@db/schema";
+import { eq } from "drizzle-orm";
+import { createSmtpSender } from "../mail/providers/smtp";
+import { sendViaPlatform, type RouteOutcome } from "../mail/router";
+import type { SendResult } from "../mail/types";
+import { HttpError } from "../utils/errors";
 
-export interface MailConfig {
-  provider?: "smtp";
-  host: string;
-  port: number;
-  secure: boolean;
-  username: string;
-  password: string;
-  fromEmail: string;
-  fromName?: string;
-}
-function encryptionKey() {
-  const key = Buffer.from(process.env.CREDENTIAL_ENCRYPTION_KEY || "", "hex");
-  if (key.length !== 32)
-    throw new HttpError(503, "Mail credential encryption is not configured.");
-  return key;
-}
+/** Provider id recorded for mail sent through an organizer's own SMTP account. */
+export const ORGANIZER_PROVIDER_ID = "organizer-smtp";
+const ORGANIZER_TIMEOUT_MS = 15_000;
+
+export type SmtpConfigInput = Omit<OrganizerSmtpConfig, "password"> & {
+  password?: string;
+};
+
 export async function getStoredMailConfig(
   userId: string,
-): Promise<MailConfig | null> {
-  const [connection] = await db
-    .select()
+): Promise<OrganizerSmtpConfig | null> {
+  const [row] = await db
+    .select({ config: emailConnections.config })
     .from(emailConnections)
     .where(eq(emailConnections.userId, userId));
-  if (!connection) return null;
-  const [iv, tag, encrypted] = connection.encryptedConfig
-    .split(".")
-    .map((value) => Buffer.from(value, "base64"));
-  if (!iv || !tag || !encrypted)
-    throw new Error("Invalid encrypted mail configuration.");
-  const decipher = createDecipheriv("aes-256-gcm", encryptionKey(), iv);
-  decipher.setAuthTag(tag);
-  return JSON.parse(
-    Buffer.concat([decipher.update(encrypted), decipher.final()]).toString(
-      "utf8",
-    ),
-  ) as MailConfig;
+  return row?.config ?? null;
 }
 
-export async function saveMailConfig(
-  userId: string,
-  config: Partial<MailConfig> & {
-    host: string;
-    port: number;
-    secure: boolean;
-    username: string;
-    fromEmail: string;
-    fromName?: string;
-    password?: string;
-  },
-) {
-  let password = config.password;
+export async function saveMailConfig(userId: string, input: SmtpConfigInput) {
+  let password = input.password;
   if (!password) {
     const existing = await getStoredMailConfig(userId);
     if (!existing?.password) {
@@ -69,147 +35,192 @@ export async function saveMailConfig(
     }
     password = existing.password;
   }
-  const fullConfig: MailConfig = {
-    provider: "smtp",
-    host: config.host,
-    port: config.port,
-    secure: config.secure,
-    username: config.username,
+  const config: OrganizerSmtpConfig = {
+    host: input.host,
+    port: input.port,
+    secure: input.secure,
+    username: input.username,
     password,
-    fromEmail: config.fromEmail,
-    fromName: config.fromName,
+    fromEmail: input.fromEmail,
+    fromName: input.fromName,
   };
-  const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", encryptionKey(), iv);
-  const encrypted = Buffer.concat([
-    cipher.update(JSON.stringify(fullConfig), "utf8"),
-    cipher.final(),
-  ]);
-  const encryptedConfig = [iv, cipher.getAuthTag(), encrypted]
-    .map((value) => value.toString("base64"))
-    .join(".");
   await db
     .insert(emailConnections)
-    .values({ userId, encryptedConfig })
-    .onConflictDoUpdate({
-      target: emailConnections.userId,
-      set: { encryptedConfig },
-    });
+    .values({ userId, config })
+    .onConflictDoUpdate({ target: emailConnections.userId, set: { config } });
 }
-async function configFor(eventId?: string): Promise<MailConfig> {
-  if (eventId) {
-    const [event] = await db
-      .select()
-      .from(events)
-      .where(eq(events.id, eventId));
-    const [connection] = event
-      ? await db
-          .select()
-          .from(emailConnections)
-          .where(eq(emailConnections.userId, event.organizationId))
-      : [];
-    if (connection) {
-      const [iv, tag, encrypted] = connection.encryptedConfig
-        .split(".")
-        .map((value) => Buffer.from(value, "base64"));
-      if (!iv || !tag || !encrypted)
-        throw new Error("Invalid encrypted mail configuration.");
-      const decipher = createDecipheriv("aes-256-gcm", encryptionKey(), iv);
-      decipher.setAuthTag(tag);
-      return JSON.parse(
-        Buffer.concat([decipher.update(encrypted), decipher.final()]).toString(
-          "utf8",
-        ),
-      ) as MailConfig;
-    }
-  }
 
-  const host = process.env.EMAIL_SMTP_SERVER;
-  const username = process.env.EMAIL_SMTP_LOGIN;
-  const password = process.env.EMAIL_SMTP_KEY;
-  const fromEmail = process.env.EMAIL_FROM;
-
-  if (!host || !username || !password || !fromEmail) {
-    throw new HttpError(503, "Email delivery is not configured.");
-  }
-
-  const port = parseInt(process.env.EMAIL_SMTP_PORT || "587", 10);
-  const secure =
-    process.env.EMAIL_SMTP_SECURE === "true" ||
-    process.env.EMAIL_SMTP_SECURE === "1" ||
-    port === 465;
-
-  return {
-    provider: "smtp",
-    host,
-    port,
-    secure,
-    username,
-    password,
-    fromEmail,
-    fromName: process.env.EMAIL_FROM_NAME || "Tiket",
-  };
+/** The organizer's own SMTP account for this event, if they connected one. */
+async function organizerConfigFor(
+  eventId: string,
+): Promise<OrganizerSmtpConfig | null> {
+  const [row] = await db
+    .select({ config: emailConnections.config })
+    .from(events)
+    .innerJoin(
+      emailConnections,
+      eq(emailConnections.userId, events.organizationId),
+    )
+    .where(eq(events.id, eventId));
+  return row?.config ?? null;
 }
-export async function deliverMail(
-  message: {
-    recipientEmail: string;
-    recipientName?: string;
-    subject: string;
-    body: string;
-  },
-  eventId?: string,
-  key?: string,
-) {
-  let config: MailConfig;
+
+const BLOCKED_ADDRESS =
+  /^(0\.|10\.|127\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|198\.(18|19)\.|22[4-9]\.|2[3-5]\d\.)/;
+
+function isBlockedAddress(address: string): boolean {
+  return address.includes(":") || BLOCKED_ADDRESS.test(address);
+}
+
+export interface MailRequest {
+  recipientEmail: string;
+  recipientName?: string;
+  subject: string;
+  body: string;
+}
+
+export interface DeliveryResult {
+  outcome: RouteOutcome;
+  /** True when the organizer's own SMTP account was used instead of the platform providers. */
+  viaOrganizer: boolean;
+}
+
+function organizerOutcome(result: SendResult): RouteOutcome {
+  switch (result.status) {
+    case "sent":
+      return {
+        kind: "sent",
+        providerId: ORGANIZER_PROVIDER_ID,
+        providerMessageId: result.providerMessageId,
+      };
+    case "quota_exhausted":
+      return {
+        kind: "retry",
+        error: "The SMTP server says its sending limit is reached.",
+      };
+    case "provider_error":
+      return { kind: "retry", error: result.error };
+    case "rejected":
+      return {
+        kind: "rejected",
+        providerId: ORGANIZER_PROVIDER_ID,
+        error: result.error,
+      };
+    case "uncertain":
+      return {
+        kind: "uncertain",
+        providerId: ORGANIZER_PROVIDER_ID,
+        error: result.error,
+      };
+  }
+}
+
+async function sendThroughOrganizer(
+  config: OrganizerSmtpConfig,
+  message: MailRequest,
+  key: string | undefined,
+): Promise<RouteOutcome> {
+  let addresses: LookupAddress[];
   try {
-    config = await configFor(eventId);
-  } catch (error) {
-    if (process.env.NODE_ENV !== "production") {
-      console.log(
-        `\n[DEV MAIL FALLBACK]\nTo: ${message.recipientName ? `${message.recipientName} <${message.recipientEmail}>` : message.recipientEmail}\nSubject: ${message.subject}\nBody:\n${message.body}\n---------------------\n`,
-      );
-      return;
-    }
-    throw error;
+    addresses = await lookup(config.host, { all: true });
+  } catch {
+    return { kind: "retry", error: "The SMTP host could not be resolved." };
+  }
+  // The address is resolved here, checked, and then used for the connection, so
+  // the host cannot point somewhere else between the check and the send.
+  const [first] = addresses;
+  if (!first || addresses.some((record) => isBlockedAddress(record.address))) {
+    return {
+      kind: "rejected",
+      providerId: ORGANIZER_PROVIDER_ID,
+      error: "SMTP host must resolve to a public IPv4 address.",
+    };
   }
 
-  const addresses = await lookup(config.host, { all: true });
-  const blocked = (address: string) =>
-    address.includes(":") ||
-    /^(0\.|10\.|127\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|198\.(18|19)\.|22[4-9]\.|2[3-5]\d\.)/.test(
-      address,
-    );
-  if (!addresses.length || addresses.some((record) => blocked(record.address)))
-    throw new HttpError(
-      400,
-      "SMTP host must resolve to a public IPv4 address.",
-    );
-  // SMTP always requires TLS. Never accept self-signed certificates.
-  const transport = nodemailer.createTransport({
-    host: addresses[0]!.address,
-    tls: { servername: config.host },
-    port: config.port,
-    secure: config.secure,
-    requireTLS: true,
-    auth: { user: config.username, pass: config.password },
-    connectionTimeout: 10000,
-    socketTimeout: 15000,
+  const sender = createSmtpSender({
+    settings: {
+      host: config.host,
+      port: config.port,
+      secure: config.secure,
+      auth: { user: config.username, pass: config.password },
+    },
+    timeoutMs: ORGANIZER_TIMEOUT_MS,
+    connectAddress: first.address,
   });
   try {
-    await transport.sendMail({
-      from: { name: config.fromName || "Tiket", address: config.fromEmail },
-      to: message.recipientName
-        ? `${message.recipientName} <${message.recipientEmail}>`
-        : message.recipientEmail,
-      subject: message.subject,
-      html: message.body,
-      ...(key ? { messageId: `<${mailCommandId(key)}@tiket.local>` } : {}),
-    });
+    return organizerOutcome(
+      await sender.send({
+        from: { email: config.fromEmail, name: config.fromName || "Tiket" },
+        to: { email: message.recipientEmail, name: message.recipientName },
+        subject: message.subject,
+        html: message.body,
+        jobKey: key,
+      }),
+    );
   } finally {
-    transport.close();
+    sender.close();
   }
 }
-function mailCommandId(value: string) {
-  const hex = createHash("sha256").update(value).digest("hex");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+
+/**
+ * Sends one email and reports what happened. The organizer's own SMTP account
+ * is used when the event's organizer connected one, otherwise the platform
+ * providers in `src/mail/mail.config.ts` are tried in order.
+ */
+export async function sendMail(
+  message: MailRequest,
+  eventId?: string,
+  key?: string,
+): Promise<DeliveryResult> {
+  const organizer = eventId ? await organizerConfigFor(eventId) : null;
+  if (organizer) {
+    return {
+      outcome: await sendThroughOrganizer(organizer, message, key),
+      viaOrganizer: true,
+    };
+  }
+  return {
+    outcome: await sendViaPlatform({
+      to: { email: message.recipientEmail, name: message.recipientName },
+      subject: message.subject,
+      html: message.body,
+      jobKey: key,
+    }),
+    viaOrganizer: false,
+  };
+}
+
+/**
+ * Why a send did not go out, in words that are safe to show. Platform provider
+ * errors can quote an API response, so only an organizer's own SMTP server
+ * error is passed on.
+ */
+export function deliveryFailureMessage({
+  outcome,
+  viaOrganizer,
+}: DeliveryResult): string {
+  if (outcome.kind === "deferred") {
+    return "Email delivery is at its limit for now. Please try again later.";
+  }
+  if (outcome.kind === "sent") return "";
+  return viaOrganizer
+    ? `Your SMTP server did not accept the email: ${outcome.error}`
+    : "Email delivery is unavailable. Please try again later.";
+}
+
+/**
+ * Sends one email for a caller that waits for the answer (sign-in codes, team
+ * invitations, a test message). Anything but a successful send throws.
+ */
+export async function deliverMail(
+  message: MailRequest,
+  eventId?: string,
+  key?: string,
+): Promise<void> {
+  const result = await sendMail(message, eventId, key);
+  if (result.outcome.kind === "sent") return;
+  throw new HttpError(
+    result.viaOrganizer ? 502 : 503,
+    deliveryFailureMessage(result),
+  );
 }

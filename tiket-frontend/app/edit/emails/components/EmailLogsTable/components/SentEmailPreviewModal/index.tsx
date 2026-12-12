@@ -1,9 +1,8 @@
-﻿
-import React, { useEffect } from "react";
+﻿import React, { useEffect } from "react";
 import { createPortal } from "react-dom";
 import type { EmailLog } from "@/types/email";
 import { Mail, X, CheckCircle2 } from "lucide-react";
-import DOMPurify from "isomorphic-dompurify";
+import { renderLogHtml } from "./functions/renderLogHtml";
 import {
   getTemplateTypeLabel,
   formatDateTime,
@@ -40,10 +39,7 @@ export default function SentEmailPreviewModal({
       aria-modal="true"
       onClick={onClose}
     >
-      <div
-        className={styles.modalShell}
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className={styles.modalShell} onClick={(e) => e.stopPropagation()}>
         {/* Modal Header */}
         <div className={styles.modalHeader}>
           <div className={styles.modalTitleBox}>
@@ -103,7 +99,7 @@ export default function SentEmailPreviewModal({
           <div className={styles.iframeWrapper}>
             <iframe
               title="Sent Email Preview"
-              srcDoc={DOMPurify.sanitize(log.renderedBody || log.subject)}
+              srcDoc={renderLogHtml(log)}
               sandbox="allow-same-origin"
               className={styles.previewIframe}
             />
