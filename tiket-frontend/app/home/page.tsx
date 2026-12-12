@@ -1,17 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
-import { Link } from "@tanstack/react-router";
 import styles from "./Home.module.css";
-import {
-  Search,
-  Plus,
-  LogOut,
-  Settings,
-  Send,
-  Check,
-  X,
-  Loader2,
-} from "lucide-react";
+import { Search, Send, Check, X, Loader2 } from "lucide-react";
+import Navbar from "@/components/Navbar";
 import { useToken } from "@/hooks/useToken";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { BsCalendar4Week, BsTicketPerforated } from "react-icons/bs";
 import EventList from "@/app/home/Components/EventList";
 import EventCard from "@/app/home/Components/EventCard";
@@ -29,6 +21,7 @@ import { toast } from "sonner";
 
 export default function HomePage() {
   const { logout } = useToken();
+  const currentUser = useCurrentUser();
   const [mainTab, setMainTab] = useState<"events" | "tickets">("events");
   const [activeTab, setActiveTab] = useState<"upcoming" | "past">("upcoming");
   const [events, setEvents] = useState<Event[]>([]);
@@ -164,66 +157,41 @@ export default function HomePage() {
       <div className={styles.background} />
       <div className={styles.container}>
         {/* Header */}
-        <header className={styles.header}>
-          <div className={styles.headerLeft}>
-            <Link to="/" className={styles.logo}>
-              Tiket<span className={styles.dot}>.</span>
-            </Link>
-          </div>
-
-          <div className={styles.headerRight}>
-            <Link to="/create" className={styles.createEventBtn}>
-              <Plus size={18} strokeWidth={2.5} />
-              <span>Create Event</span>
-            </Link>
-            {showSearch && (
-              <input
-                type="text"
-                placeholder={
-                  mainTab === "events"
-                    ? "Search events..."
-                    : "Search tickets..."
-                }
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                autoFocus
-                style={{
-                  background: "var(--color-soft-bg)",
-                  border: "1px solid var(--border-subtle)",
-                  borderRadius: "9999px",
-                  padding: "0.4rem 0.8rem",
-                  fontSize: "0.85rem",
-                  color: "var(--text-primary)",
-                  outline: "none",
-                }}
-              />
-            )}
-            <button
-              className={styles.softIconBtn}
-              onClick={() => setShowSearch((prev) => !prev)}
-              aria-label="Search"
-            >
-              <Search size={18} />
-            </button>
-            <Link
-              to="/settings"
-              className={styles.softIconBtn}
-              aria-label="Settings"
-              title="Settings"
-              data-testid="home-settings"
-            >
-              <Settings size={18} />
-            </Link>
-            <button
-              className={styles.softIconBtn}
-              onClick={logout}
-              aria-label="Sign out"
-              title="Sign out"
-            >
-              <LogOut size={18} />
-            </button>
-          </div>
-        </header>
+        <div className={styles.navWrap}>
+          <Navbar
+            isAuthenticated
+            noHorizontalPadding
+            showCreateEvent
+            onSignOut={logout}
+            user={currentUser}
+            actions={
+              <>
+                {showSearch && (
+                  <input
+                    type="text"
+                    className={styles.searchInput}
+                    placeholder={
+                      mainTab === "events"
+                        ? "Search events..."
+                        : "Search tickets..."
+                    }
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    autoFocus
+                  />
+                )}
+                <button
+                  type="button"
+                  className={styles.softIconBtn}
+                  onClick={() => setShowSearch((prev) => !prev)}
+                  aria-label="Search"
+                >
+                  <Search size={18} />
+                </button>
+              </>
+            }
+          />
+        </div>
 
         {/* Main Content */}
         <main className={styles.main}>

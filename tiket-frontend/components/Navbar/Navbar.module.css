@@ -17,13 +17,15 @@
 }
 
 .logo {
-  font-size: 1.5rem;
-  font-weight: 700;
   display: flex;
-  align-items: baseline;
-  letter-spacing: -0.03em;
+  align-items: center;
   text-decoration: none;
-  color: var(--color-text-primary);
+}
+
+.logoImg {
+  display: block;
+  height: 2rem;
+  width: auto;
 }
 
 .authContainer {
@@ -31,11 +33,26 @@
   flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 0.75rem;
 }
 
-.dot {
-  color: var(--color-accent-orange);
+.createEventBtn {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 36px;
+  padding: 0 1rem;
+  border-radius: 9999px;
+  background: var(--color-soft-bg);
+  color: var(--color-text-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.2s ease;
+}
+
+.createEventBtn:hover {
+  background: var(--color-soft-bg-hover);
 }
 
 .signInBtn {
@@ -57,8 +74,8 @@
 }
 
 .avatarBtn {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   border-radius: 9999px;
   background-color: #ffd700;
   display: flex;
@@ -93,6 +110,20 @@
   }
   .borderBottom {
     border: none;
+  }
+  .logoImg {
+    height: 1.75rem;
+  }
+}
+
+@media screen and (max-width: 480px) {
+  .createEventLabel {
+    display: none;
+  }
+  .createEventBtn {
+    padding: 0;
+    width: 36px;
+    justify-content: center;
   }
 }
 

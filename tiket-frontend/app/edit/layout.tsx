@@ -16,6 +16,7 @@ import SkeletonLoader from "./components/SkeletonLoader";
 import FormsSkeletonLoader from "./forms/components/SkeletonLoader";
 import styles from "./EditLayout.module.css";
 import { toast } from "sonner";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 import Navbar from "@/components/Navbar";
 
 const TAB_PERMISSIONS: Record<string, string | string[]> = {
@@ -37,6 +38,7 @@ export default function EditEventLayout() {
   const eventId = params.eventId as string;
   useLiveEvent(eventId);
   const { logout } = useToken();
+  const currentUser = useCurrentUser();
 
   const {
     setEvent,
@@ -134,6 +136,7 @@ export default function EditEventLayout() {
             isAuthenticated={true}
             borderBottom={true}
             onSignOut={logout}
+            user={currentUser}
           />
         )}
         <div className={`${styles.layout} scrollbar`}>
@@ -164,6 +167,7 @@ export default function EditEventLayout() {
             isAuthenticated={true}
             borderBottom={true}
             onSignOut={logout}
+            user={currentUser}
           />
         )}
       </div>

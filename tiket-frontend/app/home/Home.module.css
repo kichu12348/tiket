@@ -29,62 +29,25 @@
   z-index: 10;
 }
 
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 1.5rem 3rem;
+.navWrap {
+  width: 100%;
   max-width: var(--layout-max-width);
   margin: 0 auto;
-  width: 100%;
+  padding: 1rem 3rem;
 }
 
-.headerLeft {
-  display: flex;
-  align-items: center;
-}
-
-.logo {
-  font-size: var(--font-size-logo);
-  font-weight: var(--font-weight-bold);
-  display: flex;
-  align-items: baseline;
-  letter-spacing: -0.03em;
-  color: var(--color-text-primary);
-  text-decoration: none;
-}
-
-.dot {
-  color: var(--color-accent-orange);
-}
-
-.headerRight {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
+.searchInput {
+  height: 36px;
+  padding: 0 1rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--color-soft-bg);
+  color: var(--text-primary);
+  font-size: 1rem;
+  outline: none;
 }
 
 /* Soft UI Buttons */
-.createEventBtn {
-  background: var(--color-soft-bg);
-  color: var(--color-text-primary);
-  padding: 0.6rem 1.25rem;
-  border-radius: 9999px; /* Pill shape */
-  font-weight: var(--font-weight-medium);
-  font-size: 0.95rem;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  transition: all 0.2s ease;
-  cursor: pointer;
-  text-decoration: none;
-}
-
-.createEventBtn:hover {
-  background: var(--color-soft-bg-hover);
-  transform: translateY(-1px);
-}
-
 .softIconBtn {
   background: var(--color-soft-bg-subtle);
   color: var(--color-text-secondary);
@@ -603,8 +566,8 @@
 
 /* Responsive Design */
 @media (max-width: 768px) {
-  .header {
-    padding: 1rem 1.5rem;
+  .navWrap {
+    padding: 0.5rem 1.5rem;
   }
 
   .main {
@@ -622,18 +585,5 @@
     margin-bottom: 2rem;
   }
 
-  .createEventBtn {
-    padding: 0.5rem 1rem;
-    font-size: 0.85rem;
-  }
 }
 
-@media (max-width: 480px) {
-  .headerRight {
-    gap: 0.5rem;
-  }
-
-  .createEventBtn span {
-    display: none; /* Hide text on very small screens, show icon only */
-  }
-}

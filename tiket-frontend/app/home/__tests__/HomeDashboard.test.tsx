@@ -56,6 +56,7 @@ import Home from "@/app/home/page";
 import * as eventsApi from "@/app/home/api/events";
 import * as ticketsApi from "@/api/tickets";
 import * as useTokenModule from "@/hooks/useToken";
+import * as authApi from "@/api/auth";
 import type { Event } from "@/types/event";
 import type {
   UserTicketSummary,
@@ -73,8 +74,15 @@ describe("Home Dashboard & Calendar Integration", () => {
   let getMyTicketsSpy: ReturnType<typeof spyOn>;
   let acceptTransferSpy: ReturnType<typeof spyOn>;
   let useTokenSpy: ReturnType<typeof spyOn>;
+  let getMeSpy: ReturnType<typeof spyOn>;
 
   beforeEach(() => {
+    getMeSpy = spyOn(authApi, "getMe").mockResolvedValue({
+      id: "user-current",
+      name: "Ada Lovelace",
+      email: "ada@example.com",
+      slug: "ada",
+    });
     useTokenSpy = spyOn(useTokenModule, "useToken").mockReturnValue({
       logout: async () => {},
       getAuthToken: async () => "mock-token",
@@ -186,6 +194,7 @@ describe("Home Dashboard & Calendar Integration", () => {
     getMyTicketsSpy?.mockRestore();
     acceptTransferSpy?.mockRestore();
     useTokenSpy?.mockRestore();
+    getMeSpy?.mockRestore();
   });
 
   it("1. Switches between 'My Events' and 'My Tickets' tabs on /home", async () => {
@@ -235,15 +244,25 @@ describe("Home Dashboard & Calendar Integration", () => {
     });
   });
 
-  it("links the header to the settings page", async () => {
+  it("shows Create Event beside the signed-in user in the navbar", async () => {
     render(<Home />);
-    expect(screen.getByTestId("home-settings").getAttribute("href")).toBe(
-      "/settings",
-    );
+    expect(
+      screen.getByRole("link", { name: "Create Event" }).getAttribute("href"),
+    ).toBe("/create");
+
+    const account = await screen.findByRole("button", { name: "Account menu" });
     await waitFor(() => {
-      expect(getMyEventsSpy).toHaveBeenCalled();
+      expect(account.textContent).toBe("AL");
     });
+
+    fireEvent.pointerDown(account, { button: 0, ctrlKey: false });
+    expect(
+      (await screen.findByRole("menuitem", { name: "Settings" })).getAttribute(
+        "href",
+      ),
+    ).toBe("/settings");
   });
+
   it("2. Accepts an incoming ticket transfer on 'My Tickets' tab", async () => {
     render(<Home />);
 

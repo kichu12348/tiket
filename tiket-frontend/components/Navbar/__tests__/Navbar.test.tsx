@@ -11,6 +11,49 @@ function openMenu() {
 }
 
 describe("Navbar", () => {
+  test("renders the logo image linking to the landing page", () => {
+    render(<Navbar isAuthenticated user={{ name: "Ada" }} />);
+    const home = screen.getByRole("link", { name: "Tiket home" });
+    expect(home).toHaveAttribute("href", "/");
+    expect(screen.getByAltText("Tiket")).toHaveAttribute(
+      "src",
+      "/tiket-logo.png",
+    );
+  });
+
+  test("hides Create Event unless showCreateEvent is set", () => {
+    const { unmount } = render(
+      <Navbar isAuthenticated user={{ name: "Ada" }} />,
+    );
+    expect(screen.queryByRole("link", { name: "Create Event" })).toBeNull();
+    unmount();
+
+    render(<Navbar isAuthenticated user={{ name: "Ada" }} showCreateEvent />);
+    expect(screen.getByRole("link", { name: "Create Event" })).toHaveAttribute(
+      "href",
+      "/create",
+    );
+    expect(
+      screen.getByRole("button", { name: "Account menu" }),
+    ).toBeInTheDocument();
+  });
+
+  test("does not show Create Event to signed-out visitors", () => {
+    render(<Navbar isAuthenticated={false} showCreateEvent />);
+    expect(screen.queryByRole("link", { name: "Create Event" })).toBeNull();
+  });
+
+  test("renders extra actions before the account menu", () => {
+    render(
+      <Navbar
+        isAuthenticated
+        user={{ name: "Ada" }}
+        actions={<button type="button">Extra</button>}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Extra" })).toBeInTheDocument();
+  });
+
   test("shows Sign In when signed out", () => {
     render(<Navbar isAuthenticated={false} />);
     expect(screen.getByRole("link", { name: "Sign In" })).toHaveAttribute(
@@ -22,16 +65,16 @@ describe("Navbar", () => {
 
   test("shows the user's initials on the account button", () => {
     render(<Navbar isAuthenticated user={{ name: "Ada Lovelace" }} />);
-    expect(screen.getByRole("button", { name: "Account menu" })).toHaveTextContent(
-      "AL",
-    );
+    expect(
+      screen.getByRole("button", { name: "Account menu" }),
+    ).toHaveTextContent("AL");
   });
 
   test("falls back to a smiley when there is no user data", () => {
     render(<Navbar isAuthenticated />);
-    expect(screen.getByRole("button", { name: "Account menu" })).toHaveTextContent(
-      ":)",
-    );
+    expect(
+      screen.getByRole("button", { name: "Account menu" }),
+    ).toHaveTextContent(":)");
   });
 
   test("the menu links to Home, Settings and the public profile", async () => {
@@ -39,10 +82,9 @@ describe("Navbar", () => {
       <Navbar isAuthenticated user={{ name: "Ada Lovelace", slug: "ada" }} />,
     );
     openMenu();
-    expect(await screen.findByRole("menuitem", { name: "Home" })).toHaveAttribute(
-      "href",
-      "/home",
-    );
+    expect(
+      await screen.findByRole("menuitem", { name: "Home" }),
+    ).toHaveAttribute("href", "/home");
     expect(screen.getByRole("menuitem", { name: "Settings" })).toHaveAttribute(
       "href",
       "/settings",
@@ -60,7 +102,9 @@ describe("Navbar", () => {
   });
 
   test("only offers Sign out when a handler is given, and calls it", async () => {
-    const { unmount } = render(<Navbar isAuthenticated user={{ name: "Ada" }} />);
+    const { unmount } = render(
+      <Navbar isAuthenticated user={{ name: "Ada" }} />,
+    );
     openMenu();
     await screen.findByRole("menuitem", { name: "Settings" });
     expect(screen.queryByRole("menuitem", { name: "Sign out" })).toBeNull();

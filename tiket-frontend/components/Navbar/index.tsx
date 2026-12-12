@@ -1,5 +1,6 @@
+import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Home, LogOut, Settings, User } from "lucide-react";
+import { Home, LogOut, Plus, Settings, User } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,12 +16,18 @@ export default function Navbar({
   onSignOut,
   user,
   noHorizontalPadding = false,
+  showCreateEvent = false,
+  actions,
 }: {
   isAuthenticated?: boolean;
   borderBottom?: boolean;
   onSignOut?: () => void | Promise<void>;
   user?: { name?: string; avatarUrl?: string | null; slug?: string } | null;
   noHorizontalPadding?: boolean;
+  /** Shows the "Create Event" button beside the user menu (home only). */
+  showCreateEvent?: boolean;
+  /** Extra controls rendered before the Create Event button. */
+  actions?: ReactNode;
 }) {
   const initials = user?.name
     ? user.name
@@ -35,12 +42,19 @@ export default function Navbar({
     <header
       className={`${styles.header} ${borderBottom ? styles.borderBottom : ""} ${noHorizontalPadding ? styles.headerNoPadding : ""}`}
     >
-      <Link to="/" className={styles.logo}>
-        Tiket<span className={styles.dot}>.</span>
+      <Link to="/" className={styles.logo} aria-label="Tiket home">
+        <img src="/tiket-logo.png" alt="Tiket" className={styles.logoImg} />
       </Link>
 
       {isAuthenticated ? (
         <div className={styles.authContainer}>
+          {actions}
+          {showCreateEvent && (
+            <Link to="/create" className={styles.createEventBtn}>
+              <Plus size={18} strokeWidth={2.5} />
+              <span className={styles.createEventLabel}>Create Event</span>
+            </Link>
+          )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button

@@ -264,7 +264,7 @@ describe("EventInfoPage", () => {
     const { container } = render(<EventInfoPage />);
     expect(screen.queryByText("About")).toBeNull();
     expect(screen.queryByText("evening")).toBeNull();
-    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("img:not([alt='Tiket'])")).toBeNull();
   });
 
   test("shows the cover as a small thumbnail next to the title", async () => {
@@ -274,7 +274,7 @@ describe("EventInfoPage", () => {
     };
     const { container } = render(<EventInfoPage />);
     await screen.findByTestId("registration-status");
-    const thumb = container.querySelector("header img");
+    const thumb = container.querySelector("header img:not([alt='Tiket'])");
     expect(thumb).not.toBeNull();
     expect(thumb?.getAttribute("src")).toContain("covers/summit.png");
   });
